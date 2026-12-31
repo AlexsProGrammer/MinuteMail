@@ -141,7 +141,7 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
               variant="ghost"
               size="sm"
               onClick={onDelete}
-              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+              className="text-red-700 hover:text-red-800 hover:bg-red-50"
               title={`Delete ${selectedCount} selected`}
               aria-label={`Delete (${selectedCount})`}
             >

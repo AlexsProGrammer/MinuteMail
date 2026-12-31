@@ -91,6 +91,7 @@ model Alias {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   expiresAt DateTime
+  lifetimeStartedAt DateTime @default(now()) // Creation or the last extension
   isPaused  Boolean    @default(false)  // Drop incoming emails when true
   note      String?    @db.VarChar(60)  // What the owner uses it for
 

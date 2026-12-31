@@ -159,7 +159,7 @@ const Register: React.FC = () => {
               placeholder="you@example.com"
               defaultValue={inviteEmail || ''}
               readOnly={!!inviteEmail}
-              className={inviteEmail ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : undefined}
+              className={inviteEmail ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : undefined}
             />
             <Input id="password" name="password" type="password" label="Password" placeholder="••••••••" autoComplete="new-password" hint={PASSWORD_RULE} />
             <Input id="confirm-password" name="confirm-password" type="password" label="Confirm Password" placeholder="••••••••" autoComplete="new-password" />

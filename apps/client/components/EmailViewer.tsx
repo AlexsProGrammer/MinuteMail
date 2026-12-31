@@ -109,7 +109,7 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
               onClick={() => onDelete(email.id)}
               title="Delete email"
               aria-label="Delete email"
-              className="text-red-600 hover:text-red-700 hover:bg-red-50"
+              className="text-red-700 hover:text-red-800 hover:bg-red-50"
             >
               <Trash2 className="h-4 w-4" aria-hidden />
             </Button>

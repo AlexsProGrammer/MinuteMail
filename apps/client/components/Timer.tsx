@@ -77,7 +77,7 @@ const Timer: React.FC<TimerProps> = ({
   return (
     <div className={cn(
       "flex items-center space-x-2 text-sm font-mono font-medium px-3 py-1.5 rounded-full bg-slate-100 text-slate-700",
-      isUrgent && "bg-red-50 text-red-600 animate-pulse",
+      isUrgent && "bg-red-50 text-red-700 animate-pulse",
       className
     )}>
       <Clock className="h-4 w-4" aria-hidden />

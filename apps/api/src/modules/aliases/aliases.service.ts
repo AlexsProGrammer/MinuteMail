@@ -172,7 +172,7 @@ export class AliasesService {
     // The limit never shortens an alias.
     if (extended > maxExpiry) extended = maxExpiry > currentExpiry ? maxExpiry : currentExpiry;
 
-    return this.update(id, { expiresAt: extended });
+    return this.update(id, { expiresAt: extended, lifetimeStartedAt: now });
   }
 
   /** How far into the future the user's addresses may reach. */

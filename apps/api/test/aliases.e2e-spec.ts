@@ -19,6 +19,17 @@ describe('Aliases System (E2E)', () => {
     await app.close();
   });
 
+  it('counts the lifetime from creation and from every extension', async () => {
+    const owner = await createUser(app);
+    const { body: alias } = await call(app, 'post', '/api/aliases', owner).expect(201);
+    expect(alias.lifetimeStartedAt).toBe(alias.createdAt);
+
+    const { body: extended } = await call(app, 'patch', `/api/aliases/${alias.id}/extend`, owner)
+      .send({ duration: '1hour' })
+      .expect(200);
+    expect(new Date(extended.lifetimeStartedAt).getTime()).toBeGreaterThan(new Date(alias.lifetimeStartedAt).getTime());
+  });
+
   it('creates an alias for one hour', async () => {
     const res = await call(app, 'post', '/api/aliases', user).expect(201);
 
