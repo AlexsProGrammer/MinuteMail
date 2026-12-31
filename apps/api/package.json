@@ -28,7 +28,7 @@
   "dependencies": {
     "@nest-lab/throttler-storage-redis": "^1.2.0",
     "@nestjs/common": "^11.2.16",
-    "@nestjs/config": "^4.0.4",
+    "@nestjs/config": "^12.1.2",
     "@nestjs/core": "^11.2.16",
     "@nestjs/platform-express": "^11.2.16",
     "@nestjs/platform-socket.io": "^11.2.16",
