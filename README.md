@@ -4,7 +4,7 @@ A self-hosted service for temporary email addresses. It receives mail itself, sh
 
 - Built-in SMTP server for incoming mail, no third-party mail provider needed
 - Random or custom addresses that can be paused, extended and deleted
-- Accounts, invite links and an admin role. Nothing works without a login
+- Accounts with password reset, single-use invite links and an admin area. Nothing works without a login
 - Logins in an HttpOnly cookie that can be ended at once, and rate limits against guessing passwords
 - NestJS, React, PostgreSQL and Redis, run with Docker Compose
 
@@ -76,6 +76,18 @@ For an installation that has users but no admin:
 ```bash
 docker compose exec api node dist/prisma/admin-promote.js you@example.com
 ```
+
+### Accounts
+
+Admins manage accounts and invites under "Admin" in the app. They see how many emails and how much storage an account has, but no content.
+
+Outgoing mail (`SMTP_HOST` and the related settings) is optional. With it, users can verify and change their address and reset a forgotten password; until they are verified, their addresses last 24 hours at most. Without it, none of this is offered, and a forgotten password is reset with a link that you hand to the user. It works once, within an hour:
+
+```bash
+docker compose exec api node dist/prisma/admin-reset-link.js user@example.com
+```
+
+In local development: `pnpm --filter api admin:reset-link user@example.com`.
 
 ## Update
 

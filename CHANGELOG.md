@@ -2,6 +2,49 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.7.0] - 2026-12-31
+
+Accounts, invites and admin. **Read "Upgrading".**
+
+### Security
+- Changing the email address needs the password, and takes effect only once the new address is confirmed. The old one is told.
+- Links sent by email are stored as hashes, work exactly once, belong to one address, and are limited to 1 per minute, 5 per hour and account, and 5 per day and address.
+- Invites work exactly once, also with simultaneous registrations.
+- New passwords need at least 10 characters. Shorter existing ones keep working.
+- With open registration, registering a taken address answers like a free one; its owner gets a notice.
+- An address of the mail domain itself cannot be used for an account.
+- Locked accounts no longer receive emails.
+
+### Added
+- Password reset: "Forgot your password?" on the login page, or `admin:reset-link` without outgoing mail.
+- Admin area with users (lock, admin role, end sessions, send a reset link), invites and an overview.
+- The app says when an invite email could not be sent. Accounts created with an emailed invite are verified.
+- `mailEnabled` in `GET /api/config`.
+
+### Changed
+- With outgoing mail, unverified users can extend an address to 24 hours at most.
+- Email addresses of accounts are stored in lower case.
+- `POST /api/auth/register` answers with a message instead of the new user.
+- `PATCH /api/settings/email` is now `POST` and needs `password`. `GET /api/auth/verify-email` is now `POST` with `token` in the body.
+- Invites moved from the settings to the admin area.
+
+### Removed
+- `POST /api/auth/resend-verification`, which sent nothing.
+
+### Upgrading
+1. Back up the database.
+2. Links for verifying an address that were sent before the update no longer work. Users can ask for new ones.
+3. The update converts account addresses to lower case. If two accounts differ only in case, the API does not start and its log names the address. To see all of them:
+   ```bash
+   docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT lower(email), count(*) FROM \"User\" GROUP BY 1 HAVING count(*) > 1;"'
+   ```
+   Delete or rename all but one account of each (**deletes data** if you delete), then clear the failed migration and start again:
+   ```bash
+   docker compose stop api
+   docker compose run --rm --entrypoint node_modules/.bin/prisma api migrate resolve --rolled-back 2_lowercase_emails
+   docker compose up -d
+   ```
+
 ## [0.6.0] - 2026-12-31
 
 Login and access control. **Deletes data and logs everyone out, read "Upgrading".**
