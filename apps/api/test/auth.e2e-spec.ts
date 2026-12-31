@@ -1,21 +1,15 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import * as request from 'supertest';
-import { AppModule } from './../src/app.module';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { createApp } from './setup';
 
 describe('Auth System (E2E)', () => {
-  let app: INestApplication;
+  let app: NestExpressApplication;
   const testEmail = `test_${Date.now()}@example.com`;
   const testPassword = 'securePassword123';
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
+    app = await createApp();
   });
 
   afterAll(async () => {
@@ -24,7 +18,7 @@ describe('Auth System (E2E)', () => {
 
   it('/auth/register (POST) - should create a user', () => {
     return request(app.getHttpServer())
-      .post('/auth/register')
+      .post('/api/auth/register')
       .send({ email: testEmail, password: testPassword })
       .expect(201)
       .expect((res) => {
@@ -33,19 +27,28 @@ describe('Auth System (E2E)', () => {
       });
   });
 
+  it('/auth/register (POST) - should reject invalid input with a list of messages', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({ email: 'nonsense', password: 'x' })
+      .expect(400);
+
+    expect(Array.isArray(res.body.message)).toBe(true);
+  });
+
   it('/auth/login (POST) - should return JWT', () => {
     return request(app.getHttpServer())
-      .post('/auth/login')
+      .post('/api/auth/login')
       .send({ email: testEmail, password: testPassword })
       .expect(201)
       .expect((res) => {
-        expect(res.body.access_token).toBeDefined();
+        expect(res.body.accessToken).toBeDefined();
       });
   });
 
   it('/auth/login (POST) - should fail with wrong password', () => {
     return request(app.getHttpServer())
-      .post('/auth/login')
+      .post('/api/auth/login')
       .send({ email: testEmail, password: 'wrong' })
       .expect(401);
   });

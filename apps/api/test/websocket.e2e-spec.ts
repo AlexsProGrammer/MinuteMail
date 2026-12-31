@@ -1,86 +1,44 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { AddressInfo } from 'net';
 import { io, Socket } from 'socket.io-client';
 import * as request from 'supertest';
-import * as nodemailer from 'nodemailer';
-import { AppModule } from './../src/app.module';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
-import { ConfigService } from '@nestjs/config';
+import { createApp, mailer } from './setup';
 
 describe('WebSocket Gateway (E2E)', () => {
-  let app: INestApplication;
-  let clientSocket: Socket;
-  let smtpPort: number;
-  let serverPort: number;
+  let app: NestExpressApplication;
+  let socket: Socket;
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
-    
-    // Start NestJS app to listen on a port for websockets
-    serverPort = 3001;
-    await app.listen(serverPort);
-
-    const configService = app.get(ConfigService);
-    smtpPort = configService.get<number>('SMTP_PORT');
+    app = await createApp();
   });
 
   afterAll(async () => {
-    if (clientSocket) {
-      clientSocket.close();
-    }
+    socket?.close();
     await app.close();
   });
 
-  it('should connect to websocket, join room, and receive email event', (done) => {
-    // 1. Create Alias via API
-    request(app.getHttpServer())
-      .post('/aliases')
-      .expect(201)
-      .then((res) => {
-        const aliasId = res.body.id;
-        const address = res.body.address;
+  it('should connect to websocket, join room, and receive email event', async () => {
+    const { body: alias } = await request(app.getHttpServer()).post('/api/aliases').expect(201);
+    const { port } = app.getHttpServer().address() as AddressInfo;
 
-        // 2. Connect WebSocket
-        clientSocket = io(`http://localhost:${serverPort}`);
+    socket = io(`http://localhost:${port}`);
+    await new Promise<void>((resolve) => socket.on('connect', () => resolve()));
+    // The gateway answers with this event once the room is joined.
+    const joined = new Promise((resolve) => socket.once('joined_alias', resolve));
+    socket.emit('join_alias', { aliasId: alias.id });
+    await joined;
 
-        clientSocket.on('connect', () => {
-          // 3. Join the alias room
-          clientSocket.emit('join_alias', { aliasId });
-        });
+    const received = new Promise<any>((resolve) => socket.on('email_received', resolve));
+    await mailer().sendMail({
+      from: 'sender@example.com',
+      to: alias.address,
+      subject: 'WS Test Subject',
+      text: 'Testing WebSockets',
+    });
 
-        // 4. Listen for email event
-        clientSocket.on('email_received', (data) => {
-          try {
-            expect(data).toBeDefined();
-            expect(data.subject).toBe('WS Test Subject');
-            expect(data.sender).toContain('sender@example.com');
-            done();
-          } catch (error) {
-            done(error);
-          }
-        });
-
-        // 5. Send SMTP Email (after a slight delay to ensure WS join is processed)
-        setTimeout(async () => {
-           const transporter = nodemailer.createTransport({
-            host: 'localhost',
-            port: smtpPort,
-            secure: false,
-            ignoreTLS: true,
-          });
-
-          await transporter.sendMail({
-            from: 'sender@example.com',
-            to: address,
-            subject: 'WS Test Subject',
-            text: 'Testing WebSockets',
-          });
-        }, 500);
-      });
+    const email = await received;
+    expect(email.subject).toBe('WS Test Subject');
+    expect(email.sender).toContain('sender@example.com');
   });
 });

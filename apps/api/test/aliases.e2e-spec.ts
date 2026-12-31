@@ -1,89 +1,54 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import * as request from 'supertest';
-import { AppModule } from './../src/app.module';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { createApp, createUser } from './setup';
+
+const minutesUntil = (date: string) => (new Date(date).getTime() - Date.now()) / 1000 / 60;
 
 describe('Aliases System (E2E)', () => {
-  let app: INestApplication;
+  let app: NestExpressApplication;
   let authToken: string;
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
-
-    // Create a user and get token for authenticated tests
-    const email = `alias_test_${Date.now()}@example.com`;
-    const password = 'password123';
-    
-    await request(app.getHttpServer())
-      .post('/auth/register')
-      .send({ email, password });
-
-    const loginRes = await request(app.getHttpServer())
-      .post('/auth/login')
-      .send({ email, password });
-      
-    authToken = loginRes.body.access_token;
+    app = await createApp();
+    authToken = await createUser(app);
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  it('/aliases (POST) - Guest should create short-lived alias', async () => {
-    const res = await request(app.getHttpServer())
-      .post('/aliases')
-      .expect(201);
+  it('/aliases (POST) - Guest should create an alias for one hour', async () => {
+    const res = await request(app.getHttpServer()).post('/api/aliases').expect(201);
 
-    expect(res.body.address).toBeDefined();
-    expect(res.body.expiresAt).toBeDefined();
-    
-    const expiresAt = new Date(res.body.expiresAt).getTime();
-    const now = Date.now();
-    const durationMinutes = (expiresAt - now) / 1000 / 60;
-    
-    // Should be around 10 minutes (allow small variance)
-    expect(durationMinutes).toBeGreaterThan(9);
-    expect(durationMinutes).toBeLessThan(11);
+    expect(res.body.address).toMatch(/@test\.local$/);
+    expect(res.body.userId).toBeNull();
+    expect(minutesUntil(res.body.expiresAt)).toBeGreaterThan(59);
+    expect(minutesUntil(res.body.expiresAt)).toBeLessThan(61);
   });
 
-  it('/aliases (POST) - User should create long-lived alias', async () => {
+  it('/aliases (POST) - User should create an alias for one hour', async () => {
     const res = await request(app.getHttpServer())
-      .post('/aliases')
+      .post('/api/aliases')
       .set('Authorization', `Bearer ${authToken}`)
       .expect(201);
 
-    expect(res.body.address).toBeDefined();
     expect(res.body.userId).toBeDefined();
-
-    const expiresAt = new Date(res.body.expiresAt).getTime();
-    const now = Date.now();
-    const durationDays = (expiresAt - now) / 1000 / 60 / 60 / 24;
-
-    // Should be around 7 days
-    expect(durationDays).toBeGreaterThan(6.9);
-    expect(durationDays).toBeLessThan(7.1);
+    expect(minutesUntil(res.body.expiresAt)).toBeGreaterThan(59);
+    expect(minutesUntil(res.body.expiresAt)).toBeLessThan(61);
   });
 
   it('/aliases (GET) - Guest should not access list', () => {
-    return request(app.getHttpServer())
-      .get('/aliases')
-      .expect(401);
+    return request(app.getHttpServer()).get('/api/aliases').expect(401);
   });
 
   it('/aliases (GET) - User should see their aliases', async () => {
     const res = await request(app.getHttpServer())
-      .get('/aliases')
+      .get('/api/aliases')
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
 
-    expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBeGreaterThan(0);
+    expect(res.body).toHaveLength(1);
     expect(res.body[0].address).toBeDefined();
   });
 });

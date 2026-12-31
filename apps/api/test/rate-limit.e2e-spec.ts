@@ -1,19 +1,13 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import * as request from 'supertest';
-import { AppModule } from './../src/app.module';
-import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { describe, it, beforeAll, afterAll } from '@jest/globals';
+import { createApp } from './setup';
 
 describe('Rate Limiting (E2E)', () => {
-  let app: INestApplication;
+  let app: NestExpressApplication;
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
+    app = await createApp();
   });
 
   afterAll(async () => {
@@ -23,12 +17,10 @@ describe('Rate Limiting (E2E)', () => {
   it('should allow 5 requests and block the 6th', async () => {
     const agent = request(app.getHttpServer());
 
-    // Make 5 successful requests
     for (let i = 0; i < 5; i++) {
-      await agent.post('/aliases').expect(201);
+      await agent.post('/api/aliases').expect(201);
     }
 
-    // The 6th request should fail with 429 Too Many Requests
-    await agent.post('/aliases').expect(429);
+    await agent.post('/api/aliases').expect(429);
   });
 });
