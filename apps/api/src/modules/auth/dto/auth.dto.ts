@@ -1,15 +1,13 @@
-import { IsByteLength, IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MinLength } from 'class-validator';
+import { IsByteLength, IsOptional, IsString, Matches } from 'class-validator';
+import { AccountEmail, MAX_PASSWORD_BYTES, NewPassword } from '../../../common/account-rules';
 
-// bcrypt ignores everything after 72 bytes.
-const MAX_PASSWORD = { message: 'password must not be longer than 72 bytes' };
+const MAX_PASSWORD = { message: `password must not be longer than ${MAX_PASSWORD_BYTES} bytes` };
 
 export class AuthDto {
-  @IsEmail()
+  @AccountEmail()
   email: string;
 
-  @IsNotEmpty()
-  @MinLength(6)
-  @IsByteLength(0, 72, MAX_PASSWORD)
+  @NewPassword()
   password: string;
 }
 
@@ -18,7 +16,7 @@ export class LoginDto {
   email: string;
 
   @IsString()
-  @IsByteLength(0, 72, MAX_PASSWORD)
+  @IsByteLength(0, MAX_PASSWORD_BYTES, MAX_PASSWORD)
   password: string;
 }
 

@@ -1,11 +1,9 @@
-import { Controller, Post, Req, Res, Request, Body, ForbiddenException, Get, Query, BadRequestException, HttpCode } from '@nestjs/common';
+import { Controller, Post, Req, Res, Request, Body, Get, Query, HttpCode } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import { AuthService } from './auth.service';
-import { UsersService } from '../users/users.service';
 import { AuthDto, LoginDto, RegisterQueryDto } from './dto/auth.dto';
-import { InvitesService } from '../invites/invites.service';
 import { EmailVerificationService } from './email-verification.service';
 import { SessionsService, SESSION_LIFETIME_MS } from '../sessions/sessions.service';
 import { LoginLimiter } from '../rate-limit/login-limiter.service';
@@ -20,9 +18,7 @@ export class AuthController {
 
   constructor(
     private authService: AuthService,
-    private usersService: UsersService,
-    private configService: ConfigService,
-    private invitesService: InvitesService,
+    configService: ConfigService,
     private emailVerificationService: EmailVerificationService,
     private sessions: SessionsService,
     private loginLimiter: LoginLimiter,
@@ -74,41 +70,9 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60 * 60_000, getTracker: (req) => req.ip } })
   @Post('register')
   async register(@Body() authDto: AuthDto, @Query() query: RegisterQueryDto) {
-    const inviteToken = query.invite;
-    const canRegister = this.configService.get<boolean>('REGISTER');
-    
-    // Check if invite token is valid
-    let validInvite = false;
-    if (inviteToken) {
-      const validation = await this.invitesService.validateToken(inviteToken);
-      if (validation.valid) {
-        // If invite has restricted email, verify it matches
-        if (validation.email && validation.email !== authDto.email) {
-          throw new BadRequestException('Invite is restricted to a different email');
-        }
-        validInvite = true;
-      } else {
-        throw new BadRequestException(validation.reason);
-      }
-    }
-    
-    // Allow registration if REGISTER=true OR valid invite token
-    if (!canRegister && !validInvite) {
-      throw new ForbiddenException('Registration is currently disabled.');
-    }
-    
-    const user = await this.usersService.create(authDto.email, authDto.password);
-    
-    // Mark invite as used
-    if (validInvite && inviteToken) {
-      await this.invitesService.markTokenUsed(inviteToken);
-    }
-    
-    // Return sanitized user (without password)
-    const { password: _password, isActive: _isActive, ...result } = user;
-    return result;
+    await this.authService.register(authDto, query.invite);
+    return { message: 'Registration received. You can log in now.' };
   }
-  
 
   @Public()
   @Get('verify-email')

@@ -43,13 +43,15 @@ export async function login(app: NestExpressApplication, email: string, password
 /** Registers a new account and logs it in. */
 export async function createUser(app: NestExpressApplication): Promise<TestUser> {
   const email = `user_${Date.now()}_${Math.random().toString(16).slice(2)}@example.com`;
-  const res = await request(app.getHttpServer())
+  await request(app.getHttpServer())
     .post('/api/auth/register')
     .set('Origin', ORIGIN)
     .set('X-Forwarded-For', randomIp())
     .send({ email, password: PASSWORD })
     .expect(201);
-  return { id: res.body.id, email, cookie: await login(app, email) };
+  const cookie = await login(app, email);
+  const me = await request(app.getHttpServer()).get('/api/auth/me').set('Cookie', cookie).expect(200);
+  return { id: me.body.user.id, email, cookie };
 }
 
 type Method = 'get' | 'post' | 'patch' | 'delete';

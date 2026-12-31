@@ -8,6 +8,7 @@ import api from '../api/axios';
 import { useConfig } from '../context/ConfigContext';
 import { errorMessage } from '../utils/errors';
 import { afterLogin } from '../utils/redirect';
+import { MIN_PASSWORD_LENGTH } from '../utils/password';
 
 const Register: React.FC = () => {
   const { registrationOpen: isRegistrationAllowed } = useConfig();
@@ -64,6 +65,12 @@ const Register: React.FC = () => {
       return;
     }
 
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+      setIsLoading(false);
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError("Passwords do not match");
       setIsLoading(false);
@@ -73,7 +80,12 @@ const Register: React.FC = () => {
     try {
       await register(email, password, inviteToken || undefined);
     } catch (err) {
-      setError(errorMessage(err, "Registration failed. Please try again."));
+      // 401: the registration was accepted, but the login failed. The address was taken.
+      setError(
+        (err as { response?: { status?: number } }).response?.status === 401
+          ? 'You could not be logged in. This address may already have an account.'
+          : errorMessage(err, 'Registration failed. Please try again.'),
+      );
     } finally {
       setIsLoading(false);
     }

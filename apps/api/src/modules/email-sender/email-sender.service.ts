@@ -12,10 +12,32 @@ export class EmailSenderService {
       host: this.configService.get<string>('SMTP_HOST'),
       port: this.configService.get<number>('SMTP_MAIL_PORT') || 587,
       secure: false, // true for 465, false for other ports
-      auth: {
-        user: this.configService.get<string>('SMTP_USER'),
-        pass: this.configService.get<string>('SMTP_PASS'),
-      },
+      // Some relays accept mail without a login.
+      auth: this.configService.get<string>('SMTP_USER')
+        ? {
+            user: this.configService.get<string>('SMTP_USER'),
+            pass: this.configService.get<string>('SMTP_PASS'),
+          }
+        : undefined,
+    });
+  }
+
+  /** Whether outgoing mail is configured. */
+  get enabled(): boolean {
+    return !!this.configService.get<string>('SMTP_HOST');
+  }
+
+  async sendAlreadyRegisteredNotice(to: string): Promise<void> {
+    const clientUrl = this.configService.get<string>('CLIENT_URL');
+    await this.transporter.sendMail({
+      from: this.configService.get<string>('SMTP_FROM') || 'noreply@example.com',
+      to,
+      subject: 'You already have an account',
+      html: `
+        <p>Someone tried to register on MinuteMail with this address, which already has an account.</p>
+        <p>If that was you, log in here: <a href="${clientUrl}/#/login">${clientUrl}/#/login</a></p>
+        <p>Otherwise you can ignore this email.</p>
+      `,
     });
   }
 

@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailSenderService } from '../email-sender/email-sender.service';
+import { ConfigService } from '@nestjs/config';
+import { assertNotOwnAddress } from '../../common/account-rules';
 import * as crypto from 'crypto';
 
 @Injectable()
@@ -8,6 +10,7 @@ export class InvitesService {
   constructor(
     private prisma: PrismaService,
     private emailSender: EmailSenderService,
+    private config: ConfigService,
   ) {}
 
   async createInvite(creatorId: string, email?: string, expiresInDays = 7) {
@@ -20,6 +23,8 @@ export class InvitesService {
     if (!creator?.isMasterAdmin) {
       throw new ForbiddenException('Only master admin can create invites');
     }
+
+    if (email) assertNotOwnAddress(email, this.config.get<string>('DOMAIN'));
 
     const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);

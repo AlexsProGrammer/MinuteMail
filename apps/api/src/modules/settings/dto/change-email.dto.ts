@@ -1,6 +1,6 @@
-import { IsEmail } from 'class-validator';
+import { AccountEmail } from '../../../common/account-rules';
 
 export class ChangeEmailDto {
-  @IsEmail()
+  @AccountEmail()
   newEmail: string;
 }

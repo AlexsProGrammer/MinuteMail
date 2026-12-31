@@ -9,6 +9,7 @@ import toast from 'react-hot-toast';
 import { errorMessage } from '../utils/errors';
 import { UserProfile, Invite } from '../types';
 import { inviteUrl } from '../utils/invite';
+import { MIN_PASSWORD_LENGTH } from '../utils/password';
 import { Settings as SettingsIcon, Key, Mail, Users, Trash2, Plus, Shield, Send, LogOut } from 'lucide-react';
 
 const VERIFICATION_COOLDOWN_SECONDS = 60;
@@ -124,8 +125,8 @@ const Settings: React.FC = () => {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setPasswordError('Password must be at least 6 characters');
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setPasswordError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
       return;
     }
 
@@ -327,7 +328,7 @@ const Settings: React.FC = () => {
                 onChange={(e) => setNewPassword(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 required
-                minLength={6}
+                minLength={MIN_PASSWORD_LENGTH}
               />
             </div>
             <div>

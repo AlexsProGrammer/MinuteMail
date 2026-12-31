@@ -1,14 +1,70 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+  ConflictException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
+import { assertNotOwnAddress } from '../../common/account-rules';
+import { EmailSenderService } from '../email-sender/email-sender.service';
+import { InvitesService } from '../invites/invites.service';
 import { UsersService } from '../users/users.service';
+import { AuthDto } from './dto/auth.dto';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   // Compared for unknown addresses, so that the answer takes the same time.
   private readonly dummyHash = bcrypt.hash(randomBytes(32).toString('hex'), 10);
 
-  constructor(private usersService: UsersService) {}
+  constructor(
+    private usersService: UsersService,
+    private invitesService: InvitesService,
+    private emailSender: EmailSenderService,
+    private config: ConfigService,
+  ) {}
+
+  /**
+   * Creates an account. With open registration the answer is the same for a taken
+   * address, so that nobody learns who has an account; its owner gets a notice.
+   */
+  async register({ email, password }: AuthDto, inviteToken?: string) {
+    let validInvite = false;
+    if (inviteToken) {
+      const validation = await this.invitesService.validateToken(inviteToken);
+      if (!validation.valid) throw new BadRequestException(validation.reason);
+      if (validation.email && validation.email.toLowerCase() !== email) {
+        throw new BadRequestException('Invite is restricted to a different email');
+      }
+      validInvite = true;
+    }
+    if (!this.config.get<boolean>('REGISTER') && !validInvite) {
+      throw new ForbiddenException('Registration is currently disabled.');
+    }
+    assertNotOwnAddress(email, this.config.get<string>('DOMAIN'));
+
+    try {
+      await this.usersService.create(email, password);
+    } catch (error) {
+      if (validInvite || !(error instanceof ConflictException)) throw error;
+      this.notifyTakenAddress(email);
+      return;
+    }
+    if (validInvite) await this.invitesService.markTokenUsed(inviteToken);
+  }
+
+  // Not awaited: the response time must not depend on the outgoing mail server.
+  private notifyTakenAddress(email: string) {
+    if (!this.emailSender.enabled) return;
+    this.emailSender
+      .sendAlreadyRegisteredNotice(email)
+      .catch((error) => this.logger.error('Could not send a notice', error));
+  }
 
   /** The user with this password. Every failure gives the same answer. */
   async validateUser(email: string, password: string) {

@@ -2,6 +2,8 @@ import { Injectable, NotFoundException, ForbiddenException, BadRequestException 
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailSenderService } from '../email-sender/email-sender.service';
 import { SessionsService } from '../sessions/sessions.service';
+import { ConfigService } from '@nestjs/config';
+import { assertNotOwnAddress } from '../../common/account-rules';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 
@@ -11,6 +13,7 @@ export class SettingsService {
     private prisma: PrismaService,
     private emailSender: EmailSenderService,
     private sessions: SessionsService,
+    private config: ConfigService,
   ) {}
 
   async getProfile(userId: string) {
@@ -60,6 +63,7 @@ export class SettingsService {
   }
 
   async requestEmailChange(userId: string, newEmail: string) {
+    assertNotOwnAddress(newEmail, this.config.get<string>('DOMAIN'));
     // Check if email is already taken
     const existing = await this.prisma.user.findUnique({
       where: { email: newEmail },
