@@ -2,6 +2,32 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.11.0] - 2026-12-31
+
+Data lifecycle and privacy. **Read "Upgrading".**
+
+### Added
+- Export of the account, addresses and emails as a ZIP, once per hour.
+- Deleting the account in the settings; admins can delete other accounts. The last admin cannot be deleted.
+- Privacy and imprint pages from Markdown files in `legal/`, with templates.
+- Expired addresses stay readable for 24 hours (`ALIAS_GRACE_HOURS`) with "Restore", and are listed apart on the dashboard.
+- A warning with "+1 hour" shortly before an address expires.
+- `cleanup:preview` and the settings `CLEANUP_ENABLED` and `LEGAL_DIR`.
+
+### Changed
+- Deleting an address removes it with its emails and originals at once. Only the address stays reserved.
+- Emails live as long as their address. The limit of 7 days is gone.
+- Timers count with the server's clock.
+- API: aliases have no `isActive`; `DELETE /api/aliases/:id` answers `{ id }`; `/api/config` adds `serverTime`, `aliasGraceHours` and `legal`; new live event `alias_removed`.
+
+### Fixed
+- What the app calls deleted was only hidden.
+
+### Upgrading
+Back up the database. The update adds a migration, which runs when the API starts; addresses deleted before are hidden from then on and removed by the cleanup.
+
+**Deletes data:** with `CLEANUP_ENABLED=true` the first run removes every address that expired or was deleted before, with its emails. The setting is off unless you add it. Run `docker compose exec api node dist/prisma/cleanup-preview.js` first and see "How long data is kept" in the README.
+
 ## [0.10.0] - 2026-12-31
 
 Inbox and live updates.
