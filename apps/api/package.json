@@ -52,7 +52,7 @@
     "nodemailer": "^11.4.1",
     "otpauth": "^9.6.0",
     "pg": "^8.23.1",
-    "prisma": "5.14.0",
+    "prisma": "8.0.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "smtp-server": "^3.23.5",
