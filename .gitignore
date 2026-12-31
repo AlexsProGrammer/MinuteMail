@@ -1,5 +1,9 @@
 .kilo/
 
+# The operator's legal texts, with personal details
+/legal/privacy.md
+/legal/imprint.md
+
 # Logs
 logs
 *.log

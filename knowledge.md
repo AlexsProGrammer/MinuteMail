@@ -7,7 +7,7 @@
 **Goal:** A full-stack system where users can generate random email addresses ("aliases"), receive emails via SMTP in real-time, and manage their duration.
 **Scope Upgrade:**
 * **Accounts:** Users can sign up to save their aliases.
-* **Persistence:** Emails can live for 10 minutes (Guest) or up to 1 week (Registered).
+* **Persistence:** An address lasts 1 hour and can be extended up to 3 months. Its emails are kept as long as it, and removed 24 hours after it expired. There are no guests.
 * **Communication:** Full bidirectional WebSocket sync.
 * **Security:** Rate limiting, JWT Authentication, and HTML Sanitization.
 
@@ -104,7 +104,7 @@
 * `POST /aliases` (Rate Limited: 5/min IP)
     * **Header:** `Authorization: Bearer <token>` (Optional)
     * **Body:** `{ domain: "yourdomain.com" }` (Optional custom prefix if admin)
-    * **Action:** Generates random address (e.g., `xy92z@...`). Sets `expires_at` (10 min for guest, 1 week for user).
+    * **Action:** Generates random address (e.g., `xy92z@...`). Sets `expires_at` (1 hour).
 * `GET /aliases`
     * **Header:** `Authorization: Bearer <token>`
     * **Action:** Lists all active aliases for the logged-in user.
@@ -268,7 +268,7 @@ this.emailGateway.server.to(`alias:${alias.id}`).emit('email_received', newEmail
 ## 8. Critical Attention Points
 
 1. **Database Pruning (Cron Jobs):
-    - You need a service (e.g., `@nestjs/schedule`) running every hour to soft-delete expired aliases and hard-delete emails older than the retention policy (e.g., 7 days) to save disk space.
+    - You need a service (e.g., `@nestjs/schedule`) running every hour to delete expired aliases with their emails once the grace period is over.
         
 2. **HTML Sanitization (Frontend):
     - **Always** run incoming HTML through `DOMPurify` on the client. Malicious emails _will_ try to execute JS tokens in your dashboard.

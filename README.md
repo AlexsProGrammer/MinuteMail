@@ -4,6 +4,7 @@ A self-hosted service for temporary email addresses. It receives mail itself, sh
 
 - Built-in SMTP server for incoming mail, no third-party mail provider needed
 - Random or custom addresses that can be paused, extended and deleted
+- Deleted means deleted: expired addresses and their emails are removed, accounts can be exported and deleted
 - Accounts with password reset, single-use invite links and an admin area. Nothing works without a login
 - Logins in an HttpOnly cookie that can be ended at once, and rate limits against guessing passwords
 - NestJS, React, PostgreSQL and Redis, run with Docker Compose
@@ -16,7 +17,7 @@ Internet ── 25 ────────────────────�
 
 Only the web container (on `127.0.0.1`) and port 25 are published.
 
-> **Not ready for strangers yet.** Keep a public installation to yourself until deleting data and the legal pages are finished.
+> **Invited users only.** Do not open registration to strangers yet. Add your [legal pages](legal/README.md) before you invite anyone.
 
 ## Requirements
 
@@ -110,6 +111,35 @@ and set `MAIL_TLS_CERT=/certs/fullchain.pem` and `MAIL_TLS_KEY=/certs/privkey.pe
 
 The log holds no complete email addresses. `LOG_LEVEL=debug` adds them.
 
+## How long data is kept
+
+| What | Kept |
+| --- | --- |
+| Address | 1 hour, extendable up to 3 months |
+| Expired address and its emails | readable and restorable for 24 hours (`ALIAS_GRACE_HOURS`), then removed |
+| Emails | as long as their address |
+| Deleted address or account | removed at once |
+| Deleted single email | removed after 10 minutes |
+| Used or expired account links / invites | 7 / 30 days |
+| Backups | as long as you keep them |
+
+Deleted addresses stay reserved, so nobody else can take them over. Backups still contain deleted data: decide how long you keep them, delete older ones, and name the period on your privacy page. Postgres frees the space of deleted rows after `VACUUM` (it runs by itself), and its files do not shrink at once.
+
+Expired addresses and old invites are removed only with `CLEANUP_ENABLED=true`, which `.env.example` sets. Until then the API logs a daily reminder. On a server that already holds data:
+
+```bash
+# 1. Back up (see below).
+# 2. Update. Without the setting nothing expired is removed.
+# 3. See how much would go. Only numbers, nothing is changed.
+docker compose exec api node dist/prisma/cleanup-preview.js
+# 4. If that is right, set CLEANUP_ENABLED=true in .env, then:
+docker compose up -d
+```
+
+In local development: `pnpm --filter api cleanup:preview`.
+
+Users export their data (once per hour) and delete their account in the settings. Admins can delete accounts under "Admin".
+
 ## Update
 
 Back up first, then:
@@ -190,7 +220,7 @@ If port 5432 or 6379 is already in use, set `POSTGRES_PORT` or `REDIS_PORT` in `
 
 ## Hosting in Germany
 
-A public service needs a legal notice (Impressum) and a privacy policy that explains how emails are processed and when they are deleted.
+A public service needs a legal notice (Impressum, § 5 DDG) and a privacy policy that explains how emails are processed and when they are deleted. See [legal/README.md](legal/README.md) for templates. They are not legal advice.
 
 ## License
 
