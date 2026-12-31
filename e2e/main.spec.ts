@@ -63,7 +63,6 @@ test('create an address, receive a mail, read and delete it', async ({ page, req
   });
 
   // Open it, and it is still there after a reload
-  await page.getByRole('button', { name: 'Refresh' }).click();
   await page.getByText('Browser test mail').click();
   await expect(page.getByText('Your code is 4711.')).toBeVisible();
   await page.reload();
@@ -74,7 +73,7 @@ test('create an address, receive a mail, read and delete it', async ({ page, req
   const download = await page.context().request.get(
     `/api/emails/${await page.evaluate(async () => {
       const aliases = await (await fetch('/api/aliases')).json();
-      return (await (await fetch(`/api/aliases/${aliases[0].id}/emails`)).json())[0].id;
+      return (await (await fetch(`/api/aliases/${aliases[0].id}/emails`)).json()).items[0].id;
     })}/download`,
   );
   expect(download.ok()).toBe(true);
