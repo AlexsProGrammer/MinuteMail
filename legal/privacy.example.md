@@ -6,7 +6,7 @@
 
 ## What is stored
 
-- **Account:** your email address, a hash of your password, whether the address is verified, the language you chose, and when the account was created. The colour mode and the language are also kept on your device.
+- **Account:** your email address, a hash of your password, whether the address is verified, the language you chose, and when the account was created. If you switch on two-factor login: the secret of your authenticator app (encrypted), hashes of your recovery codes and, for a few minutes, the logins that wait for a code. The colour mode and the language are also kept on your device.
 - **Logins:** for each session the time of creation and last use and the name your browser sends. A cookie keeps you logged in. No other cookies, no tracking and no advertising. Settings of the app, such as for notifications, are kept in your browser only.
 - **Temporary addresses** at {{mailDomain}} and the **emails** they receive, including sender, subject, content and the original message with its headers and attachments. Emails contain data about their senders.
 - **Used addresses:** every address that ever existed stays reserved, also after it or your account is deleted, so that nobody else can receive your emails. An address you chose yourself may contain a name.
