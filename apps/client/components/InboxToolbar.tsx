@@ -143,7 +143,11 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
           size="sm"
           onClick={onTogglePause}
           className={isPaused ? 'text-green-600 hover:text-green-700' : 'text-amber-600 hover:text-amber-700'}
-          title={isPaused ? 'Resume receiving emails' : 'Pause receiving emails'}
+          title={
+            isPaused
+              ? 'Resume receiving emails'
+              : 'New emails are discarded while paused. Senders are not informed.'
+          }
         >
           {isPaused ? (
             <>

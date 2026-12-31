@@ -195,6 +195,10 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
 
         if (aliases.length === 0) return cb(smtpError(550, 'No valid recipients'));
 
+        // Paused aliases accept the email and discard it, the sender does not notice.
+        const receiving = aliases.filter((alias) => !alias.isPaused);
+        if (receiving.length === 0) return cb();
+
         let parsed: ParsedMail;
         try {
           parsed = await simpleParser(raw);
@@ -207,13 +211,16 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
           let stored = 0;
           let full = 0;
           // One after the other, so that many recipients do not use up the database connections.
-          for (const alias of aliases) {
+          for (const alias of receiving) {
             if (await this.store(alias, parsed, raw)) stored++;
             else full++;
           }
 
           // A full mailbox must not keep the email from the others.
-          if (stored === 0 && full > 0) return cb(smtpError(552, 'Mailbox full'));
+          // With a paused recipient the answer stays 250, a refusal would give the pause away.
+          if (stored === 0 && full > 0 && receiving.length === aliases.length) {
+            return cb(smtpError(552, 'Mailbox full'));
+          }
           cb();
         } catch (dbError) {
           this.logger.error('Error saving email to database', dbError);

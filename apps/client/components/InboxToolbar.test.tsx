@@ -50,4 +50,12 @@ describe('InboxToolbar state', () => {
     renderToolbar({ isFull: true });
     expect(screen.getByText('Mailbox full')).toBeInTheDocument();
   });
+
+  it('explains what pausing does', () => {
+    renderToolbar();
+    expect(screen.getByRole('button', { name: 'Pause' })).toHaveAttribute(
+      'title',
+      'New emails are discarded while paused. Senders are not informed.'
+    );
+  });
 });
