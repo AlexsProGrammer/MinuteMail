@@ -104,7 +104,8 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
     this.logger.log(`Email of ${raw.length} bytes saved for alias ${alias.id.slice(0, 8)}`);
     this.logger.debug(`Saved for ${alias.address}, from ${newEmail.sender}`);
     const { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead } = newEmail;
-    this.live.emailReceived({ id, aliasId, sender, subject, receivedAt, sizeBytes, isRead });
+    const attachmentCount = attachments.filter((attachment) => !attachment.isInline).length;
+    this.live.emailReceived({ id, aliasId, sender, subject, receivedAt, sizeBytes, isRead, attachmentCount });
     await this.live.aliasChanged(aliasId);
     return true;
   }

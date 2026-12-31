@@ -17,6 +17,7 @@ export interface NewEmail {
   receivedAt: Date;
   sizeBytes: number;
   isRead: boolean;
+  attachmentCount: number;
 }
 
 export interface LiveEvent {

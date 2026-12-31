@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatBytes } from '../utils/format';
-import { Mail, MailOpen, Trash2, Download } from 'lucide-react';
+import { Mail, MailOpen, Trash2, Download, Paperclip } from 'lucide-react';
 import { Email } from '../types';
 import { cn } from '../utils/cn';
 import LoadError from './LoadError';
@@ -231,9 +231,16 @@ const EmailList: React.FC<EmailListProps> = ({
                     >
                       {subject}
                     </span>
-                    {(email.sizeBytes ?? 0) > 0 && (
-                      <span className="text-xs text-slate-600">{formatBytes(email.sizeBytes!)}</span>
-                    )}
+                    <span className="flex items-center gap-2 text-xs text-slate-600">
+                      {(email.sizeBytes ?? 0) > 0 && <span>{formatBytes(email.sizeBytes!)}</span>}
+                      {!!email.attachmentCount && (
+                        <span className="flex items-center gap-0.5">
+                          <Paperclip className="h-3 w-3" aria-hidden />
+                          {email.attachmentCount}
+                          <span className="sr-only">{email.attachmentCount === 1 ? 'attachment' : 'attachments'}</span>
+                        </span>
+                      )}
+                    </span>
                   </span>
                 </button>
 

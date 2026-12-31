@@ -13,6 +13,7 @@ import Button, { buttonClasses } from './Button';
 import { addressInName, parseSender } from '../utils/sender';
 import EmailFrame, { EmailLink } from './EmailFrame';
 import LinkDialog from './LinkDialog';
+import Attachments from './Attachments';
 import EmptyState from './EmptyState';
 import Spinner from './Spinner';
 import { Email } from '../types';
@@ -182,6 +183,8 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
         </div>
       )}
 
+      {!!email.attachments?.length && <Attachments emailId={email.id} files={email.attachments} />}
+
       {/* Body */}
       {isLoading ? (
         <div role="status" aria-label="Loading email" className="flex-1 p-4 space-y-3 animate-pulse">
@@ -213,7 +216,8 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
               )}
             </pre>
           ) : (
-            <p className="text-slate-600 italic">This email has no content</p>
+            // With files, the list above says what there is.
+            !email.attachments?.length && <p className="text-slate-600 italic">This email has no content</p>
           )}
         </div>
       )}

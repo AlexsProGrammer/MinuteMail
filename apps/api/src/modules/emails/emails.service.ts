@@ -72,12 +72,16 @@ export class EmailsService {
           receivedAt: true,
           sizeBytes: true,
           isRead: true,
+          // Images shown inside the text are not counted.
+          _count: { select: { attachments: { where: { isInline: false } } } },
         },
       }),
       this.prisma.email.count({ where: { aliasId, isRead: false, ...LIVE_EMAIL } }),
     ]);
 
-    const items = found.slice(0, limit);
+    const items = found
+      .slice(0, limit)
+      .map(({ _count, ...email }) => ({ ...email, attachmentCount: _count.attachments }));
     const nextCursor = found.length > limit ? encodeCursor(items[items.length - 1]) : null;
     return { items, nextCursor, unreadCount };
   }

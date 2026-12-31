@@ -39,6 +39,17 @@ export interface Email {
   receivedAt: string;
   isRead?: boolean;
   sizeBytes?: number;
+  /** In lists. */
+  attachmentCount?: number;
+  /** Only of an opened email. */
+  attachments?: Attachment[];
+}
+
+export interface Attachment {
+  id: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
 }
 
 export interface Invite {
