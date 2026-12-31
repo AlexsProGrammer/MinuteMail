@@ -22,6 +22,7 @@ import { StatusModule } from './modules/status/status.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { InvitesModule } from './modules/invites/invites.module';
 import { EmailSenderModule } from './modules/email-sender/email-sender.module';
+import { AccountTokensModule } from './modules/account-tokens/account-tokens.module';
 import { AppConfigModule } from './modules/app-config/app-config.module';
 
 @Module({
@@ -57,6 +58,7 @@ import { AppConfigModule } from './modules/app-config/app-config.module';
     InvitesModule,
     EmailSenderModule,
     AppConfigModule,
+    AccountTokensModule,
   ],
   controllers: [],
   providers: [

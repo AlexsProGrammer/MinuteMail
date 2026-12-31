@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 
@@ -25,6 +25,10 @@ export class EmailSenderService {
   /** Whether outgoing mail is configured. */
   get enabled(): boolean {
     return !!this.configService.get<string>('SMTP_HOST');
+  }
+
+  assertEnabled() {
+    if (!this.enabled) throw new BadRequestException('This server sends no email');
   }
 
   async sendAlreadyRegisteredNotice(to: string): Promise<void> {

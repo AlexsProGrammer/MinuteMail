@@ -6,14 +6,11 @@ import Button from '../components/Button';
 import CopyButton from '../components/CopyButton';
 import LoadError from '../components/LoadError';
 import toast from 'react-hot-toast';
-import { errorMessage } from '../utils/errors';
+import { errorMessage, retryAfter } from '../utils/errors';
 import { UserProfile, Invite } from '../types';
 import { inviteUrl } from '../utils/invite';
 import { MIN_PASSWORD_LENGTH } from '../utils/password';
 import { Settings as SettingsIcon, Key, Mail, Users, Trash2, Plus, Shield, Send, LogOut } from 'lucide-react';
-
-const VERIFICATION_COOLDOWN_SECONDS = 60;
-const VERIFICATION_COOLDOWN_KEY = 'lastVerificationRequest';
 
 const Settings: React.FC = () => {
   const { user, refreshUser, logoutAll } = useAuth();
@@ -55,22 +52,14 @@ const Settings: React.FC = () => {
     if (user?.isMasterAdmin) {
       fetchInvites();
     }
-    // Check verification cooldown
-    updateVerificationCooldown();
-    const interval = setInterval(updateVerificationCooldown, 1000);
-    return () => clearInterval(interval);
   }, [user]);
 
-  const updateVerificationCooldown = () => {
-    const lastRequest = localStorage.getItem(VERIFICATION_COOLDOWN_KEY);
-    if (lastRequest) {
-      const elapsed = Math.floor((Date.now() - parseInt(lastRequest)) / 1000);
-      const remaining = Math.max(0, VERIFICATION_COOLDOWN_SECONDS - elapsed);
-      setVerificationCooldown(remaining);
-    } else {
-      setVerificationCooldown(0);
-    }
-  };
+  // Counts down the waiting time that the server returned.
+  useEffect(() => {
+    if (verificationCooldown <= 0) return;
+    const timeout = setTimeout(() => setVerificationCooldown((seconds) => seconds - 1), 1000);
+    return () => clearTimeout(timeout);
+  }, [verificationCooldown]);
 
   const fetchProfile = async () => {
     try {
@@ -104,11 +93,11 @@ const Settings: React.FC = () => {
     setIsSendingVerification(true);
     setVerificationMessage(null);
     try {
-      await api.post('/settings/send-verification');
-      localStorage.setItem(VERIFICATION_COOLDOWN_KEY, Date.now().toString());
-      setVerificationCooldown(VERIFICATION_COOLDOWN_SECONDS);
+      const response = await api.post<{ retryAfter: number }>('/settings/send-verification');
+      setVerificationCooldown(response.data.retryAfter);
       setVerificationMessage('Verification email sent! Check your inbox.');
     } catch (error) {
+      setVerificationCooldown(retryAfter(error));
       setVerificationMessage(errorMessage(error, 'Failed to send verification email'));
     } finally {
       setIsSendingVerification(false);

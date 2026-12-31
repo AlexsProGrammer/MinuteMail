@@ -1,4 +1,4 @@
-import { Controller, Post, Req, Res, Request, Body, Get, Query, HttpCode } from '@nestjs/common';
+import { Controller, Post, Req, Res, Body, Get, Query, HttpCode } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
@@ -75,20 +75,9 @@ export class AuthController {
   }
 
   @Public()
-  @Get('verify-email')
-  async verifyEmail(@Query() { token }: TokenDto) {
-    return this.emailVerificationService.verifyEmail(token);
-  }
-
-  @Post('resend-verification')
-  async resendVerification(@Request() req: AuthenticatedRequest) {
-    await this.emailVerificationService.createVerificationTokenForUser(req.user.email);
-    // Build fake sender service to send email (circular dependency avoidance or direct injection needed)
-    // Ideally AuthModule shouldn't depend heavily on EmailSender, but here we might need to.
-    // For now, assuming email sending happens in service or event. 
-    // Wait, AuthController implies we need to trigger the email.
-    // Let's defer email sending implementation details or inject EmailSenderService.
-    // Actually, looking at imports, I need to add EmailSenderService to constructor.
-    return { message: 'Verification email sent' };
+  @HttpCode(204)
+  @Post('verify-email')
+  async verifyEmail(@Body() { token }: TokenDto) {
+    await this.emailVerificationService.verify(token);
   }
 }

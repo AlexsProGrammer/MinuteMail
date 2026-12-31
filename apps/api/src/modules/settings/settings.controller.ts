@@ -1,11 +1,15 @@
-import { Controller, Get, Post, Patch, Body, Request } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Body, HttpCode, Request } from '@nestjs/common';
+import { EmailVerificationService } from '../auth/email-verification.service';
 import { SettingsService } from './settings.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ChangeEmailDto } from './dto/change-email.dto';
 
 @Controller('settings')
 export class SettingsController {
-  constructor(private settingsService: SettingsService) {}
+  constructor(
+    private settingsService: SettingsService,
+    private verification: EmailVerificationService,
+  ) {}
 
   @Get('profile')
   async getProfile(@Request() req) {
@@ -27,8 +31,9 @@ export class SettingsController {
     return this.settingsService.requestEmailChange(req.user.id, dto.newEmail);
   }
 
+  @HttpCode(202)
   @Post('send-verification')
   async sendVerificationEmail(@Request() req) {
-    return this.settingsService.sendVerificationEmail(req.user.id);
+    return this.verification.send(req.user.id);
   }
 }

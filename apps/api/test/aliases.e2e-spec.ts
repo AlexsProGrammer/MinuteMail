@@ -46,7 +46,7 @@ describe('Aliases System (E2E)', () => {
       .expect(400);
     await call(app, 'patch', `/api/emails/${alias.id}/read`, user).send({ isRead: 'yes' }).expect(400);
     await call(app, 'get', '/api/invites/validate/nonsense').expect(400);
-    await call(app, 'get', '/api/auth/verify-email?token=nonsense').expect(400);
+    await call(app, 'post', '/api/auth/verify-email').send({ token: 'nonsense' }).expect(400);
   });
 
   it('answers invalid JSON without internal details', async () => {

@@ -5,7 +5,6 @@ import { SessionsService } from '../sessions/sessions.service';
 import { ConfigService } from '@nestjs/config';
 import { assertNotOwnAddress } from '../../common/account-rules';
 import * as bcrypt from 'bcryptjs';
-import * as crypto from 'crypto';
 
 @Injectable()
 export class SettingsService {
@@ -83,46 +82,5 @@ export class SettingsService {
     });
 
     return { message: 'Email updated successfully' };
-  }
-
-  async sendVerificationEmail(userId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-    });
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    if (user.emailVerified) {
-      throw new BadRequestException('Email is already verified');
-    }
-
-    // Delete any existing tokens for this user
-    await this.prisma.emailVerificationToken.deleteMany({
-      where: { userId },
-    });
-
-    // Generate new token
-    const token = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-
-    await this.prisma.emailVerificationToken.create({
-      data: {
-        token,
-        userId,
-        expiresAt,
-      },
-    });
-
-    // Send verification email
-    try {
-      await this.emailSender.sendVerificationEmail(user.email, token);
-    } catch (error) {
-      console.error('Failed to send verification email:', error);
-      throw new BadRequestException('Failed to send verification email. Please check SMTP configuration.');
-    }
-
-    return { message: 'Verification email sent' };
   }
 }
