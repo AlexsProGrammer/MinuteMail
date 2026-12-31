@@ -2,6 +2,46 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.8.0] - 2026-12-31
+
+Mail receiving. **Read "Upgrading".**
+
+### Security
+- Emails above the size limit are no longer read into memory, and a sender that goes on to twice the limit is cut off.
+- The mail server limits connections (in total and per address), recipients, and the storage of an address.
+- The log holds no complete email addresses; `LOG_LEVEL=debug` adds them.
+- Downloads of older emails can no longer contain headers chosen by the sender.
+
+### Added
+- The original of every email is kept, and the download is that original.
+- A "Mailbox full" note in the inbox.
+- `MAIL_TLS_CERT` and `MAIL_TLS_KEY` for a certificate of your own; renewed files are loaded without a restart.
+- Settings for all limits, and `LOG_LEVEL`. See `.env.example`.
+
+### Changed
+- Addresses are the same in upper and lower case. Chosen names need at least 3 characters and cannot start or end with a dot or contain two in a row.
+- Paused addresses accept emails and discard them.
+- Refused emails get matching SMTP codes (451, 452, 421, 550, 552, 554).
+- Downloading an email no longer marks it as read.
+- Outgoing mail on port 465 uses TLS from the start.
+- The memory limit of the API container is 1 GB.
+
+### Fixed
+- Emails with NUL characters are stored instead of being retried by the sender for days.
+- The size of an email is its real size.
+
+### Upgrading
+1. Back up the database. It grows faster from now on, because originals are kept.
+2. The update converts addresses to lower case. If two differ only in case, the API does not start and its log names them with their IDs, the oldest first. It keeps the address. Rename each of the others (this keeps their emails), clear the failed migration and start again:
+   ```bash
+   docker compose stop api
+   docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+   UPDATE "Alias" SET "address" = "id" || '@invalid', "isActive" = false WHERE "id" = '<id>';
+   SQL
+   docker compose run --rm --entrypoint node_modules/.bin/prisma api migrate resolve --rolled-back 5_lowercase_addresses
+   docker compose up -d
+   ```
+
 ## [0.7.0] - 2026-12-31
 
 Accounts, invites and admin. **Read "Upgrading".**
