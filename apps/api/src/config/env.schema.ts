@@ -10,6 +10,8 @@ export const MAIL_DEFAULTS = {
   MAIL_MAX_CLIENTS: 50,
   MAIL_MAX_CLIENTS_PER_IP: 10,
   MAIL_MAX_RECIPIENTS: 20,
+  ALIAS_MAX_EMAILS: 500,
+  ALIAS_MAX_BYTES: 50 * 1024 * 1024,
 };
 
 const limit = (key: keyof typeof MAIL_DEFAULTS) =>
@@ -31,6 +33,8 @@ export const envSchema = Joi.object({
   MAIL_MAX_CLIENTS: limit('MAIL_MAX_CLIENTS'),
   MAIL_MAX_CLIENTS_PER_IP: limit('MAIL_MAX_CLIENTS_PER_IP'),
   MAIL_MAX_RECIPIENTS: limit('MAIL_MAX_RECIPIENTS'),
+  ALIAS_MAX_EMAILS: limit('ALIAS_MAX_EMAILS'),
+  ALIAS_MAX_BYTES: limit('ALIAS_MAX_BYTES'),
   SMTP_HOST: optional(),
   SMTP_MAIL_PORT: Joi.number().port().empty(''),
   SMTP_USER: optional(),

@@ -3,6 +3,7 @@ import { Readable } from 'stream';
 import { ConfigService } from '@nestjs/config';
 import { SMTPServer } from 'smtp-server';
 import { ParsedMail, simpleParser } from 'mailparser';
+import { isMailboxFull } from '../../common/mailbox';
 import { MAIL_DEFAULTS } from '../../config/env.schema';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Alias } from '@prisma/client';
@@ -66,6 +67,35 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
       connection.send(code, message);
       connection.close();
     }
+  }
+
+  /** Stores the email for one alias and announces it. False if the mailbox is full. */
+  private async store(alias: Alias, parsed: ParsedMail, raw: Buffer): Promise<boolean> {
+    const newEmail = await this.prisma.$transaction(async (tx) => {
+      // Deliveries to the same alias wait here, so that none of them slips past the limit.
+      await tx.$queryRaw`SELECT 1 FROM "Alias" WHERE id = ${alias.id} FOR UPDATE`;
+      if (await isMailboxFull(tx, alias.id, this.configService)) return null;
+
+      return tx.email.create({
+        data: {
+          aliasId: alias.id,
+          sender: parsed.from?.text || 'unknown',
+          subject: parsed.subject || '(No Subject)',
+          bodyText: parsed.text || '',
+          bodyHtml: parsed.html || '',
+          sizeBytes: raw.length,
+        },
+      });
+    });
+    if (!newEmail) return false;
+
+    this.logger.log(`Email saved for alias ${alias.address}`);
+    // Never the content: the client loads it with a checked request.
+    const { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead } = newEmail;
+    this.emailsGateway.server
+      .to(`alias:${alias.id}`)
+      .emit('email_received', { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead });
+    return true;
   }
 
   onModuleInit() {
@@ -173,27 +203,16 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
         }
 
         try {
-          const savePromises = aliases.map(async (alias) => {
-            const newEmail = await this.prisma.email.create({
-              data: {
-                aliasId: alias.id,
-                sender: parsed.from?.text || 'unknown',
-                subject: parsed.subject || '(No Subject)',
-                bodyText: parsed.text || '',
-                bodyHtml: parsed.html || '',
-                sizeBytes: raw.length,
-              },
-            });
+          let stored = 0;
+          let full = 0;
+          // One after the other, so that many recipients do not use up the database connections.
+          for (const alias of aliases) {
+            if (await this.store(alias, parsed, raw)) stored++;
+            else full++;
+          }
 
-            this.logger.log(`Email saved for alias ${alias.address}`);
-            // Never the content: the client loads it with a checked request.
-            const { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead } = newEmail;
-            this.emailsGateway.server
-              .to(`alias:${alias.id}`)
-              .emit('email_received', { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead });
-          });
-
-          await Promise.all(savePromises);
+          // A full mailbox must not keep the email from the others.
+          if (stored === 0 && full > 0) return cb(smtpError(552, 'Mailbox full'));
           cb();
         } catch (dbError) {
           this.logger.error('Error saving email to database', dbError);

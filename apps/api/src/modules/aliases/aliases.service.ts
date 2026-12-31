@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { Alias } from '@prisma/client';
 import * as crypto from 'crypto';
 import { isReservedName } from './reserved-names';
+import { isMailboxFull } from '../../common/mailbox';
 import { RequestUser } from '../../common/request-user';
 import { EmailSenderService } from '../email-sender/email-sender.service';
 
@@ -44,6 +45,12 @@ export class AliasesService {
       : null;
     if (!alias) throw new NotFoundException('Alias not found');
     return alias;
+  }
+
+  /** The alias for its inbox, with whether it takes no further email. */
+  async getWithState(aliasId: string, userId: string): Promise<Alias & { isFull: boolean }> {
+    const alias = await this.getOwned(aliasId, userId);
+    return { ...alias, isFull: await isMailboxFull(this.prisma, alias.id, this.configService) };
   }
 
   async create(userId: string, customSlug?: string): Promise<Alias> {

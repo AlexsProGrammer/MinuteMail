@@ -46,7 +46,11 @@ describe('SmtpService', () => {
         saved.push(data.aliasId);
         return data;
       },
+      count: async () => 0,
+      aggregate: async () => ({ _sum: { sizeBytes: null as number } }),
     },
+    $queryRaw: async (): Promise<unknown[]> => [],
+    $transaction: async (run: (tx: any) => unknown) => run(prisma),
   };
   const gateway = { server: { to: () => ({ emit: jest.fn() }) } };
 

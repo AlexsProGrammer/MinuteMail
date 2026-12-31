@@ -9,7 +9,7 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: state.user })
 vi.mock('../context/ConfigContext', () => ({ useConfig: () => ({ mailEnabled: state.mailEnabled }) }));
 vi.mock('./CircularProgressTimer', () => ({ default: () => null }));
 
-const openMenu = () => {
+const renderToolbar = (props: { isFull?: boolean; isPaused?: boolean } = {}) => {
   const noop = () => {};
   render(
     <MemoryRouter>
@@ -21,9 +21,14 @@ const openMenu = () => {
         onDownload={noop}
         onExtend={noop}
         onTogglePause={noop}
+        {...props}
       />
     </MemoryRouter>
   );
+};
+
+const openMenu = () => {
+  renderToolbar();
   fireEvent.click(screen.getByTitle('Extend time'));
 };
 
@@ -37,5 +42,12 @@ describe('InboxToolbar extend menu', () => {
     state.mailEnabled = false;
     openMenu();
     expect(screen.queryByRole('link', { name: 'Verify now' })).not.toBeInTheDocument();
+  });
+});
+
+describe('InboxToolbar state', () => {
+  it('shows a full mailbox', () => {
+    renderToolbar({ isFull: true });
+    expect(screen.getByText('Mailbox full')).toBeInTheDocument();
   });
 });

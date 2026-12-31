@@ -49,7 +49,7 @@ export class AliasesController {
 
   @Get(':id')
   async findOne(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
-    return this.aliasesService.getOwned(id, req.user.id);
+    return this.aliasesService.getWithState(id, req.user.id);
   }
 
   @Delete(':id')
