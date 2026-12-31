@@ -28,6 +28,23 @@ describe('Aliases System (E2E)', () => {
     expect(minutesUntil(res.body.expiresAt)).toBeLessThan(61);
   });
 
+  it.each([
+    ['10min', 10],
+    ['1hour', 60],
+    ['1day', 24 * 60],
+    ['1week', 7 * 24 * 60],
+  ])('creates an alias for %s', async (duration, minutes) => {
+    const res = await call(app, 'post', '/api/aliases', await createUser(app)).send({ duration }).expect(201);
+    expect(minutesUntil(res.body.expiresAt)).toBeGreaterThan(minutes - 1);
+    expect(minutesUntil(res.body.expiresAt)).toBeLessThanOrEqual(minutes);
+  });
+
+  it('refuses other lifetimes at creation', async () => {
+    for (const duration of ['1month', '2hours', 5]) {
+      await call(app, 'post', '/api/aliases', user).send({ duration }).expect(400);
+    }
+  });
+
   it('lists the aliases of the user only', async () => {
     const res = await call(app, 'get', '/api/aliases', user).expect(200);
     expect(res.body).toHaveLength(1);

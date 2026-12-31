@@ -64,12 +64,12 @@ export class AliasesService {
     return describeAlias(this.prisma, await this.getOwned(aliasId, userId), this.configService);
   }
 
-  async create(user: RequestUser, { slug }: CreateAliasDto): Promise<AliasDto> {
+  async create(user: RequestUser, { slug, duration = '1hour' }: CreateAliasDto): Promise<AliasDto> {
     const domain = this.configService.get<string>('DOMAIN');
     if (slug && isReservedName(slug)) {
       throw new BadRequestException('This name is reserved');
     }
-    const expiresAt = new Date(Date.now() + DURATIONS['1hour']);
+    const expiresAt = new Date(Date.now() + Math.min(DURATIONS[duration], this.maxLifetime(user)));
 
     let alias: Alias | null = null;
     // A random name that is taken is replaced by another one.
@@ -167,15 +167,19 @@ export class AliasesService {
     // Get duration in ms, default to 1 hour
     const durationMs = DURATIONS[duration] || DURATIONS['1hour'];
 
-    // Without outgoing mail nobody could be verified, so the limit does not apply.
-    const limited = this.emailSender.enabled && !user.emailVerified;
-    const lifetime = limited ? UNVERIFIED_LIFETIME_MS : MAX_LIFETIME_MS;
-    const maxExpiry = new Date(now.getTime() + lifetime);
+    const maxExpiry = new Date(now.getTime() + this.maxLifetime(user));
     let extended = new Date(currentExpiry.getTime() + durationMs);
     // The limit never shortens an alias.
     if (extended > maxExpiry) extended = maxExpiry > currentExpiry ? maxExpiry : currentExpiry;
 
     return this.update(id, { expiresAt: extended });
+  }
+
+  /** How far into the future the user's addresses may reach. */
+  private maxLifetime(user: RequestUser): number {
+    // Without outgoing mail nobody could be verified, so the limit does not apply.
+    const limited = this.emailSender.enabled && !user.emailVerified;
+    return limited ? UNVERIFIED_LIFETIME_MS : MAX_LIFETIME_MS;
   }
 
   async setPaused(id: string, userId: string, paused: boolean): Promise<AliasDto> {

@@ -47,6 +47,17 @@ describe('Alias lifetime and verification (E2E)', () => {
     mail.mockRestore();
   });
 
+  const createdHours = async (user: TestUser, duration: string) => {
+    const res = await call(app, 'post', '/api/aliases', user).send({ duration }).expect(201);
+    return (new Date(res.body.expiresAt).getTime() - Date.now()) / HOUR;
+  };
+
+  it('limits the lifetime chosen at creation for unverified users', async () => {
+    const mail = withOutgoingMail();
+    expect(await createdHours(await createUser(app), '1week')).toBeCloseTo(24, 1);
+    mail.mockRestore();
+  });
+
   it('has no such limit without outgoing mail', async () => {
     const user = await createUser(app);
     expect(await hoursLeft(user, await newAlias(user))).toBeGreaterThan(30 * 24 - 1);
