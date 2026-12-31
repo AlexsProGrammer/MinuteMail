@@ -57,6 +57,17 @@ describe('buildEmailDocument', () => {
     expect(build('<img src="data:image/gif;base64,AA"><img src="http://a.test/x.png">').hasRemoteImages).toBe(false);
   });
 
+  it('takes blocked image addresses out of the document', () => {
+    const html = `<img src="https://a.test/1" srcset="https://a.test/2 1x" alt="a"><picture><source srcset="https://a.test/3">
+      </picture><table background="https://a.test/4"></table><video poster="ht&#x09;tps://a.test/5"></video>
+      <img src="data:image/gif;base64,AA">`;
+    const blocked = build(html).srcDoc;
+    expect(blocked).not.toContain('a.test');
+    expect(blocked).toContain('data:image/gif;base64,AA');
+    const allowed = build(html, { allowImages: true }).srcDoc;
+    for (const n of [1, 2, 3, 4]) expect(allowed).toContain(`https://a.test/${n}`);
+  });
+
   it('moves the address of disabled links aside', () => {
     const link = parse('<a href="https://a.test/x" ping="https://b.test">go</a>').querySelector('a')!;
     expect(link.hasAttribute('href')).toBe(false);

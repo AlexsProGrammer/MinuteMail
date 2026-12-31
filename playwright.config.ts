@@ -11,7 +11,12 @@ export default defineConfig({
     baseURL: 'http://localhost:3300',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    // How the frame of an email is isolated differs between browsers.
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] }, testMatch: 'email-viewer.spec.ts' },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] }, testMatch: 'email-viewer.spec.ts' },
+  ],
   // The built app: "pnpm test:browser" builds both before this starts.
   webServer: [
     {

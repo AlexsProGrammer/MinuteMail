@@ -51,6 +51,18 @@ function hasRemoteContent(doc: Document): boolean {
   );
 }
 
+// The content rules are not enough: Firefox requests "srcset" images ahead,
+// before it reads the rules of the frame. So blocked addresses are taken out.
+function removeImageAddresses(doc: Document): void {
+  for (const element of doc.querySelectorAll('[src], [srcset], [background], [poster]')) {
+    element.removeAttribute('srcset');
+    for (const name of ['src', 'background', 'poster']) {
+      const value = element.getAttribute(name);
+      if (value !== null && !/^\s*data:/i.test(value)) element.removeAttribute(name);
+    }
+  }
+}
+
 /** Returns whether there is a link that can be opened. */
 function prepareLinks(doc: Document, enabled: boolean): boolean {
   let found = false;
@@ -86,6 +98,7 @@ export function buildEmailDocument(
   const doc = new DOMParser().parseFromString(clean, 'text/html');
 
   const hasRemoteImages = hasRemoteContent(doc);
+  if (!allowImages) removeImageAddresses(doc);
   const hasLinks = prepareLinks(doc, linksEnabled);
 
   const styles = Array.from(doc.querySelectorAll('head style'), (style) => style.outerHTML).join('');
