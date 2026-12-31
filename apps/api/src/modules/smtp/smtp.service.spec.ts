@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, jest } from '@je
 import { AddressInfo, createServer } from 'net';
 import { SmtpService } from './smtp.service';
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const SMTPConnection = require('nodemailer/lib/smtp-connection');
 
 const freePort = () =>

@@ -55,7 +55,7 @@ async function run() {
     ]);
     console.log('\n✨ All infrastructure services are up and running!');
     (process as any).exit(0);
-  } catch (error) {
+  } catch {
     console.error('\n⚠️ Infrastructure check failed.');
     (process as any).exit(1);
   }

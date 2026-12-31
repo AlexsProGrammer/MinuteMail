@@ -71,7 +71,7 @@ export class AuthController {
   @Post('resend-verification')
   @UseGuards(AuthGuard('jwt'))
   async resendVerification(@Request() req) {
-    const token = await this.emailVerificationService.createVerificationTokenForUser(req.user.email);
+    await this.emailVerificationService.createVerificationTokenForUser(req.user.email);
     // Build fake sender service to send email (circular dependency avoidance or direct injection needed)
     // Ideally AuthModule shouldn't depend heavily on EmailSender, but here we might need to.
     // For now, assuming email sending happens in service or event. 

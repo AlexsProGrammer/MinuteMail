@@ -40,7 +40,7 @@ const Register: React.FC = () => {
       if (!response.data.valid) {
         setError(response.data.reason || 'Invalid invite link');
       }
-    } catch (err) {
+    } catch {
       setInviteValid(false);
       setError('Failed to validate invite link');
     }

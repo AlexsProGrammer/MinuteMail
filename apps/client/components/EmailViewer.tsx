@@ -18,22 +18,16 @@ import dayjs from 'dayjs';
 
 interface EmailViewerProps {
   email: Email | null;
-  aliasAddress?: string;
-  aliasExpiresAt?: string;
   onMarkRead: (id: string, isRead: boolean) => void;
   onDelete: (id: string) => void;
   onDownload: (id: string) => void;
-  onClose?: () => void;
 }
 
 const EmailViewer: React.FC<EmailViewerProps> = ({
   email,
-  aliasAddress,
-  aliasExpiresAt,
   onMarkRead,
   onDelete,
   onDownload,
-  onClose,
 }) => {
   const [linksEnabled, setLinksEnabled] = useState(false);
   const [pendingLink, setPendingLink] = useState<string | null>(null);

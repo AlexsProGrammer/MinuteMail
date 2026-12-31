@@ -1,6 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import api from './axios';
-import axios from 'axios';
 
 // Note: Testing interceptors directly can be complex as we are testing library behavior.
 // We verify that the token is attached.

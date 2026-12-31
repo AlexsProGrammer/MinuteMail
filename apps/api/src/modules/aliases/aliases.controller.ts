@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Patch, Delete, UseGuards, Request, Body, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Delete, UseGuards, Request, Body, Param, ParseUUIDPipe } from '@nestjs/common';
 import { AliasesService } from './aliases.service';
 import { OptionalJwtAuthGuard } from '../auth/optional-jwt.guard';
 import { AuthGuard } from '@nestjs/passport';

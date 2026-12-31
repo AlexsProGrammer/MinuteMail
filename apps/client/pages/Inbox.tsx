@@ -229,8 +229,6 @@ const Inbox: React.FC = () => {
         <Card className="lg:col-span-2 overflow-hidden">
           <EmailViewer
             email={selectedEmail}
-            aliasAddress={alias?.address}
-            aliasExpiresAt={alias?.expiresAt}
             onMarkRead={handleMarkRead}
             onDelete={handleDeleteSingle}
             onDownload={handleDownloadSingle}

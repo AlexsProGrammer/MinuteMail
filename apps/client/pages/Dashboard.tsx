@@ -16,13 +16,11 @@ import {
   RefreshCw, 
   PauseCircle, 
   PlayCircle,
-  Mail,
   AlertCircle
 } from 'lucide-react';
 import api from '../api/axios';
 import { Alias } from '../types';
 import { useConfig } from '../context/ConfigContext';
-import { formatTimeRemaining } from '../utils/format';
 
 const Dashboard: React.FC = () => {
   const { mailDomain } = useConfig();

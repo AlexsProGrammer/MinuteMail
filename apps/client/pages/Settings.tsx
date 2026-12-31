@@ -9,7 +9,7 @@ import toast from 'react-hot-toast';
 import { errorMessage } from '../utils/errors';
 import { UserProfile, Invite } from '../types';
 import { inviteUrl } from '../utils/invite';
-import { Settings as SettingsIcon, Key, Mail, Users, Trash2, Plus, Shield, CheckCircle, Send } from 'lucide-react';
+import { Settings as SettingsIcon, Key, Mail, Users, Trash2, Plus, Shield, Send } from 'lucide-react';
 
 const VERIFICATION_COOLDOWN_SECONDS = 60;
 const VERIFICATION_COOLDOWN_KEY = 'lastVerificationRequest';
