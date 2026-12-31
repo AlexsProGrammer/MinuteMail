@@ -27,7 +27,7 @@ const Layout: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center space-x-2 text-primary hover:text-blue-700 transition-colors">
             <Mail className="h-6 w-6" />
-            <span className="text-xl font-bold tracking-tight">10-Min Mail</span>
+            <span className="text-xl font-bold tracking-tight">MinuteMail</span>
           </Link>
 
           <nav className="flex items-center space-x-4">
@@ -76,7 +76,8 @@ const Layout: React.FC = () => {
 
       <footer className="bg-slate-50 border-t border-slate-200 mt-auto">
         <div className="max-w-7xl mx-auto px-4 py-6 text-center text-slate-500 text-sm">
-          &copy; {new Date().getFullYear()} 10-Min Mail Service. Secure, temporary, fast.
+          &copy; {new Date().getFullYear()} MinuteMail. Temporary email addresses.
+          <Link to="/about" className="ml-4 underline">About</Link>
           {legal.privacy && (
             <Link to="/privacy" className="ml-4 underline">Privacy</Link>
           )}
