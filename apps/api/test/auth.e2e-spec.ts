@@ -44,12 +44,13 @@ describe('Login and sessions (E2E)', () => {
     expect(res.body.password).toBeUndefined();
   });
 
-  it('rejects invalid input with a list of messages', async () => {
+  it('rejects invalid input with a list of the broken rules', async () => {
     const res = await call(app, 'post', '/api/auth/register')
       .set('X-Forwarded-For', randomIp())
       .send({ email: 'nonsense', password: 'x' })
       .expect(400);
-    expect(Array.isArray(res.body.message)).toBe(true);
+    expect(res.body.code).toBe('validation');
+    expect(res.body.errors.length).toBeGreaterThan(0);
   });
 
   it('logs in with an HttpOnly cookie and no token in the response', async () => {
@@ -85,7 +86,7 @@ describe('Login and sessions (E2E)', () => {
         .set('X-Forwarded-For', randomIp())
         .send(body)
         .expect(401);
-      expect(res.body.message).toBe('Email or password is incorrect');
+      expect(res.body.code).toBe('wrong_login');
     }
 
     await call(app, 'post', '/api/auth/login').send({ email: known.email, password: 'x'.repeat(73) }).expect(400);

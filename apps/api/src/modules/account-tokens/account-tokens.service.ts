@@ -15,19 +15,12 @@ export class SendLimitException extends HttpException {
   constructor(retryAfter: number) {
     super(
       {
-        statusCode: HttpStatus.TOO_MANY_REQUESTS,
-        message: `Too many emails. Try again in ${formatWait(retryAfter)}.`,
+        code: 'too_many_emails',
         retryAfter,
       },
       HttpStatus.TOO_MANY_REQUESTS,
     );
   }
-}
-
-function formatWait(seconds: number) {
-  if (seconds <= 120) return `${seconds} seconds`;
-  if (seconds <= 2 * 60 * 60) return `${Math.ceil(seconds / 60)} minutes`;
-  return `${Math.ceil(seconds / 3600)} hours`;
 }
 
 @Injectable()

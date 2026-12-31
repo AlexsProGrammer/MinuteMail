@@ -6,6 +6,8 @@ export interface RequestUser {
   email: string;
   isMasterAdmin: boolean;
   emailVerified: boolean;
+  /** Null if none was chosen. */
+  language: string | null;
 }
 
 export type AuthenticatedRequest = Request & { user: RequestUser; sessionId: string };

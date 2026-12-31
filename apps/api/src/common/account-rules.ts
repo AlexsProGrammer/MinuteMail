@@ -20,9 +20,7 @@ export const NewPassword = () =>
   applyDecorators(
     IsString(),
     MinLength(MIN_PASSWORD_LENGTH),
-    IsByteLength(0, MAX_PASSWORD_BYTES, {
-      message: ({ property }) => `${property} must not be longer than ${MAX_PASSWORD_BYTES} bytes`,
-    }),
+    IsByteLength(0, MAX_PASSWORD_BYTES),
   );
 
 /** Whether the address belongs to this service, where it would be disposable. */
@@ -31,6 +29,6 @@ export const isOwnAddress = (email: string, domain: string | undefined) =>
 
 export function assertNotOwnAddress(email: string, domain: string | undefined) {
   if (isOwnAddress(email, domain)) {
-    throw new BadRequestException('A temporary address of this service cannot be used for an account');
+    throw new BadRequestException({ code: 'own_address' });
   }
 }

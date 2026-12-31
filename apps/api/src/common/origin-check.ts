@@ -10,6 +10,6 @@ const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 export function originCheck(allowedOrigin: string) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (SAFE_METHODS.includes(req.method) || req.headers.origin === allowedOrigin) return next();
-    res.status(403).json({ statusCode: 403, message: 'Request from a foreign origin' });
+    res.status(403).json({ statusCode: 403, code: 'foreign_origin' });
   };
 }

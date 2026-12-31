@@ -86,7 +86,7 @@ describe('Aliases System (E2E)', () => {
       const slug = `twin${Math.floor(Math.random() * 1e9)}`;
       const answers = await Promise.all(users.map((u) => call(app, 'post', '/api/aliases', u).send({ slug })));
       expect(answers.map((res) => res.status).sort()).toEqual([201, 409]);
-      expect(answers.find((res) => res.status === 409).body.message).toBe('This name is already taken');
+      expect(answers.find((res) => res.status === 409).body.code).toBe('name_taken');
       expect(await app.get(PrismaService).usedAddress.count({ where: { address: `${slug}@test.local` } })).toBe(1);
     }
   });

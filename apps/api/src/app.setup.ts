@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import { ErrorFilter } from './common/error.filter';
 import { originCheck } from './common/origin-check';
 import { SocketAdapter } from './common/socket.adapter';
+import { validationError } from './common/validation';
 
 /** Request handling shared by the server and the tests. */
 export function configureApp(app: NestExpressApplication) {
@@ -29,5 +30,6 @@ export function configureApp(app: NestExpressApplication) {
     whitelist: true,
     forbidNonWhitelisted: true, // Reject properties that are not in the DTO
     transform: true,
+    exceptionFactory: validationError,
   }));
 }

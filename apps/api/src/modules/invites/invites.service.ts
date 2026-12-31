@@ -5,6 +5,7 @@ import { EmailSenderService } from '../email-sender/email-sender.service';
 import { ConfigService } from '@nestjs/config';
 import { assertNotOwnAddress } from '../../common/account-rules';
 import * as crypto from 'crypto';
+import { Language } from '../../common/language';
 
 @Injectable()
 export class InvitesService {
@@ -14,7 +15,7 @@ export class InvitesService {
     private config: ConfigService,
   ) {}
 
-  async createInvite(creatorId: string, email?: string, expiresInDays = 7) {
+  async createInvite(creatorId: string, email?: string, expiresInDays = 7, language: Language = 'en') {
     if (email) assertNotOwnAddress(email, this.config.get<string>('DOMAIN'));
 
     const token = crypto.randomBytes(32).toString('hex');
@@ -35,7 +36,7 @@ export class InvitesService {
       emailSent = false;
       if (this.emailSender.enabled) {
         try {
-          await this.emailSender.sendInviteEmail(email, token);
+          await this.emailSender.sendInviteEmail(email, token, language);
           emailSent = true;
           await this.prisma.inviteToken.update({ where: { id: invite.id }, data: { emailSent } });
         } catch {
@@ -75,14 +76,14 @@ export class InvitesService {
     });
 
     if (!invite) {
-      throw new NotFoundException('Invite not found');
+      throw new NotFoundException({ code: 'invite_not_found' });
     }
 
     await this.prisma.inviteToken.delete({
       where: { id: inviteId },
     });
 
-    return { message: 'Invite revoked successfully' };
+    return {};
   }
 
   async validateToken(token: string) {
@@ -91,15 +92,15 @@ export class InvitesService {
     });
 
     if (!invite) {
-      return { valid: false, reason: 'Invalid invite token' };
+      return { valid: false, reason: 'invite_invalid' };
     }
 
     if (invite.usedAt) {
-      return { valid: false, reason: 'Invite has already been used' };
+      return { valid: false, reason: 'invite_used' };
     }
 
     if (new Date() > invite.expiresAt) {
-      return { valid: false, reason: 'Invite has expired' };
+      return { valid: false, reason: 'invite_expired' };
     }
 
     return { 
@@ -118,7 +119,7 @@ export class InvitesService {
       where: { token, usedAt: null, expiresAt: { gt: new Date() } },
       data: { usedAt: new Date() },
     });
-    if (count !== 1) throw new BadRequestException('Invite is no longer valid');
+    if (count !== 1) throw new BadRequestException({ code: 'invite_invalid' });
     return tx.inviteToken.findUnique({ where: { token } });
   }
 }

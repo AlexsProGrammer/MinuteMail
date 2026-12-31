@@ -6,6 +6,7 @@ import { SessionsService } from '../sessions/sessions.service';
 import { ConfigService } from '@nestjs/config';
 import { assertNotOwnAddress } from '../../common/account-rules';
 import * as bcrypt from 'bcryptjs';
+import { Language } from '../../common/language';
 
 @Injectable()
 export class SettingsService {
@@ -25,16 +26,21 @@ export class SettingsService {
         email: true,
         isMasterAdmin: true,
         emailVerified: true,
+        language: true,
         createdAt: true,
       },
     });
 
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw new NotFoundException({ code: 'user_not_found' });
     }
 
     const pending = await this.tokens.findPending('change_email', userId);
     return { ...user, pendingEmail: pending?.email ?? null };
+  }
+
+  async setLanguage(userId: string, language: Language | null) {
+    await this.prisma.user.update({ where: { id: userId }, data: { language } });
   }
 
   async changePassword(userId: string, currentPassword: string, newPassword: string, sessionId: string) {
@@ -43,12 +49,12 @@ export class SettingsService {
     });
 
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw new NotFoundException({ code: 'user_not_found' });
     }
 
     const isValid = await bcrypt.compare(currentPassword, user.password);
     if (!isValid) {
-      throw new ForbiddenException('Current password is incorrect');
+      throw new ForbiddenException({ code: 'wrong_password' });
     }
 
     const salt = await bcrypt.genSalt();
@@ -63,30 +69,30 @@ export class SettingsService {
     // Whoever else is logged in with the old password is logged out.
     await this.sessions.revokeAll(userId, sessionId);
 
-    return { message: 'Password updated successfully' };
+    return {};
   }
 
   /** Sends a link to the new address. The old one stays until the link is opened. */
-  async requestEmailChange(userId: string, newEmail: string, password: string) {
+  async requestEmailChange(userId: string, newEmail: string, password: string, language: Language) {
     this.emailSender.assertEnabled();
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundException({ code: 'user_not_found' });
     // Not 401, which the client takes for an ended session.
     if (!(await bcrypt.compare(password, user.password))) {
-      throw new ForbiddenException('Current password is incorrect');
+      throw new ForbiddenException({ code: 'wrong_password' });
     }
     assertNotOwnAddress(newEmail, this.config.get<string>('DOMAIN'));
-    if (newEmail === user.email) throw new BadRequestException('This is your address already');
+    if (newEmail === user.email) throw new BadRequestException({ code: 'same_email' });
     if (await this.prisma.user.findUnique({ where: { email: newEmail } })) {
-      throw new BadRequestException('Email is already in use');
+      throw new BadRequestException({ code: 'email_in_use' });
     }
 
     const token = await this.tokens.issue('change_email', userId, newEmail);
     try {
-      await this.emailSender.sendEmailChangeEmail(newEmail, token);
+      await this.emailSender.sendEmailChangeEmail(newEmail, token, language);
     } catch {
       await this.tokens.invalidate(userId, ['change_email']);
-      throw new BadRequestException('The email could not be sent. Please try again later.');
+      throw new BadRequestException({ code: 'email_not_sent' });
     }
     return { retryAfter: RESEND_WAIT_SECONDS };
   }

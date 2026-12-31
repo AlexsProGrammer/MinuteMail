@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { AuthenticatedRequest } from '../../common/request-user';
 import { MasterAdminGuard } from '../../guards/master-admin.guard';
 import { ListUsersDto, UpdateUserDto } from './admin.dto';
@@ -42,7 +42,10 @@ export class AdminController {
 
   @HttpCode(202)
   @Post('users/:id/reset-link')
-  async sendResetLink(@Param('id', ParseUUIDPipe) id: string) {
-    await this.admin.sendResetLink(id);
+  async sendResetLink(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    await this.admin.sendResetLink(id, acceptLanguage);
   }
 }

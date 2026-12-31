@@ -1,10 +1,9 @@
 import { BadRequestException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
+import { Language } from '../../common/language';
 import { logFailure } from '../../common/log-failure';
-
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+import { MAIL_TEXTS, renderMail, MailKind } from './mail-texts';
 
 @Injectable()
 export class EmailSenderService implements OnModuleInit {
@@ -36,120 +35,50 @@ export class EmailSenderService implements OnModuleInit {
     return !!this.configService.get<string>('SMTP_HOST');
   }
 
-  async sendEmailChangeEmail(to: string, token: string): Promise<void> {
-    const url = `${this.configService.get<string>('CLIENT_URL')}/#/verify-email?token=${token}`;
-    await this.transporter.sendMail({
-      from: this.configService.get<string>('SMTP_FROM') || 'noreply@example.com',
-      to,
-      subject: 'Confirm your new email address',
-      html: `
-        <p>Click the link below to use this address for your MinuteMail account:</p>
-        <a href="${url}">${url}</a>
-        <p>This link will expire in 24 hours. If you did not ask for this, ignore this email.</p>
-      `,
-    });
-  }
-
-  async sendEmailChangedNotice(to: string, newEmail: string): Promise<void> {
-    await this.transporter.sendMail({
-      from: this.configService.get<string>('SMTP_FROM') || 'noreply@example.com',
-      to,
-      subject: 'Your email address was changed',
-      html: `
-        <p>The address of your MinuteMail account was changed to ${escapeHtml(newEmail)}.</p>
-        <p>If that was not you, contact the administrator of the service.</p>
-      `,
-    });
-  }
-
   assertEnabled() {
-    if (!this.enabled) throw new BadRequestException('This server sends no email');
+    if (!this.enabled) throw new BadRequestException({ code: 'mail_disabled' });
   }
 
-  async sendAlreadyRegisteredNotice(to: string): Promise<void> {
-    const clientUrl = this.configService.get<string>('CLIENT_URL');
-    await this.transporter.sendMail({
-      from: this.configService.get<string>('SMTP_FROM') || 'noreply@example.com',
-      to,
-      subject: 'You already have an account',
-      html: `
-        <p>Someone tried to register on MinuteMail with this address, which already has an account.</p>
-        <p>If that was you, log in here: <a href="${clientUrl}/#/login">${clientUrl}/#/login</a></p>
-        <p>Forgot your password? <a href="${clientUrl}/#/forgot-password">${clientUrl}/#/forgot-password</a></p>
-        <p>Otherwise you can ignore this email.</p>
-      `,
-    });
+  async sendEmailChangeEmail(to: string, token: string, language: Language): Promise<void> {
+    await this.send('emailChange', to, language, this.link(`verify-email?token=${token}`));
   }
 
-  async sendVerificationEmail(to: string, token: string): Promise<void> {
-    const clientUrl = this.configService.get<string>('CLIENT_URL');
-    const verifyUrl = `${clientUrl}/#/verify-email?token=${token}`;
+  async sendEmailChangedNotice(to: string, newEmail: string, language: Language): Promise<void> {
+    await this.send('emailChanged', to, language, newEmail);
+  }
 
+  async sendAlreadyRegisteredNotice(to: string, language: Language): Promise<void> {
+    await this.send('alreadyRegistered', to, language, this.link('login'), this.link('forgot-password'));
+  }
+
+  async sendVerificationEmail(to: string, token: string, language: Language): Promise<void> {
+    await this.send('verification', to, language, this.link(`verify-email?token=${token}`));
+  }
+
+  async sendInviteEmail(to: string, inviteToken: string, language: Language): Promise<void> {
+    await this.send('invite', to, language, this.link(`register?invite=${inviteToken}`));
+  }
+
+  async sendPasswordResetEmail(to: string, token: string, language: Language): Promise<void> {
+    await this.send('passwordReset', to, language, this.link(`reset-password?token=${token}`));
+  }
+
+  private link(path: string) {
+    return `${this.configService.get<string>('CLIENT_URL')}/#/${path}`;
+  }
+
+  private async send(kind: MailKind, to: string, language: Language, ...values: string[]) {
     try {
       await this.transporter.sendMail({
         from: this.configService.get<string>('SMTP_FROM') || 'noreply@example.com',
         to,
-        subject: 'Verify your email address',
-        html: `
-          <h2>Email Verification</h2>
-          <p>Click the link below to verify your email address:</p>
-          <a href="${verifyUrl}">${verifyUrl}</a>
-          <p>This link will expire in 24 hours.</p>
-        `,
+        subject: MAIL_TEXTS[language][kind].subject,
+        html: renderMail(kind, language, values),
       });
-      this.logger.log('Verification email sent');
-      this.logger.debug(`Verification email sent to ${to}`);
+      this.logger.log(`Sent an email (${kind})`);
+      this.logger.debug(`Sent an email (${kind}) to ${to}`);
     } catch (error) {
-      logFailure(this.logger, 'Failed to send verification email', error);
-      throw error;
-    }
-  }
-
-  async sendInviteEmail(to: string, inviteToken: string): Promise<void> {
-    const clientUrl = this.configService.get<string>('CLIENT_URL');
-    const inviteUrl = `${clientUrl}/#/register?invite=${inviteToken}`;
-
-    try {
-      await this.transporter.sendMail({
-        from: this.configService.get<string>('SMTP_FROM') || 'noreply@example.com',
-        to,
-        subject: 'You have been invited to MinuteMail',
-        html: `
-          <h2>Invitation to MinuteMail</h2>
-          <p>You have been invited to create an account on MinuteMail.</p>
-          <p>Click the link below to register:</p>
-          <a href="${inviteUrl}">${inviteUrl}</a>
-          <p>This invitation will expire in 7 days.</p>
-        `,
-      });
-      this.logger.log('Invite email sent');
-      this.logger.debug(`Invite email sent to ${to}`);
-    } catch (error) {
-      logFailure(this.logger, 'Failed to send invite email', error);
-      throw error;
-    }
-  }
-
-  async sendPasswordResetEmail(to: string, token: string): Promise<void> {
-    const clientUrl = this.configService.get<string>('CLIENT_URL');
-    const resetUrl = `${clientUrl}/#/reset-password?token=${token}`;
-
-    try {
-      await this.transporter.sendMail({
-        from: this.configService.get<string>('SMTP_FROM') || 'noreply@example.com',
-        to,
-        subject: 'Reset your password',
-        html: `
-          <h2>Password Reset</h2>
-          <p>Click the link below to reset your password:</p>
-          <a href="${resetUrl}">${resetUrl}</a>
-          <p>This link will expire in 1 hour.</p>
-        `,
-      });
-      this.logger.log('Password reset email sent');
-      this.logger.debug(`Password reset email sent to ${to}`);
-    } catch (error) {
-      logFailure(this.logger, 'Failed to send password reset email', error);
+      logFailure(this.logger, `Failed to send an email (${kind})`, error);
       throw error;
     }
   }

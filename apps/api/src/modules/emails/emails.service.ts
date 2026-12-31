@@ -41,7 +41,7 @@ export class EmailsService {
           include: { alias: true },
         })
       : null;
-    if (!email) throw new NotFoundException('Email not found');
+    if (!email) throw new NotFoundException({ code: 'mail_not_found' });
     return email;
   }
 
@@ -115,7 +115,7 @@ export class EmailsService {
 
   private async readSource(emailId: string): Promise<Buffer> {
     const source = await this.prisma.emailSource.findUnique({ where: { emailId } });
-    if (!source) throw new NotFoundException('The original of this email was not kept');
+    if (!source) throw new NotFoundException({ code: 'original_not_kept' });
     return source.raw;
   }
 
@@ -128,16 +128,16 @@ export class EmailsService {
   async getAttachment(id: string, attachmentId: string, userId: string) {
     await this.getOwned(id, userId);
     const attachment = await this.prisma.attachment.findFirst({ where: { id: attachmentId, emailId: id } });
-    if (!attachment) throw new NotFoundException('Attachment not found');
+    if (!attachment) throw new NotFoundException({ code: 'attachment_not_found' });
     const [content] = await readAttachments(await this.readSource(id), [attachment.position]);
-    if (!content) throw new NotFoundException('Attachment not found');
+    if (!content) throw new NotFoundException({ code: 'attachment_not_found' });
     return { filename: attachment.filename, content };
   }
 
   async getAttachmentZip(id: string, userId: string) {
     const email = await this.getOwned(id, userId);
     const attachments = await this.listAttachments(id);
-    if (attachments.length === 0) throw new NotFoundException('Attachment not found');
+    if (attachments.length === 0) throw new NotFoundException({ code: 'attachment_not_found' });
     const contents = await readAttachments(
       await this.readSource(id),
       attachments.map((attachment) => attachment.position),
@@ -185,7 +185,7 @@ export class EmailsService {
           select: { id: true, subject: true, receivedAt: true },
         })
       : [];
-    if (emails.length === 0) throw new NotFoundException('Email not found');
+    if (emails.length === 0) throw new NotFoundException({ code: 'mail_not_found' });
 
     const zip = new ZipFile();
     const output = zip.outputStream as PassThrough;
@@ -216,7 +216,7 @@ export class EmailsService {
 
   async delete(id: string, userId: string) {
     const result = await this.deleteMany([id], userId);
-    if (result.deletedIds.length === 0) throw new NotFoundException('Email not found');
+    if (result.deletedIds.length === 0) throw new NotFoundException({ code: 'mail_not_found' });
     return result;
   }
 

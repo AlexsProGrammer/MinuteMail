@@ -10,7 +10,7 @@ export class MasterAdminGuard implements CanActivate {
     const userId = request.user?.id;
 
     if (!userId) {
-      throw new ForbiddenException('Authentication required');
+      throw new ForbiddenException({ code: 'login_required' });
     }
 
     const user = await this.prisma.user.findUnique({
@@ -19,7 +19,7 @@ export class MasterAdminGuard implements CanActivate {
     });
 
     if (!user?.isMasterAdmin || !user.isActive) {
-      throw new ForbiddenException('Master admin privileges required');
+      throw new ForbiddenException({ code: 'admin_required' });
     }
 
     return true;

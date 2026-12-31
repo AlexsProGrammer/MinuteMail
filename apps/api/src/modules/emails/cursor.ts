@@ -12,6 +12,6 @@ export const encodeCursor = ({ receivedAt, id }: Position) =>
 export function decodeCursor(cursor: string): Position {
   const [time, id] = Buffer.from(cursor, 'base64url').toString().split('|');
   const receivedAt = new Date(time);
-  if (!id || Number.isNaN(receivedAt.getTime())) throw new BadRequestException('Invalid cursor');
+  if (!id || Number.isNaN(receivedAt.getTime())) throw new BadRequestException({ code: 'invalid_cursor' });
   return { receivedAt, id };
 }

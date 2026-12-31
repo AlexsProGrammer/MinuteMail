@@ -27,7 +27,7 @@ export class LoginLimiter {
     const keys = this.keys(email, address);
     // A refused attempt on one account does not count against the address.
     if ((await this.add(keys.account, 1)) > PER_ACCOUNT || (await this.add(keys.address, 1)) > PER_ADDRESS) {
-      throw new HttpException('Too many failed logins. Try again later.', HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException({ code: 'too_many_logins' }, HttpStatus.TOO_MANY_REQUESTS);
     }
   }
 
