@@ -13,7 +13,7 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/src/main",
-    "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
+    "lint": "eslint src test prisma",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
@@ -22,7 +22,8 @@
     "test:infra": "ts-node test/db-check.ts",
     "prisma:seed": "tsx prisma/seed.ts",
     "dev:seed": "tsx prisma/seed.ts",
-    "admin:promote": "tsx prisma/admin-promote.ts"
+    "admin:promote": "tsx prisma/admin-promote.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@nestjs/common": "^10.0.0",
