@@ -176,3 +176,48 @@ test('an unknown address says so', async ({ page, baseURL }) => {
   await page.goto('/#/inbox/00000000-0000-0000-0000-000000000000');
   await expect(page.getByRole('heading', { name: 'This address does not exist' })).toBeVisible();
 });
+
+test('the code of a new email is copied with one click, which reads the email', async ({ page, context, baseURL }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { alias } = await openInbox(page, baseURL!);
+  await mailer().sendMail({
+    from: 'sender@example.com',
+    to: alias.address,
+    subject: 'Confirm',
+    text: 'Your verification code is 482913.',
+  });
+  await expect(page.getByText('1 unread')).toBeVisible();
+
+  await row(page, 'Confirm').getByRole('button', { name: 'Copy 482913' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('482913');
+  await expect(page.getByText('1 unread')).toHaveCount(0);
+  // Also offered in the notification of the new email.
+  await expect(page.getByText(/New code from/)).toBeVisible();
+});
+
+test('an email with only a PDF shows the PDF', async ({ page, baseURL }) => {
+  const { alias } = await openInbox(page, baseURL!);
+  await mailer().sendMail({
+    from: 'sender@example.com',
+    to: alias.address,
+    subject: 'Invoice',
+    attachments: [{ filename: 'invoice.pdf', content: '%PDF-1.4' }],
+  });
+  await entry(page, 'Invoice').click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download invoice.pdf' }).click();
+  expect((await download).suggestedFilename()).toBe('invoice.pdf');
+  await expect(page.getByText('This email has no content')).toHaveCount(0);
+});
+
+test('details show the headers and the original', async ({ page, baseURL }) => {
+  const { send } = await openInbox(page, baseURL!);
+  await send('Headers');
+  await entry(page, 'Headers').click();
+  await expect(page.locator('[data-sender-check]')).toHaveText('Not checked');
+  await page.getByRole('button', { name: 'Details' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Subject:')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Show original' }).click();
+  await expect(dialog.getByLabel('Original email')).toContainText('Text of Headers');
+});

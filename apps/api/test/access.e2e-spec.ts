@@ -60,6 +60,8 @@ describe('Access control (E2E)', () => {
       .replace(/(\/aliases\/):id/, `$1${aliasId}`)
       .replace(/(\/emails\/):id/, `$1${emailId}`)
       .replace(':id', aliasId)
+      // Any valid ID: the email is refused first.
+      .replace(':attachmentId', emailId)
       .replace(':slug', 'someone');
 
   it('needs a session for every route that is not public', async () => {

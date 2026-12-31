@@ -25,3 +25,9 @@ export function addressInName({ name, address }: Sender): string | undefined {
   const found = name.match(/[^\s<>()[\]"',;:]+@[^\s<>()[\]"',;:@]+\.[^\s<>()[\]"',;:@.]+/g);
   return found?.find((other) => other.toLowerCase() !== address.toLowerCase());
 }
+
+/** What to call the sender in a sentence. */
+export function senderName(sender: string): string {
+  const { name, address } = parseSender(sender);
+  return name || address;
+}

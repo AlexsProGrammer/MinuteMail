@@ -8,11 +8,16 @@ import {
   Clock,
   User,
   ArrowLeft,
+  Info,
 } from 'lucide-react';
 import Button, { buttonClasses } from './Button';
 import { addressInName, parseSender } from '../utils/sender';
 import EmailFrame, { EmailLink } from './EmailFrame';
 import LinkDialog from './LinkDialog';
+import Attachments from './Attachments';
+import SenderVerdict from './SenderVerdict';
+import EmailDetails from './EmailDetails';
+import CopyCodeButton from './CopyCodeButton';
 import EmptyState from './EmptyState';
 import Spinner from './Spinner';
 import { Email } from '../types';
@@ -43,6 +48,7 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
   const [allowImages, setAllowImages] = useState(false);
   const [preferText, setPreferText] = useState(false);
   const [pendingLink, setPendingLink] = useState<EmailLink | null>(null);
+  const [showDetails, setShowDetails] = useState(false);
 
   const html = email?.bodyHtml;
   const formatted = useMemo(
@@ -109,6 +115,17 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
             >
               {email.isRead ? <Mail className="h-4 w-4" aria-hidden /> : <MailOpen className="h-4 w-4" aria-hidden />}
             </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowDetails(true)}
+              title="Details"
+              aria-label="Details"
+              // What it shows comes with the opened email.
+              disabled={isLoading}
+            >
+              <Info className="h-4 w-4" aria-hidden />
+            </Button>
             <a
               href={`/api/emails/${email.id}/download`}
               download
@@ -147,7 +164,13 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
             <span>{dayjs(email.receivedAt).format('MMM D, YYYY h:mm A')}</span>
           </div>
           {(email.sizeBytes ?? 0) > 0 && <span className="max-sm:hidden">{formatBytes(email.sizeBytes!)}</span>}
+          {/* Only the opened email knows the result. */}
+          {email.authResult !== undefined && <SenderVerdict result={email.authResult} />}
         </div>
+
+        {email.code && (
+          <CopyCodeButton code={email.code} onCopied={() => onMarkRead(email.id, true)} className="mt-2" />
+        )}
 
         {otherAddress && (
           <p role="alert" className="mt-2 flex items-start gap-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">
@@ -182,6 +205,8 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
         </div>
       )}
 
+      {!!email.attachments?.length && <Attachments emailId={email.id} files={email.attachments} />}
+
       {/* Body */}
       {isLoading ? (
         <div role="status" aria-label="Loading email" className="flex-1 p-4 space-y-3 animate-pulse">
@@ -213,10 +238,13 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
               )}
             </pre>
           ) : (
-            <p className="text-slate-600 italic">This email has no content</p>
+            // With files, the list above says what there is.
+            !email.attachments?.length && <p className="text-slate-600 italic">This email has no content</p>
           )}
         </div>
       )}
+
+      {showDetails && <EmailDetails email={email} onClose={() => setShowDetails(false)} />}
 
       <LinkDialog link={pendingLink} onClose={() => setPendingLink(null)} />
     </div>

@@ -3,11 +3,13 @@ import { readFileSync, unwatchFile, watchFile } from 'fs';
 import { Readable } from 'stream';
 import { ConfigService } from '@nestjs/config';
 import { SMTPServer } from 'smtp-server';
-import { ParsedMail, simpleParser } from 'mailparser';
+import { ParsedEmail, parseEmail } from '../emails/attachments';
 import { normalizeAddress } from '../../common/address';
 import { logFailure } from '../../common/log-failure';
 import { isMailboxFull } from '../../common/mailbox';
 import { aliasState, graceMs, isOpen, owner, receivesMail } from '../../common/alias-state';
+import { AuthResult, SenderCheck } from './sender-check';
+import { detectCode } from './detect-code';
 import { MAIL_DEFAULTS } from '../../config/env.schema';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Alias } from '@prisma/client';
@@ -61,6 +63,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
     private configService: ConfigService,
     private prisma: PrismaService,
     private live: LiveService,
+    private senderCheck: SenderCheck,
   ) {}
 
   /** A numeric setting of the mail server. */
@@ -80,7 +83,13 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Stores the email for one alias and announces it. False if the mailbox is full. */
-  private async store(alias: Alias, parsed: ParsedMail, raw: Buffer): Promise<boolean> {
+  private async store(
+    alias: Alias,
+    { parsed, attachments }: ParsedEmail,
+    code: string | null,
+    authResult: AuthResult | null,
+    raw: Buffer,
+  ): Promise<boolean> {
     const newEmail = await this.prisma.$transaction(async (tx) => {
       // Deliveries to the same alias wait here, so that none of them slips past the limit.
       await tx.$queryRaw`SELECT 1 FROM "Alias" WHERE id = ${alias.id} FOR UPDATE`;
@@ -94,7 +103,10 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
           bodyText: withoutNul(parsed.text || ''),
           bodyHtml: withoutNul(parsed.html || ''),
           sizeBytes: raw.length,
+          code,
+          ...(authResult && { authResult: { ...authResult } }),
           source: { create: { raw } },
+          attachments: { create: attachments },
         },
       });
     });
@@ -103,7 +115,8 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
     this.logger.log(`Email of ${raw.length} bytes saved for alias ${alias.id.slice(0, 8)}`);
     this.logger.debug(`Saved for ${alias.address}, from ${newEmail.sender}`);
     const { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead } = newEmail;
-    this.live.emailReceived({ id, aliasId, sender, subject, receivedAt, sizeBytes, isRead });
+    const attachmentCount = attachments.filter((attachment) => !attachment.isInline).length;
+    this.live.emailReceived({ id, aliasId, sender, subject, receivedAt, sizeBytes, isRead, attachmentCount, code });
     await this.live.aliasChanged(aliasId);
     return true;
   }
@@ -234,20 +247,27 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
         const receiving = aliases.filter((alias) => !alias.isPaused);
         if (receiving.length === 0) return cb();
 
-        let parsed: ParsedMail;
+        let email: ParsedEmail;
         try {
-          parsed = await simpleParser(raw);
+          email = await parseEmail(raw);
         } catch (error) {
           logFailure(this.logger, 'Error parsing email', error);
           return cb(smtpError(554, 'The email cannot be read'));
         }
+
+        const code = detectCode({ subject: email.parsed.subject, text: email.parsed.text });
+        const authResult = await this.senderCheck.check(raw, {
+          ip: session.remoteAddress,
+          helo: session.hostNameAppearsAs || '',
+          sender: (session.envelope.mailFrom && session.envelope.mailFrom.address) || '',
+        });
 
         try {
           let stored = 0;
           let full = 0;
           // One after the other, so that many recipients do not use up the database connections.
           for (const alias of receiving) {
-            if (await this.store(alias, parsed, raw)) stored++;
+            if (await this.store(alias, email, code, authResult, raw)) stored++;
             else full++;
           }
 

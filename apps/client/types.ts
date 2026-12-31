@@ -39,6 +39,29 @@ export interface Email {
   receivedAt: string;
   isRead?: boolean;
   sizeBytes?: number;
+  /** A one-time code found in the email. */
+  code?: string | null;
+  /** In lists. */
+  attachmentCount?: number;
+  /** Only of an opened email. Null if it was not checked. */
+  authResult?: AuthResult | null;
+  /** Only of an opened email. */
+  attachments?: Attachment[];
+}
+
+/** What SPF, DKIM and DMARC said, as their result words. */
+export interface AuthResult {
+  spf: string;
+  dkim: string;
+  dmarc: string;
+  domain?: string;
+}
+
+export interface Attachment {
+  id: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
 }
 
 export interface Invite {

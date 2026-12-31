@@ -2,6 +2,23 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.14.0] - 2026-12-31
+
+Attachments, codes and details. **Read "Upgrading".**
+
+### Added
+- Attachments are listed, can be downloaded one by one or as a ZIP, and images can be previewed. Programs, scripts and Office files with macros ask first. There is no virus scan.
+- A button "Copy 482913" for verification codes, in the list, the open email and a notification of a new one. Copying marks the email as read.
+- A check of the sender with SPF, DKIM and DMARC, shown in plain words. No email is rejected because of it. `SENDER_CHECK=false` switches it off.
+- A "Details" view with the headers, the path, the results of the check and the original.
+- API: `GET /api/emails/:id/attachments/:attachmentId`, `/attachments.zip` and `/source`; `GET /api/emails/:id` adds `attachments`, `code` and `authResult`; list entries add `code` and `attachmentCount`.
+
+### Fixed
+- Embedded images that CSS or an encoded address refers to were not shown.
+
+### Upgrading
+Back up the database. The update adds migrations, which run when the API starts. To list the attachments of emails received earlier, run once `docker compose exec api node dist/prisma/attachments-backfill.js`. The API now asks DNS servers about each incoming email.
+
 ## [0.13.0] - 2026-12-31
 
 Phones, keyboard and screen readers. **Read "Upgrading".**

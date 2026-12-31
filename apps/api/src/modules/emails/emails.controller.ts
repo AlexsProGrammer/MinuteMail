@@ -4,6 +4,14 @@ import { pipeline } from 'stream';
 import { EmailsService } from './emails.service';
 import { EmailIdsDto, ListEmailsDto, MarkReadDto } from './dto/emails.dto';
 import { AuthenticatedRequest } from '../../common/request-user';
+import { contentDisposition } from '../../common/content-disposition';
+
+/** Content of a sender must never run or open as a page under the address of the app. */
+function protect(res: Response) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
+  res.setHeader('Cache-Control', 'private, no-store');
+}
 
 @Controller()
 export class EmailsController {
@@ -30,6 +38,56 @@ export class EmailsController {
     @Body() { isRead }: MarkReadDto,
   ) {
     return this.emailsService.markRead(id, req.user.id, isRead);
+  }
+
+  /** Waits for a free place, and keeps it until the answer is sent or given up. */
+  private async reading<T>(userId: string, res: Response, read: () => Promise<T>): Promise<T> {
+    const release = await this.emailsService.reads.acquire(userId);
+    // Already closed: there will be no event anymore.
+    if (res.destroyed) release();
+    else res.once('close', release);
+    return read();
+  }
+
+  @Get('emails/:id/attachments/:attachmentId')
+  async attachment(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
+    @Res() res: Response,
+  ) {
+    const { filename, content } = await this.reading(req.user.id, res, () =>
+      this.emailsService.getAttachment(id, attachmentId, req.user.id),
+    );
+    protect(res);
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Disposition', contentDisposition(filename));
+    res.send(content);
+  }
+
+  @Get('emails/:id/attachments.zip')
+  async attachmentZip(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ) {
+    const zip = await this.reading(req.user.id, res, () => this.emailsService.getAttachmentZip(id, req.user.id));
+    protect(res);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', contentDisposition('attachments.zip'));
+    pipeline(zip, res, () => {});
+  }
+
+  @Get('emails/:id/source')
+  async source(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ) {
+    const content = await this.reading(req.user.id, res, () => this.emailsService.getSource(id, req.user.id));
+    protect(res);
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.send(content);
   }
 
   @Get('emails/:id/download')

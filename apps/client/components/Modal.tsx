@@ -9,13 +9,15 @@ interface ModalProps {
   footer?: React.ReactNode;
   /** While an action runs or something typed would be lost: a click beside it does nothing. */
   keepOpen?: boolean;
+  /** For long lines, such as the headers of an email. */
+  wide?: boolean;
 }
 
 /**
  * A native dialog, which keeps the focus inside, closes with Escape and lies
  * above everything. Mark the field to start in with "data-autofocus".
  */
-const Dialog: React.FC<Omit<ModalProps, 'isOpen'>> = ({ onClose, title, children, footer, keepOpen }) => {
+const Dialog: React.FC<Omit<ModalProps, 'isOpen'>> = ({ onClose, title, children, footer, keepOpen, wide }) => {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   // A drag from inside that ends beside the dialog is not a click beside it.
@@ -53,7 +55,7 @@ const Dialog: React.FC<Omit<ModalProps, 'isOpen'>> = ({ onClose, title, children
       onClick={(event) => {
         if (event.target === event.currentTarget && pressedBeside.current && !keepOpen) onClose();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-0 text-left text-slate-900 shadow-xl backdrop:bg-slate-900/50 animate-in fade-in zoom-in-95 duration-200 max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none max-sm:slide-in-from-bottom"
+      className={`m-auto w-[calc(100%-2rem)] ${wide ? 'max-w-3xl' : 'max-w-md'} max-h-[90dvh] overflow-y-auto rounded-lg border border-slate-200 bg-white p-0 text-left text-slate-900 shadow-xl backdrop:bg-slate-900/50 animate-in fade-in zoom-in-95 duration-200 max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none max-sm:slide-in-from-bottom`}
     >
       <div>
         <div className="flex items-center justify-between gap-2 p-4 border-b border-slate-100">
