@@ -103,3 +103,47 @@ describe('WebSocket Gateway (E2E)', () => {
     expect(leaked).toEqual([[], []]);
   });
 });
+
+describe('Notices of new emails (E2E)', () => {
+  let app: NestExpressApplication;
+  const sockets: Socket[] = [];
+
+  beforeAll(async () => {
+    app = await createApp();
+  });
+
+  afterAll(async () => {
+    sockets.forEach((socket) => socket.close());
+    await app.close();
+  });
+
+  it('reach every tab of the owner and nobody else, without a code', async () => {
+    const owner = await createUser(app);
+    const { body: alias } = await call(app, 'post', '/api/aliases', owner).expect(201);
+    // Neither joins the room of the address.
+    const notices: any[][] = [];
+    for (const user of [owner, owner, await createUser(app)]) {
+      const socket = connectSocket(app, user.cookie);
+      sockets.push(socket);
+      expect(await outcome(socket)).toBe('connected');
+      const received: any[] = [];
+      socket.on('new_email', (notice) => received.push(notice));
+      notices.push(received);
+    }
+    const send = (subject: string, text: string) =>
+      mailer().sendMail({ from: '"GitHub" <noreply@github.com>', to: alias.address, subject, text });
+
+    await send('Hello', 'No numbers here');
+    await send('482913 is your code', 'Your verification code is 482913.');
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    const [first, second, stranger] = notices;
+    expect(stranger).toEqual([]);
+    expect(second).toEqual(first);
+    expect(first).toEqual([
+      { id: expect.any(String), aliasId: alias.id, sender: expect.stringContaining('GitHub'), subject: 'Hello', hasCode: false },
+      { id: expect.any(String), aliasId: alias.id, sender: expect.stringContaining('GitHub'), subject: null, hasCode: true },
+    ]);
+    expect(JSON.stringify(first)).not.toContain('482913');
+  });
+});

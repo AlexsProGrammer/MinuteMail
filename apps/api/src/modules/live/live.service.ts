@@ -22,9 +22,19 @@ export interface NewEmail {
   code: string | null;
 }
 
+/** What a notification needs to say about a new email. Never the code itself. */
+export interface EmailNotice {
+  id: string;
+  aliasId: string;
+  sender: string;
+  /** Null if the email holds a code, because subjects often repeat it. */
+  subject: string | null;
+  hasCode: boolean;
+}
+
 export interface LiveEvent {
   room: string;
-  event: 'email_received' | 'emails_changed' | 'alias_changed' | 'alias_removed';
+  event: 'email_received' | 'new_email' | 'emails_changed' | 'alias_changed' | 'alias_removed';
   payload: unknown;
 }
 
@@ -45,8 +55,19 @@ export class LiveService {
     private config: ConfigService,
   ) {}
 
-  emailReceived(email: NewEmail) {
+  /** The list entry goes to open inboxes, the notice to every tab of the owner. */
+  emailReceived(userId: string, email: NewEmail) {
     this.events.next({ room: `alias:${email.aliasId}`, event: 'email_received', payload: email });
+
+    const { id, aliasId, sender, subject, code } = email;
+    const notice: EmailNotice = {
+      id,
+      aliasId,
+      sender: code ? sender.split(code).join('') : sender,
+      subject: code ? null : subject,
+      hasCode: !!code,
+    };
+    this.events.next({ room: `user:${userId}`, event: 'new_email', payload: notice });
   }
 
   emailsChanged(userId: string, aliasId: string, ids: string[], change: EmailChange) {
