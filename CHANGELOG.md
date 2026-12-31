@@ -2,6 +2,17 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.15.0] - 2026-12-31
+
+Notifications.
+
+### Added
+- The number of unread emails in the tab title, and a dot on the favicon.
+- Desktop notifications for new emails while the app is in a background tab, switched on in the settings with "Notify me". They name the sender and the subject, or only "Code from …" for an email with a code. A click opens the email. With several tabs, one notifies.
+- An optional sound, off by default. Both settings are kept per device.
+- On iPhone and iPad, the app has to be added to the home screen; a closed or suspended app gets nothing.
+- API: the live connection sends `new_email` to all tabs of the owner.
+
 ## [0.14.0] - 2026-12-31
 
 Attachments, codes and details. **Read "Upgrading".**
