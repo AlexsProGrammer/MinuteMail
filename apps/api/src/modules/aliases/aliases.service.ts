@@ -4,6 +4,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { Alias } from '@prisma/client';
 import * as crypto from 'crypto';
 import { isReservedName } from './reserved-names';
+import { normalizeAddress } from '../../common/address';
+import { isMailboxFull } from '../../common/mailbox';
 import { RequestUser } from '../../common/request-user';
 import { EmailSenderService } from '../email-sender/email-sender.service';
 
@@ -46,6 +48,12 @@ export class AliasesService {
     return alias;
   }
 
+  /** The alias for its inbox, with whether it takes no further email. */
+  async getWithState(aliasId: string, userId: string): Promise<Alias & { isFull: boolean }> {
+    const alias = await this.getOwned(aliasId, userId);
+    return { ...alias, isFull: await isMailboxFull(this.prisma, alias.id, this.configService) };
+  }
+
   async create(userId: string, customSlug?: string): Promise<Alias> {
     const domain = this.configService.get<string>('DOMAIN');
     let address = '';
@@ -55,7 +63,7 @@ export class AliasesService {
         throw new BadRequestException('This name is reserved');
       }
 
-      address = `${customSlug}@${domain}`;
+      address = normalizeAddress(`${customSlug}@${domain}`);
       // Check both active aliases and historical UsedAddress table
       const [existingAlias, usedAddress] = await Promise.all([
         this.prisma.alias.findUnique({ where: { address } }),
@@ -70,7 +78,7 @@ export class AliasesService {
       // Retry loop to ensure uniqueness for random strings
       while (!isUnique) {
         const randomPart = this.generateRandomString(8);
-        address = `${randomPart}@${domain}`;
+        address = normalizeAddress(`${randomPart}@${domain}`);
         const existing = await this.prisma.alias.findUnique({ where: { address } });
         if (!existing) {
           isUnique = true;
@@ -107,7 +115,7 @@ export class AliasesService {
     }
 
     const domain = this.configService.get<string>('DOMAIN');
-    const address = `${slug}@${domain}`;
+    const address = normalizeAddress(`${slug}@${domain}`);
 
     const [existingAlias, usedAddress] = await Promise.all([
       this.prisma.alias.findUnique({ where: { address } }),

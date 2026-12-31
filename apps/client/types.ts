@@ -13,6 +13,8 @@ export interface Alias {
   expiresAt: string;
   isActive: boolean;
   isPaused?: boolean;
+  /** Only in the answer for a single alias. */
+  isFull?: boolean;
   unreadCount?: number;
 }
 

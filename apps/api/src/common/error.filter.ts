@@ -1,6 +1,7 @@
 import { ArgumentsHost, Catch, HttpException, Logger } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 import { Response } from 'express';
+import { logFailure } from './log-failure';
 
 /** Keeps internal details out of error responses. */
 @Catch()
@@ -14,7 +15,7 @@ export class ErrorFilter extends BaseExceptionFilter {
     const status = (exception as { statusCode?: number })?.statusCode;
     const clientError = status >= 400 && status < 500;
     if (!clientError) {
-      this.logger.error('Unhandled error', (exception as Error)?.stack ?? String(exception));
+      logFailure(this.logger, 'Unhandled error', exception);
     }
 
     const response = host.switchToHttp().getResponse<Response>();

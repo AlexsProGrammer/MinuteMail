@@ -33,7 +33,7 @@ export class EmailsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Res() res: Response,
   ) {
-    const { filename, content } = await this.emailsService.generateEmlContent(id, req.user.id);
+    const { filename, content } = await this.emailsService.getEml(id, req.user.id);
     res.setHeader('Content-Type', 'message/rfc822');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(content);

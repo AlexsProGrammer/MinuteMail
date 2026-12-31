@@ -14,6 +14,7 @@ import { EmailSenderService } from '../email-sender/email-sender.service';
 import { InvitesService } from '../invites/invites.service';
 import { UsersService } from '../users/users.service';
 import { AuthDto } from './dto/auth.dto';
+import { logFailure } from '../../common/log-failure';
 
 @Injectable()
 export class AuthService {
@@ -75,7 +76,7 @@ export class AuthService {
     if (!this.emailSender.enabled) return;
     this.emailSender
       .sendAlreadyRegisteredNotice(email)
-      .catch((error) => this.logger.error('Could not send a notice', error));
+      .catch((error) => logFailure(this.logger, 'Could not send a notice', error));
   }
 
   /** The user with this password. Every failure gives the same answer. */

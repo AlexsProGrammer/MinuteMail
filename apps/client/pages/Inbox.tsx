@@ -19,6 +19,7 @@ const Inbox: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [emailsLoading, setEmailsLoading] = useState(true);
   const [emailsError, setEmailsError] = useState<string | null>(null);
+  const [isFull, setIsFull] = useState(false);
 
   // Fetch alias details
   const fetchAlias = useCallback(async () => {
@@ -57,6 +58,15 @@ const Inbox: React.FC = () => {
     fetchAlias();
     fetchEmails();
   }, [fetchAlias, fetchEmails]);
+
+  // Every change of the list can fill or empty the mailbox.
+  useEffect(() => {
+    if (!aliasId) return;
+    api
+      .get<Alias>(`/aliases/${aliasId}`)
+      .then((response) => setIsFull(!!response.data.isFull))
+      .catch((error) => console.error('Failed to check the mailbox', error));
+  }, [aliasId, emails]);
 
   // Poll for new emails every 30 seconds
   useEffect(() => {
@@ -198,6 +208,7 @@ const Inbox: React.FC = () => {
           expiresAt={alias.expiresAt}
           createdAt={alias.createdAt}
           isPaused={alias.isPaused}
+          isFull={isFull}
           selectedCount={selectedIds.size}
           onRefresh={handleRefresh}
           onDelete={handleDeleteSelected}

@@ -30,7 +30,7 @@ export class AdminBootstrapService implements OnApplicationBootstrap {
     }
 
     if (isOwnAddress(email, this.configService.get<string>('DOMAIN'))) {
-      this.logger.warn(`No admin account was created: ${email} is a temporary address of this service.`);
+      this.logger.warn('No admin account was created: ADMIN_EMAIL is a temporary address of this service.');
       return;
     }
 
@@ -38,8 +38,8 @@ export class AdminBootstrapService implements OnApplicationBootstrap {
     // address does not necessarily know ADMIN_PASSWORD.
     if (await this.prisma.user.findUnique({ where: { email } })) {
       this.logger.warn(
-        `No admin account exists, but ${email} is already registered and was not promoted. ` +
-          `If it is yours, run "pnpm --filter api admin:promote ${email}".`,
+        'No admin account exists, but ADMIN_EMAIL is already registered and was not promoted. ' +
+          'If it is yours, run "pnpm --filter api admin:promote <email>".',
       );
       return;
     }
@@ -51,6 +51,6 @@ export class AdminBootstrapService implements OnApplicationBootstrap {
         isMasterAdmin: true,
       },
     });
-    this.logger.log(`Created admin account ${email}`);
+    this.logger.log('Created the admin account of ADMIN_EMAIL');
   }
 }

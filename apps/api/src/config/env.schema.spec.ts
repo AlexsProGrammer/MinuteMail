@@ -17,6 +17,7 @@ describe('envSchema', () => {
     const optional = [
       'REGISTER', 'ADMIN_EMAIL', 'ADMIN_PASSWORD', 'PORT', 'SMTP_PORT', 'SMTP_HOST',
       'SMTP_MAIL_PORT', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM', 'SMTP_INCOMING_PORT',
+      'LOG_LEVEL', 'MAIL_MAX_BYTES', 'ALIAS_MAX_EMAILS', 'MAIL_TLS_CERT', 'MAIL_TLS_KEY',
     ];
     const { error, value } = validate({
       ...required,

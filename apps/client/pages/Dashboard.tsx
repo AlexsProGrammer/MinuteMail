@@ -80,6 +80,16 @@ const Dashboard: React.FC = () => {
       return;
     }
 
+    if (customSlug.length < 3) {
+      setSlugError('At least 3 characters');
+      return;
+    }
+
+    if (customSlug.startsWith('.') || customSlug.endsWith('.') || customSlug.includes('..')) {
+      setSlugError('No dot at the start or end, and no two in a row');
+      return;
+    }
+
     if (customSlug.length > 20) {
       setSlugError('Maximum 20 characters');
       return;

@@ -58,7 +58,9 @@ describe('AdminBootstrapService', () => {
 
     expect(prisma.user.create).not.toHaveBeenCalled();
     expect(prisma.user.update).not.toHaveBeenCalled();
-    expect(logged.join()).toContain('admin:promote owner@example.com');
+    expect(logged.join()).toContain('admin:promote <email>');
+    // The normal log never holds a complete address.
+    expect(logged.join()).not.toContain('owner@example.com');
   });
 
   it('warns when the variables are missing', async () => {
