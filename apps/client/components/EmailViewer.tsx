@@ -158,7 +158,7 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
 
       {/* Body */}
       {showFrame ? (
-        <div className="flex-1 min-h-[400px]">
+        <div className="flex-1 min-h-0">
           <EmailFrame srcDoc={formatted.srcDoc} onLink={setPendingLink} />
         </div>
       ) : (

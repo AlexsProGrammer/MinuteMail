@@ -227,3 +227,27 @@ test('links are checked before they open', async ({ page, context, baseURL }) =>
   await page.getByRole('button', { name: 'https://target.test/plain' }).click();
   await expect(dialog(page)).toContainText('https://target.test/plain');
 });
+
+test('a long email can be read to its end on small screens', async ({ page, baseURL }) => {
+  await openInbox(page, baseURL!, [
+    {
+      subject: 'Long',
+      text: 'plain',
+      html: `<a href="https://target.test/">link</a><img src="https://tracker.test/x.png">${'<p>line</p>'.repeat(80)}`,
+    },
+  ]);
+  await open(page, 'Long');
+  const frame = page.locator('iframe[title="Email content"]');
+  await expect(frame).toBeVisible();
+  for (const [width, height] of [[1280, 720], [390, 700]]) {
+    await page.setViewportSize({ width, height });
+    const size = await frame.evaluate((element) => {
+      const card = element.closest('[class*="col-span-2"]')!.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      return { height: box.height, below: box.bottom - card.bottom };
+    });
+    // The frame scrolls by itself, so none of it may be cut off.
+    expect(size.height).toBeGreaterThan(150);
+    expect(size.below).toBeLessThanOrEqual(0);
+  }
+});
