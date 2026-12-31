@@ -8,7 +8,8 @@ import { emlFileName, rebuildEml } from './eml';
 import { readAttachments, zipNames } from './attachments';
 import { ReadLimiter } from './read-limiter';
 import { decodeCursor, encodeCursor } from './cursor';
-import { ListEmailsDto } from './dto/emails.dto';
+import { ListEmailsDto, SearchEmailsDto } from './dto/emails.dto';
+import { listConditions } from './search';
 import { EmailChange, LiveService } from '../live/live.service';
 import { LIVE_EMAIL, LIVE_EMAIL_SQL, UNDO_MS } from '../../common/emails';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -44,47 +45,56 @@ export class EmailsService {
     return email;
   }
 
-  /** A page of the list, newest first. */
-  async findAllByAlias(aliasId: string, userId: string, { cursor, limit }: ListEmailsDto) {
+  /** A page of the list, newest first, of what matches the search and the filters. */
+  async findAllByAlias(aliasId: string, userId: string, query: ListEmailsDto) {
     await this.aliases.getOwned(aliasId, userId);
-    const after = cursor ? decodeCursor(cursor) : null;
 
-    const [found, unreadCount] = await Promise.all([
-      this.prisma.email.findMany({
-        where: {
-          aliasId,
-          ...LIVE_EMAIL,
-          // Emails can arrive in the same millisecond: the ID decides between them.
-          ...(after && {
-            OR: [
-              { receivedAt: { lt: after.receivedAt } },
-              { receivedAt: after.receivedAt, id: { lt: after.id } },
-            ],
-          }),
-        },
-        orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
-        take: limit + 1, // one more shows whether a further page exists
-        select: {
-          id: true,
-          aliasId: true,
-          sender: true,
-          subject: true,
-          receivedAt: true,
-          sizeBytes: true,
-          isRead: true,
-          code: true,
-          // Images shown inside the text are not counted.
-          _count: { select: { attachments: { where: { isInline: false } } } },
-        },
-      }),
+    const [page, unreadCount] = await Promise.all([
+      this.findPage({ aliasId }, query),
+      // Of the whole inbox, whatever is searched for.
       this.prisma.email.count({ where: { aliasId, isRead: false, ...LIVE_EMAIL } }),
     ]);
+
+    return { items: page.items.map(({ alias: _, ...email }) => email), nextCursor: page.nextCursor, unreadCount };
+  }
+
+  /** The same across all addresses of the user. */
+  async search(userId: string, query: SearchEmailsDto) {
+    if (!userId) return { items: [], nextCursor: null };
+    const { items, nextCursor } = await this.findPage({ alias: this.readableAliases(userId) }, query);
+    return {
+      items: items.map(({ alias, ...email }) => ({ ...email, aliasAddress: alias.address })),
+      nextCursor,
+    };
+  }
+
+  private async findPage(scope: Prisma.EmailWhereInput, query: ListEmailsDto) {
+    const { cursor, limit } = query;
+    const after = cursor ? decodeCursor(cursor) : null;
+    const found = await this.prisma.email.findMany({
+      where: { ...scope, ...LIVE_EMAIL, AND: listConditions(query, after) },
+      orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1, // one more shows whether a further page exists
+      select: {
+        id: true,
+        aliasId: true,
+        sender: true,
+        subject: true,
+        receivedAt: true,
+        sizeBytes: true,
+        isRead: true,
+        code: true,
+        alias: { select: { address: true } },
+        // Images shown inside the text are not counted.
+        _count: { select: { attachments: { where: { isInline: false } } } },
+      },
+    });
 
     const items = found
       .slice(0, limit)
       .map(({ _count, ...email }) => ({ ...email, attachmentCount: _count.attachments }));
     const nextCursor = found.length > limit ? encodeCursor(items[items.length - 1]) : null;
-    return { items, nextCursor, unreadCount };
+    return { items, nextCursor };
   }
 
   /** The email with its attachments, which counts as read from now on. */
