@@ -129,7 +129,25 @@ pnpm dev
 
 Vite forwards `/api` and `/socket.io` to the API, the same way nginx does in production. Incoming mail arrives on port 2525.
 
-- `pnpm --filter api test` runs the unit tests.
+### Tests
+
+| Command | Runs |
+| --- | --- |
+| `pnpm check` | Type check, lint and unit tests for both apps |
+| `pnpm test:api` | API tests against a real test database |
+| `pnpm test:browser` | Playwright against the built app |
+
+The last two need their own Postgres and Redis, and the browser test needs Chromium once:
+
+```bash
+docker compose -f docker-compose.test.yml up -d --wait
+pnpm exec playwright install chromium
+```
+
+The tests **empty** the database they use. They refuse any database whose name does not end in `_test`. Ports 2626, 3300 and 3310 must be free.
+
+### Good to know
+
 - After changing `schema.prisma`, create a migration with `pnpm --filter api exec prisma migrate dev`. Never use `prisma db push` on a server.
 - `pnpm --filter api dev:seed` creates `test@example.com` with a known password. It refuses to run in production.
 - `./kill.sh` frees the development ports.

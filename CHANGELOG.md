@@ -2,6 +2,30 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.5.0] - 2026-12-31
+
+Tests and client cleanup. No new settings and no database changes.
+
+### Added
+- `pnpm check`, `pnpm test:api` and `pnpm test:browser`, with a test database in `docker-compose.test.yml`.
+- A browser test of the main path, ESLint for both apps, a GitHub Actions workflow and Dependabot.
+- A "Page not found" page, and a "Reload" page instead of a blank one after a display error.
+- Lists show loading, error with "Try again", and empty as separate states.
+
+### Changed
+- Tailwind CSS 4 is part of the build. The browser no longer loads anything from other servers.
+- Messages appear as notifications in the app instead of browser dialogs.
+- NestJS 11 with Express 5, Nodemailer 11, and current versions of the other packages.
+- The unused second copy of the client in `apps/client/src` was removed.
+
+### Fixed
+- `pnpm dev` showed a blank page, because the API proxy also caught the client's own `api/` folder.
+- Copy buttons report success only if copying worked, also without HTTPS.
+- A failed availability check no longer shows "Alias available".
+
+### Upgrading
+Back up, then `git pull` and `docker compose up -d --build`. Nothing else is needed.
+
 ## [0.4.0] - 2026-12-31
 
 Installation and deployment release. **Existing installations need manual steps, read "Upgrading".**
