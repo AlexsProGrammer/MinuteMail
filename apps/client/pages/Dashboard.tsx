@@ -14,6 +14,11 @@ import {
 } from 'lucide-react';
 import api from '../api/axios';
 import { Alias, ExtendDuration } from '../types';
+import { useAliasActions } from '../hooks/useAliasActions';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import AliasCard from '../components/AliasCard';
+import EmptyState from '../components/EmptyState';
+import Spinner from '../components/Spinner';
 import { useConfig } from '../context/ConfigContext';
 import { useSocket } from '../context/SocketContext';
 import { useLiveFallback } from '../hooks/useLiveFallback';
@@ -43,6 +48,7 @@ const storedSort = (): Sort => {
 
 const Dashboard: React.FC = () => {
   useTitle('Dashboard');
+  const isPhone = useMediaQuery('(max-width: 639px)');
   const { aliasGraceHours, maxAliases } = useConfig();
   // Renders again when a timer runs out.
   const [, setExpired] = useState(0);
@@ -112,48 +118,13 @@ const Dashboard: React.FC = () => {
   }, [socket, fetchAliases, merge]);
   useLiveFallback(() => fetchAliases());
 
+  const actions = useAliasActions(setAliases);
+
   const handleDeleteAlias = async () => {
     if (!isDeletingId) return;
     setActionLoading(true);
-    try {
-      await api.delete(`/aliases/${isDeletingId}`);
-      setAliases((prev) => prev.filter((a) => a.id !== isDeletingId));
-      setIsDeletingId(null);
-    } catch (error) {
-      console.error('Failed to delete alias', error);
-      toast.error(errorMessage(error, 'Failed to delete alias.'));
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleExtendAlias = async (id: string, duration: ExtendDuration) => {
-    try {
-      const response = await api.patch<Alias>(`/aliases/${id}/extend`, { duration });
-      setAliases((prev) => prev.map((a) => (a.id === id ? { ...a, ...response.data } : a)));
-    } catch (error) {
-      console.error('Failed to extend alias', error);
-      toast.error(errorMessage(error, 'Failed to extend duration.'));
-    }
-  };
-
-  const handleTogglePause = async (id: string, paused: boolean) => {
-    try {
-      const response = await api.patch<Alias>(`/aliases/${id}/pause`, { paused });
-      setAliases((prev) => prev.map((a) => (a.id === id ? { ...a, ...response.data } : a)));
-    } catch (error) {
-      console.error('Failed to toggle pause', error);
-      toast.error(errorMessage(error, 'Failed to toggle pause.'));
-    }
-  };
-
-  const handleSaveNote = async (id: string, note: string) => {
-    try {
-      const response = await api.patch<Alias>(`/aliases/${id}`, { note });
-      setAliases((prev) => prev.map((a) => (a.id === id ? { ...a, ...response.data } : a)));
-    } catch (error) {
-      toast.error(errorMessage(error, 'Could not save the note.'));
-    }
+    if (await actions.remove(isDeletingId)) setIsDeletingId(null);
+    setActionLoading(false);
   };
 
   const handleReload = () => {
@@ -170,35 +141,43 @@ const Dashboard: React.FC = () => {
   const deleting = aliases.find((alias) => alias.id === isDeletingId);
   const emailCount = deleting?.emailCount;
 
-  const table = (rows: Alias[]) => (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm text-left">
-        <thead className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
-          <tr>
-            <th className="px-6 py-3 font-medium">Address</th>
-            <th className="px-6 py-3 font-medium">Expires</th>
-            <th className="px-6 py-3 font-medium">Status</th>
-            <th className="px-6 py-3 font-medium text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {rows.map((alias) => (
-            <AliasRow
-              key={alias.id}
-              alias={alias}
-              graceHours={aliasGraceHours}
-              onOpen={() => navigate(`/inbox/${alias.id}`)}
-              onTogglePause={() => handleTogglePause(alias.id, !alias.isPaused)}
-              onExtend={(duration) => handleExtendAlias(alias.id, duration)}
-              onDelete={() => setIsDeletingId(alias.id)}
-              onExpire={() => setExpired((count) => count + 1)}
-              onSaveNote={(note) => handleSaveNote(alias.id, note)}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+  const item = (alias: Alias) => ({
+    alias,
+    graceHours: aliasGraceHours,
+    onOpen: () => navigate(`/inbox/${alias.id}`),
+    onTogglePause: () => actions.setPaused(alias.id, !alias.isPaused),
+    onExtend: (duration: ExtendDuration) => actions.extend(alias.id, duration),
+    onDelete: () => setIsDeletingId(alias.id),
+    onExpire: () => setExpired((count) => count + 1),
+    onSaveNote: (note: string) => actions.saveNote(alias.id, note),
+  });
+
+  const list = (rows: Alias[]) =>
+    isPhone ? (
+      <ul className="divide-y divide-slate-200 border-t border-slate-200">
+        {rows.map((alias) => (
+          <AliasCard key={alias.id} {...item(alias)} />
+        ))}
+      </ul>
+    ) : (
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead className="text-xs text-slate-600 uppercase bg-slate-50 border-b border-slate-200">
+            <tr>
+              <th className="px-3 lg:px-6 py-3 font-medium">Address</th>
+              <th className="px-3 lg:px-6 py-3 font-medium">Expires</th>
+              <th className="px-3 lg:px-6 py-3 font-medium">Status</th>
+              <th className="px-3 lg:px-6 py-3 font-medium text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.map((alias) => (
+              <AliasRow key={alias.id} {...item(alias)} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
 
   return (
     <div className="space-y-6">
@@ -207,13 +186,13 @@ const Dashboard: React.FC = () => {
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">Dashboard</h1>
           <p className="text-slate-500">Manage your active email aliases.</p>
         </div>
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={handleReload} disabled={isRefreshing}>
-            <RefreshCw className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw aria-hidden className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             Reload
           </Button>
           <Button onClick={() => setIsCreateModalOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" /> New Alias
+            <Plus className="mr-2 h-4 w-4" aria-hidden /> New Alias
           </Button>
         </div>
       </div>
@@ -245,26 +224,20 @@ const Dashboard: React.FC = () => {
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
-            <div role="status" aria-label="Loading aliases" className="p-8 text-center text-slate-500">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
-            </div>
+            <Spinner label="Loading aliases" className="p-8" />
           ) : loadError && aliases.length === 0 ? (
             <LoadError message={loadError} onRetry={handleReload} />
           ) : active.length === 0 ? (
-            <div className="p-12 text-center flex flex-col items-center text-slate-500">
-              <div className="bg-slate-100 p-4 rounded-full mb-4">
-                <Clock className="h-8 w-8 opacity-50" />
-              </div>
-              <p className="mb-1 font-medium text-slate-700">You don't have any active aliases yet.</p>
-              <p className="mb-6 max-w-md">
+            <EmptyState icon={Clock} title="You don't have any active aliases yet." className="sm:p-12">
+              <p className="mt-1 mb-6 max-w-md">
                 Create an address, paste it where you would give your own, and read what arrives here.
               </p>
               <Button size="lg" onClick={() => setIsCreateModalOpen(true)}>
-                <Plus className="mr-2 h-5 w-5" /> Create your first address
+                <Plus className="mr-2 h-5 w-5" aria-hidden /> Create your first address
               </Button>
-            </div>
+            </EmptyState>
           ) : (
-            table(active)
+            list(active)
           )}
         </CardContent>
       </Card>
@@ -278,7 +251,7 @@ const Dashboard: React.FC = () => {
               {aliasGraceHours} hours after they expired.
             </p>
           </CardHeader>
-          <CardContent className="p-0">{table(expired)}</CardContent>
+          <CardContent className="p-0">{list(expired)}</CardContent>
         </Card>
       )}
 
@@ -294,6 +267,7 @@ const Dashboard: React.FC = () => {
       <Modal
         isOpen={!!isDeletingId}
         onClose={() => setIsDeletingId(null)}
+        keepOpen={actionLoading}
         title="Delete Alias"
         footer={
           <>
