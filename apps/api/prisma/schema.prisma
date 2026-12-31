@@ -92,6 +92,7 @@ model Alias {
   updatedAt DateTime   @updatedAt
   expiresAt DateTime
   isPaused  Boolean    @default(false)  // Drop incoming emails when true
+  note      String?    @db.VarChar(60)  // What the owner uses it for
 
   // Owner
   userId    String

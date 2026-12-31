@@ -1,6 +1,7 @@
 import { Controller, Post, Get, Patch, Delete, Request, Body, Param, ParseUUIDPipe } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AliasesService } from './aliases.service';
+import { UpdateAliasDto } from './dto/update-alias.dto';
 import { PauseAliasDto } from './dto/pause-alias.dto';
 import { CreateAliasDto } from './dto/create-alias.dto';
 import { ExtendAliasDto } from './dto/extend-alias.dto';
@@ -27,6 +28,15 @@ export class AliasesController {
   // Not validated by a pipe: an invalid name is an answer, not an error.
   async checkSlug(@Param('slug') slug: string) {
     return this.aliasesService.checkSlugAvailability(slug);
+  }
+
+  @Patch(':id')
+  async update(
+    @Request() req: AuthenticatedRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() { note }: UpdateAliasDto,
+  ) {
+    return this.aliasesService.setNote(id, req.user.id, note);
   }
 
   @Patch(':id/extend')

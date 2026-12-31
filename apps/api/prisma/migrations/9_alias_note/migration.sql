@@ -1,0 +1,1 @@
+ALTER TABLE "Alias" ADD COLUMN "note" VARCHAR(60);

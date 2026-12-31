@@ -12,6 +12,8 @@ export interface Alias {
   createdAt?: string;
   expiresAt: string;
   isPaused?: boolean;
+  /** What the owner uses it for. */
+  note?: string | null;
   /** Only in the answer for a single alias. */
   isFull?: boolean;
   unreadCount?: number;

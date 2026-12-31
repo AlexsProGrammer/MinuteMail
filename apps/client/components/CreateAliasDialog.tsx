@@ -13,6 +13,7 @@ import { SLUG_MAX } from '../utils/slug';
 import Button from './Button';
 import Input from './Input';
 import Modal from './Modal';
+import { NOTE_MAX } from './NoteEditor';
 
 const DURATION_KEY = 'alias_duration';
 const DURATIONS: { value: CreateDuration; label: string }[] = [
@@ -44,6 +45,7 @@ const CreateAliasDialog: React.FC<CreateAliasDialogProps> = ({ onClose, onCreate
   const [name, setName] = useState('');
   const [chosen, setChosen] = useState(lastDuration);
   const duration = limited && chosen === '1week' ? '1day' : chosen;
+  const [note, setNote] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   /** Created, but the browser did not let us copy it without another click. */
   const [uncopied, setUncopied] = useState<Alias | null>(null);
@@ -64,7 +66,7 @@ const CreateAliasDialog: React.FC<CreateAliasDialogProps> = ({ onClose, onCreate
     setIsCreating(true);
     let alias: Alias;
     try {
-      alias = (await api.post<Alias>('/aliases', { slug: slug || undefined, duration })).data;
+      alias = (await api.post<Alias>('/aliases', { slug: slug || undefined, duration, note: note.trim() || undefined })).data;
     } catch (error) {
       console.error('Failed to create alias', error);
       toast.error(errorMessage(error, 'Failed to create alias'));
@@ -156,6 +158,16 @@ const CreateAliasDialog: React.FC<CreateAliasDialogProps> = ({ onClose, onCreate
             )}
           </div>
         </div>
+
+        <Input
+          id="alias-note"
+          label="Note (optional)"
+          placeholder="What is this for?"
+          autoComplete="off"
+          maxLength={NOTE_MAX}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
 
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-slate-700 mb-2">Lifetime</legend>

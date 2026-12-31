@@ -1,4 +1,5 @@
 import { IsIn, IsOptional } from 'class-validator';
+import { IsNote } from './note';
 import { IsSlug } from './slug';
 
 export const CREATE_DURATIONS = ['10min', '1hour', '1day', '1week'] as const;
@@ -12,4 +13,8 @@ export class CreateAliasDto {
   @IsOptional()
   @IsIn(CREATE_DURATIONS)
   duration?: CreateDuration;
+
+  @IsOptional()
+  @IsNote()
+  note?: string;
 }

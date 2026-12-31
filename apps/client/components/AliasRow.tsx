@@ -5,6 +5,7 @@ import { isExpired, now, roughly } from '../utils/time';
 import Button from './Button';
 import CopyButton from './CopyButton';
 import ExtendMenu from './ExtendMenu';
+import NoteEditor from './NoteEditor';
 import Timer from './Timer';
 
 interface AliasRowProps {
@@ -15,6 +16,7 @@ interface AliasRowProps {
   onExtend: (duration: ExtendDuration) => void;
   onDelete: () => void;
   onExpire: () => void;
+  onSaveNote: (note: string) => void;
 }
 
 const badge = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium';
@@ -28,6 +30,7 @@ const AliasRow: React.FC<AliasRowProps> = ({
   onExtend,
   onDelete,
   onExpire,
+  onSaveNote,
 }) => {
   const expired = isExpired(alias.expiresAt);
   const deletedIn = new Date(alias.expiresAt).getTime() + graceHours * 3_600_000 - now();
@@ -35,6 +38,7 @@ const AliasRow: React.FC<AliasRowProps> = ({
   return (
     <tr className="bg-white hover:bg-slate-50/50 transition-colors">
       <td className="px-6 py-4 font-medium text-slate-900">
+        <NoteEditor note={alias.note} onSave={onSaveNote} />
         <div className="flex items-center gap-1">
           <button onClick={onOpen} className="flex items-center hover:text-blue-600 group">
             <span className="group-hover:underline">{alias.address}</span>

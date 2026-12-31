@@ -255,6 +255,15 @@ export function useInbox(aliasId: string) {
     }
   };
 
+  const saveNote = async (note: string) => {
+    try {
+      const { data } = await api.patch<Alias>(`/aliases/${aliasId}`, { note });
+      setAlias((current) => ({ ...current, ...data }));
+    } catch (failure) {
+      toast.error(errorMessage(failure, 'Could not save the note.'));
+    }
+  };
+
   const select = (id: string, isSelected: boolean) =>
     setSelectedIds((current) => {
       const next = new Set(current);
@@ -289,6 +298,7 @@ export function useInbox(aliasId: string) {
     undoDelete,
     extend,
     togglePause,
+    saveNote,
     select,
     selectAll,
   };

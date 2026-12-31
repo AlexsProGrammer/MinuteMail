@@ -119,6 +119,19 @@ describe('Aliases System (E2E)', () => {
     await call(app, 'patch', `/api/aliases/${alias.id}/pause`, owner).expect(400);
   });
 
+  it('keeps a note of at most 60 characters', async () => {
+    const owner = await createUser(app);
+    const { body: alias } = await call(app, 'post', '/api/aliases', owner).send({ note: ' Shop ' }).expect(201);
+    expect(alias.note).toBe('Shop');
+    const note = (value: unknown) => call(app, 'patch', `/api/aliases/${alias.id}`, owner).send({ note: value });
+
+    expect((await note('x'.repeat(60)).expect(200)).body.note).toHaveLength(60);
+    await note('x'.repeat(61)).expect(400);
+    await note(5).expect(400);
+    await call(app, 'post', '/api/aliases', owner).send({ note: 'x'.repeat(61) }).expect(400);
+    expect((await note('  ').expect(200)).body.note).toBeNull();
+  });
+
   it('answers invalid JSON without internal details', async () => {
     const res = await call(app, 'post', '/api/aliases', user)
       .set('Content-Type', 'application/json')

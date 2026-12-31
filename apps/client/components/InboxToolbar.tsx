@@ -9,11 +9,14 @@ import {
 import Button from './Button';
 import CopyButton from './CopyButton';
 import ExtendMenu from './ExtendMenu';
+import NoteEditor from './NoteEditor';
 import CircularProgressTimer from './CircularProgressTimer';
 import { ExtendDuration } from '../types';
 
 interface InboxToolbarProps {
   aliasAddress: string;
+  note?: string | null;
+  onSaveNote: (note: string) => void;
   expiresAt: string;
   createdAt?: string;
   isPaused?: boolean;
@@ -33,6 +36,8 @@ interface InboxToolbarProps {
 
 const InboxToolbar: React.FC<InboxToolbarProps> = ({
   aliasAddress,
+  note,
+  onSaveNote,
   expiresAt,
   createdAt,
   isPaused = false,
@@ -57,6 +62,7 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
           <span className="text-xs text-slate-500 font-medium uppercase tracking-wider">
             Temporary Email Address
           </span>
+          <NoteEditor note={note} onSave={onSaveNote} />
           <div className="flex items-center space-x-2">
             <h2 className="text-lg md:text-xl font-bold text-slate-900 tracking-tight font-mono">
               {aliasAddress}

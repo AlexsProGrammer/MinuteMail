@@ -64,7 +64,7 @@ export class AliasesService {
     return describeAlias(this.prisma, await this.getOwned(aliasId, userId), this.configService);
   }
 
-  async create(user: RequestUser, { slug, duration = '1hour' }: CreateAliasDto): Promise<AliasDto> {
+  async create(user: RequestUser, { slug, duration = '1hour', note }: CreateAliasDto): Promise<AliasDto> {
     const domain = this.configService.get<string>('DOMAIN');
     if (slug && isReservedName(slug)) {
       throw new BadRequestException('This name is reserved');
@@ -75,7 +75,7 @@ export class AliasesService {
     // A random name that is taken is replaced by another one.
     for (let attempt = 0; !alias && attempt < (slug ? 1 : RANDOM_ATTEMPTS); attempt++) {
       const address = normalizeAddress(`${slug || randomName()}@${domain}`);
-      alias = await this.reserve(user.id, { address, expiresAt });
+      alias = await this.reserve(user.id, { address, expiresAt, note: note || null });
     }
     if (!alias) throw new ConflictException('This name is already taken');
 
@@ -87,7 +87,7 @@ export class AliasesService {
    * The new alias, or null if the address is or was in use. Both entries are made
    * together, so that no address is ever in use without being reserved.
    */
-  private async reserve(userId: string, data: { address: string; expiresAt: Date }): Promise<Alias | null> {
+  private async reserve(userId: string, data: { address: string; expiresAt: Date; note: string | null }): Promise<Alias | null> {
     const max = maxAliases(this.configService);
     try {
       return await this.prisma.$transaction(
@@ -185,6 +185,11 @@ export class AliasesService {
   async setPaused(id: string, userId: string, paused: boolean): Promise<AliasDto> {
     await this.getOwned(id, userId);
     return this.update(id, { isPaused: paused });
+  }
+
+  async setNote(id: string, userId: string, note: string): Promise<AliasDto> {
+    await this.getOwned(id, userId);
+    return this.update(id, { note: note || null });
   }
 
   /** Deletes the alias with its emails for good. Only the address stays reserved. */

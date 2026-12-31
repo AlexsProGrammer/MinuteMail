@@ -88,7 +88,9 @@ describe('Access control (E2E)', () => {
         ? { isRead: false }
         : route.path.endsWith('/pause')
           ? { paused: true }
-          : {};
+          : route.method === 'patch' && route.path.endsWith('/:id')
+            ? { note: 'Mine now' }
+            : {};
       const res = await call(app, route.method, fill(route.path), stranger).send(body);
       if (res.status !== 404) open.push(`${name(route)} → ${res.status}`);
     }
@@ -98,7 +100,7 @@ describe('Access control (E2E)', () => {
 
     // Nothing was changed by the attempts.
     const alias = await call(app, 'get', `/api/aliases/${aliasId}`, owner).expect(200);
-    expect(alias.body).toMatchObject({ isPaused: false });
+    expect(alias.body).toMatchObject({ isPaused: false, note: null });
     const emails = await call(app, 'get', `/api/aliases/${aliasId}/emails`, owner).expect(200);
     expect(emails.body.items).toMatchObject([{ id: emailId, isRead: false }]);
   });

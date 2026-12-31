@@ -145,6 +145,15 @@ const Dashboard: React.FC = () => {
     }
   };
 
+  const handleSaveNote = async (id: string, note: string) => {
+    try {
+      const response = await api.patch<Alias>(`/aliases/${id}`, { note });
+      setAliases((prev) => prev.map((a) => (a.id === id ? { ...a, ...response.data } : a)));
+    } catch (error) {
+      toast.error(errorMessage(error, 'Could not save the note.'));
+    }
+  };
+
   const handleReload = () => {
     if (aliases.length === 0) setIsLoading(true);
     fetchAliases(true);
@@ -181,6 +190,7 @@ const Dashboard: React.FC = () => {
               onExtend={(duration) => handleExtendAlias(alias.id, duration)}
               onDelete={() => setIsDeletingId(alias.id)}
               onExpire={() => setExpired((count) => count + 1)}
+              onSaveNote={(note) => handleSaveNote(alias.id, note)}
             />
           ))}
         </tbody>

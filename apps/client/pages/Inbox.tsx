@@ -123,6 +123,8 @@ const InboxView: React.FC<{ aliasId: string }> = ({ aliasId }) => {
       {alias && (
         <InboxToolbar
           aliasAddress={alias.address}
+          note={alias.note}
+          onSaveNote={inbox.saveNote}
           expiresAt={alias.expiresAt}
           createdAt={alias.createdAt}
           isPaused={alias.isPaused}
