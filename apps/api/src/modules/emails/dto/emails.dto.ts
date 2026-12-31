@@ -1,6 +1,6 @@
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsUUID } from 'class-validator';
 
-export class DeleteEmailsDto {
+export class EmailIdsDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)

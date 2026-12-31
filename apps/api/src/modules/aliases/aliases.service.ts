@@ -5,6 +5,7 @@ import { Alias } from '@prisma/client';
 import * as crypto from 'crypto';
 import { isReservedName } from './reserved-names';
 import { normalizeAddress } from '../../common/address';
+import { LIVE_EMAIL } from '../../common/emails';
 import { isMailboxFull } from '../../common/mailbox';
 import { RequestUser } from '../../common/request-user';
 import { EmailSenderService } from '../email-sender/email-sender.service';
@@ -141,7 +142,7 @@ export class AliasesService {
         _count: {
           select: {
             emails: {
-              where: { isRead: false },
+              where: { isRead: false, ...LIVE_EMAIL },
             },
           },
         },
@@ -162,7 +163,7 @@ export class AliasesService {
     await this.getOwned(id, userId);
 
     const count = await this.prisma.email.count({
-      where: { aliasId: id, isRead: false },
+      where: { aliasId: id, isRead: false, ...LIVE_EMAIL },
     });
 
     return { unreadCount: count };

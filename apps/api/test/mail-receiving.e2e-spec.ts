@@ -3,6 +3,7 @@ import './small-limits';
 import { describe, it, expect, beforeAll, afterAll, jest } from '@jest/globals';
 import { ConsoleLogger } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { CleanupService } from './../src/modules/cleanup/cleanup.service';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { call, createApp, createUser, TestUser } from './setup';
 import { connectSmtp } from './smtp-client';
@@ -223,6 +224,9 @@ describe('Receiving mail (E2E)', () => {
     expect((await stored(alias.id))[0].isRead).toBe(false);
 
     await call(app, 'delete', `/api/emails/${email.id}`, user).expect(200);
+    // Kept while the deletion can be undone, then removed with its original.
+    await prisma.email.update({ where: { id: email.id }, data: { deletedAt: new Date(Date.now() - 11 * 60_000) } });
+    await app.get(CleanupService).handleDeletedEmails();
     expect(await prisma.emailSource.findUnique({ where: { emailId: email.id } })).toBeNull();
   });
 

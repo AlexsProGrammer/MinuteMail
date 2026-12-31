@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { LIVE_EMAIL, LIVE_EMAIL_SQL, UNDO_MS } from '../../common/emails';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Alias, Email } from '@prisma/client';
+import { Alias, Email, Prisma } from '@prisma/client';
 import { AliasesService } from '../aliases/aliases.service';
 
 /** For emails received before the original was stored. */
@@ -31,7 +32,7 @@ export class EmailsService {
   private async getOwned(id: string, userId: string) {
     const email = userId
       ? await this.prisma.email.findFirst({
-          where: { id, alias: { userId } },
+          where: { id, alias: { userId }, ...LIVE_EMAIL },
           include: { alias: true },
         })
       : null;
@@ -43,7 +44,7 @@ export class EmailsService {
     await this.aliases.getOwned(aliasId, userId);
 
     return this.prisma.email.findMany({
-      where: { aliasId },
+      where: { aliasId, ...LIVE_EMAIL },
       orderBy: { receivedAt: 'desc' },
       select: {
         id: true,
@@ -94,19 +95,33 @@ export class EmailsService {
   }
 
   async delete(id: string, userId: string) {
-    await this.getOwned(id, userId);
-    return this.prisma.email.delete({ where: { id } });
+    const result = await this.deleteMany([id], userId);
+    if (result.deletedIds.length === 0) throw new NotFoundException('Email not found');
+    return result;
   }
 
-  async deleteMany(ids: string[], userId: string): Promise<{ count: number }> {
-    // All or nothing: one foreign or unknown ID deletes nothing.
-    const unique = [...new Set(ids)];
-    const where = { id: { in: unique }, alias: { userId } };
-    if (!userId || (await this.prisma.email.count({ where })) !== unique.length) {
-      throw new NotFoundException('Email not found');
-    }
+  /** Marks the user's emails among the IDs as deleted. Others are skipped. */
+  async deleteMany(ids: string[], userId: string): Promise<{ deletedIds: string[] }> {
+    const now = new Date();
+    const changed = await this.change(ids, userId, now, LIVE_EMAIL_SQL);
+    return { deletedIds: changed.map((email) => email.id) };
+  }
 
-    const result = await this.prisma.email.deleteMany({ where });
-    return { count: result.count };
+  /** Undoes a deletion, as long as the emails can still be restored. */
+  async restore(ids: string[], userId: string): Promise<{ restoredIds: string[] }> {
+    const since = new Date(Date.now() - UNDO_MS);
+    const changed = await this.change(ids, userId, null, Prisma.sql`e."deletedAt" >= ${since}`);
+    return { restoredIds: changed.map((email) => email.id) };
+  }
+
+  /** Sets "deletedAt" in one query that only reaches the user's own emails. */
+  private async change(ids: string[], userId: string, deletedAt: Date | null, condition: Prisma.Sql) {
+    if (!userId || ids.length === 0) return [];
+    return this.prisma.$queryRaw<{ id: string; aliasId: string }[]>`
+      UPDATE "Email" e SET "deletedAt" = ${deletedAt}::timestamp, "updatedAt" = ${new Date()}::timestamp
+      FROM "Alias" a
+      WHERE a."id" = e."aliasId" AND a."userId" = ${userId}
+        AND e."id" IN (${Prisma.join(ids)}) AND ${condition}
+      RETURNING e."id", e."aliasId"`;
   }
 }

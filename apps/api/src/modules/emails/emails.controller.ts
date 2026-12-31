@@ -1,7 +1,7 @@
-import { Controller, Get, Delete, Patch, Param, Request, ParseUUIDPipe, Body, Res } from '@nestjs/common';
+import { Controller, Get, Post, HttpCode, Delete, Patch, Param, Request, ParseUUIDPipe, Body, Res } from '@nestjs/common';
 import { Response } from 'express';
 import { EmailsService } from './emails.service';
-import { DeleteEmailsDto, MarkReadDto } from './dto/emails.dto';
+import { EmailIdsDto, MarkReadDto } from './dto/emails.dto';
 import { AuthenticatedRequest } from '../../common/request-user';
 
 @Controller()
@@ -45,7 +45,13 @@ export class EmailsController {
   }
 
   @Delete('emails')
-  async deleteMany(@Request() req: AuthenticatedRequest, @Body() { ids }: DeleteEmailsDto) {
+  async deleteMany(@Request() req: AuthenticatedRequest, @Body() { ids }: EmailIdsDto) {
     return this.emailsService.deleteMany(ids, req.user.id);
+  }
+
+  @Post('emails/restore')
+  @HttpCode(200)
+  async restore(@Request() req: AuthenticatedRequest, @Body() { ids }: EmailIdsDto) {
+    return this.emailsService.restore(ids, req.user.id);
   }
 }
