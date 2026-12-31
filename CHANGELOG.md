@@ -2,6 +2,28 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.9.0] - 2026-12-31
+
+Safe email viewer.
+
+### Security
+- Emails are shown in a sandboxed frame of their own. Their code cannot run, and they cannot cover or change the app.
+- Opening an email contacts nobody: images, styles and fonts from other servers are blocked.
+- Links are disabled until confirmed or enabled, and only web and mail addresses are accepted. Permissions for images and links hold for one email only.
+
+### Added
+- "Load images" for one email, with a note about what the sender learns.
+- A choice between "Formatted" and "Plain text", with clickable addresses in plain text.
+- The link dialog shows the real domain, warns about a different address in the link text and about international characters, and has "Copy link".
+
+### Changed
+- Emails keep their own formatting, such as styles, widths and background colors.
+- Images over unencrypted `http:` are never loaded.
+- The browser tests of the viewer run in Chromium, Firefox and WebKit: `pnpm exec playwright install --with-deps chromium firefox webkit`.
+
+### Fixed
+- Clicks on formatted text or images inside a disabled link did nothing.
+
 ## [0.8.0] - 2026-12-31
 
 Mail receiving. **Read "Upgrading".**
