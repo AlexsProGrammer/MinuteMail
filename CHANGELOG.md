@@ -2,6 +2,16 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.16.0] - 2026-12-31
+
+Search and filters.
+
+### Added
+- The inbox is searched by sender, subject and text, and filtered by "Unread" and "With attachments".
+- The dashboard searches the emails of all addresses, and filters the addresses by address or note.
+- Searches are kept in the address of the page, so that "back" and a reload work.
+- API: `GET /api/aliases/:id/emails` takes `q`, `unread=true` and `hasAttachments=true`, together with paging. New: `GET /api/emails/search?q=`.
+
 ## [0.15.0] - 2026-12-31
 
 Notifications.
