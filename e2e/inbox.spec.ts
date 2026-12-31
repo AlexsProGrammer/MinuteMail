@@ -19,10 +19,10 @@ async function openInbox(page: Page, baseURL: string) {
 }
 
 /** The entry of the list; the viewer repeats the subject as a heading. */
-const entry = (page: Page, subject: string) => page.locator('p', { hasText: new RegExp(`^${subject}$`) });
-const row = (page: Page, subject: string) => entry(page, subject).locator('xpath=ancestor::div[contains(@class,"group")][1]');
+const entry = (page: Page, subject: string) => page.locator('[data-subject]', { hasText: new RegExp(`^${subject}$`) });
+const row = (page: Page, subject: string) => page.getByRole('listitem').filter({ has: entry(page, subject) });
 const heading = (page: Page, subject: string) => page.getByRole('heading', { name: subject, exact: true });
-const select = (page: Page, subject: string) => row(page, subject).getByRole('button', { name: 'Select message' }).click();
+const select = (page: Page, subject: string) => row(page, subject).getByRole('checkbox').check();
 
 test('a new email appears within two seconds, over one connection and without polling', async ({ page, baseURL }) => {
   const sockets: string[] = [];
@@ -79,7 +79,7 @@ test('reading and deleting in one tab changes the other', async ({ page, context
   await other.goto(`/#/inbox/${alias.id}`);
   const dashboard = await context.newPage();
   await dashboard.goto('/#/dashboard');
-  const badge = dashboard.getByRole('button', { name: new RegExp(alias.address) });
+  const badge = dashboard.getByRole('button', { name: new RegExp(`^${alias.address}`) });
   await expect(badge).toContainText('1');
   await expect(other.getByText('1 unread')).toBeVisible();
 
@@ -157,7 +157,7 @@ test('downloads one and several emails, and asks before deleting many', async ({
   await row(page, 'Mail 1').getByTitle('Download').click();
   expect((await download).suggestedFilename()).toMatch(/^\d{4}-\d\d-\d\d_Mail_1\.eml$/);
 
-  await page.getByRole('button', { name: 'Select all messages' }).click();
+  await page.getByRole('checkbox', { name: 'Select all messages' }).check();
   download = page.waitForEvent('download');
   await page.getByTitle('Download 10 selected').click();
   expect((await download).suggestedFilename()).toBe('emails.zip');

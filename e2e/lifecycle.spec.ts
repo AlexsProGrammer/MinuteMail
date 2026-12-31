@@ -35,7 +35,7 @@ test('the data can be exported and the account deleted', async ({ page, baseURL 
   expect((await download).suggestedFilename()).toBe('minutemail-export.zip');
 
   await page.getByRole('button', { name: 'Delete account' }).click();
-  await page.getByRole('dialog').getByLabel('Password').fill(user.password);
+  await page.getByRole('dialog').getByLabel('Password', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: 'Delete forever' }).click();
   await expect(page.getByText('Your account was deleted.')).toBeVisible();
   expect((await page.request.post('/api/auth/login', { data: user, headers })).status()).toBe(401);

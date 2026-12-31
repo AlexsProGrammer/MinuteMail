@@ -19,6 +19,7 @@
     "test:browser": "pnpm --filter api exec prisma generate && pnpm build && playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "nodemailer": "^11.4.1",

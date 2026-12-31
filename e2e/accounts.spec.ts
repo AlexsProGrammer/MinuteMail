@@ -19,7 +19,7 @@ test('manage accounts, and reset a password with a link from the command line', 
 
   const logIn = async (email: string, password: string) => {
     await page.getByLabel('Email Address').fill(email);
-    await page.getByLabel('Password').fill(password);
+    await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Sign In' }).click();
   };
 
@@ -53,7 +53,7 @@ test('manage accounts, and reset a password with a link from the command line', 
   const link = script('admin-reset-link', user.email).match(/http\S+/)![0];
   await page.goto(link);
   await page.getByLabel('New Password', { exact: true }).fill('a-new-password');
-  await page.getByLabel('Confirm New Password').fill('a-new-password');
+  await page.getByLabel('Confirm New Password', { exact: true }).fill('a-new-password');
   await page.getByRole('button', { name: 'Set Password' }).click();
   await expect(page.getByText('Your password is changed.')).toBeVisible();
   await page.getByRole('link', { name: 'Log in' }).click();
