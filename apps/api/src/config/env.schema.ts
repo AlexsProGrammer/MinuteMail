@@ -4,6 +4,14 @@ import * as Joi from 'joi';
 const optional = () => Joi.string().empty('');
 const port = (fallback: number) => Joi.number().port().empty('').default(fallback);
 
+// Limits of the mail server, and the values they have if not set.
+export const MAIL_DEFAULTS = {
+  MAIL_MAX_BYTES: 10 * 1024 * 1024,
+};
+
+const limit = (key: keyof typeof MAIL_DEFAULTS) =>
+  Joi.number().integer().min(1).empty('').default(MAIL_DEFAULTS[key]);
+
 export const envSchema = Joi.object({
   CLIENT_URL: Joi.string().uri().required(),
   DOMAIN: Joi.string().required(),
@@ -16,6 +24,7 @@ export const envSchema = Joi.object({
   ADMIN_PASSWORD: optional().min(10).max(72, 'utf8'), // bcrypt ignores the rest
   PORT: port(3010),
   SMTP_PORT: port(2525),
+  MAIL_MAX_BYTES: limit('MAIL_MAX_BYTES'),
   SMTP_HOST: optional(),
   SMTP_MAIL_PORT: Joi.number().port().empty(''),
   SMTP_USER: optional(),

@@ -1,7 +1,9 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
+import { Readable } from 'stream';
 import { ConfigService } from '@nestjs/config';
 import { SMTPServer } from 'smtp-server';
-import { simpleParser } from 'mailparser';
+import { ParsedMail, simpleParser } from 'mailparser';
+import { MAIL_DEFAULTS } from '../../config/env.schema';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Alias } from '@prisma/client';
 import { EmailsGateway } from '../gateway/emails.gateway';
@@ -10,6 +12,30 @@ import { EmailsGateway } from '../gateway/emails.gateway';
 // message must not contain the code again, the library puts it in front.
 function smtpError(responseCode: number, message: string) {
   return Object.assign(new Error(message), { responseCode });
+}
+
+/**
+ * Collects the email in memory. Resolves with null if it is larger than the limit:
+ * what was collected is thrown away and the rest is only drained. A sender that goes
+ * on to twice the limit is reported once, so that it can be cut off.
+ */
+function readLimited(stream: Readable, maxBytes: number, onFlood: () => void) {
+  return new Promise<Buffer | null>((resolve, reject) => {
+    let chunks: Buffer[] = [];
+    let size = 0;
+    let flooded = false;
+    stream.on('data', (chunk: Buffer) => {
+      size += chunk.length;
+      if (size <= maxBytes) return void chunks.push(chunk);
+      chunks = [];
+      if (!flooded && size > 2 * maxBytes) {
+        flooded = true;
+        onFlood();
+      }
+    });
+    stream.on('end', () => resolve(size > maxBytes ? null : Buffer.concat(chunks)));
+    stream.on('error', reject);
+  });
 }
 
 @Injectable()
@@ -23,11 +49,30 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
     private emailsGateway: EmailsGateway,
   ) {}
 
+  /** A numeric setting of the mail server. */
+  private limit(key: keyof typeof MAIL_DEFAULTS): number {
+    return Number(this.configService.get(key) ?? MAIL_DEFAULTS[key]);
+  }
+
+  /** Answers and closes a connection whose data we no longer want to read. */
+  private disconnect(sessionId: string, code: number, message: string) {
+    // The library hands out sessions, not connections.
+    const connections = (this.server as unknown as { connections: Set<any> }).connections;
+    for (const connection of connections) {
+      if (connection.id !== sessionId) continue;
+      connection.send(code, message);
+      connection.close();
+    }
+  }
+
   onModuleInit() {
+    const maxBytes = this.limit('MAIL_MAX_BYTES');
+
     this.server = new SMTPServer({
       authOptional: true,
       banner: '10-Min Mail Service',
-      size: 10 * 1024 * 1024, // 10 MB limit
+      // Senders that announce a larger size are refused before they send it.
+      size: maxBytes,
       closeTimeout: 5000, // ms open connections get to finish on shutdown
       disabledCommands: ['AUTH'],
 
@@ -61,6 +106,18 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
       },
 
       onData: async (stream, session, cb) => {
+        const tooLarge = smtpError(552, 'The email is too large');
+        let raw: Buffer | null;
+
+        try {
+          raw = await readLimited(stream, maxBytes, () =>
+            this.disconnect(session.id, tooLarge.responseCode, tooLarge.message),
+          );
+        } catch {
+          return; // The connection is gone, nobody is left to answer.
+        }
+        if (!raw) return cb(tooLarge);
+
         // The envelope is reset for every message, so recipients of an earlier
         // message on the same connection can never receive this one.
         const addresses = [...new Set(session.envelope.rcptTo.map((r) => r.address))];
@@ -77,54 +134,46 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
           });
         } catch (error) {
           this.logger.error('Error loading recipients', error);
-          stream.resume();
           return cb(smtpError(451, 'Temporary server error'));
         }
 
-        if (aliases.length === 0) {
-          stream.resume();
-          return cb(smtpError(550, 'No valid recipients'));
+        if (aliases.length === 0) return cb(smtpError(550, 'No valid recipients'));
+
+        let parsed: ParsedMail;
+        try {
+          parsed = await simpleParser(raw);
+        } catch (error) {
+          this.logger.error('Error parsing email', error);
+          return cb(smtpError(554, 'The email cannot be read'));
         }
 
-        simpleParser(stream, async (err, parsed) => {
-          if (err) {
-            this.logger.error('Error parsing email', err);
-            return cb(smtpError(554, 'The email cannot be read'));
-          }
-
-          try {
-            // Calculate approximate size
-            const bodyText = parsed.text || '';
-            const bodyHtml = (parsed.html as string) || '';
-            const approxSize = bodyText.length + bodyHtml.length;
-
-            const savePromises = aliases.map(async (alias) => {
-              const newEmail = await this.prisma.email.create({
-                data: {
-                  aliasId: alias.id,
-                  sender: parsed.from?.text || 'unknown',
-                  subject: parsed.subject || '(No Subject)',
-                  bodyText: bodyText,
-                  bodyHtml: bodyHtml,
-                  sizeBytes: approxSize,
-                },
-              });
-
-              this.logger.log(`Email saved for alias ${alias.address}`);
-              // Never the content: the client loads it with a checked request.
-              const { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead } = newEmail;
-              this.emailsGateway.server
-                .to(`alias:${alias.id}`)
-                .emit('email_received', { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead });
+        try {
+          const savePromises = aliases.map(async (alias) => {
+            const newEmail = await this.prisma.email.create({
+              data: {
+                aliasId: alias.id,
+                sender: parsed.from?.text || 'unknown',
+                subject: parsed.subject || '(No Subject)',
+                bodyText: parsed.text || '',
+                bodyHtml: parsed.html || '',
+                sizeBytes: raw.length,
+              },
             });
 
-            await Promise.all(savePromises);
-            cb();
-          } catch (dbError) {
-            this.logger.error('Error saving email to database', dbError);
-            cb(smtpError(451, 'Temporary server error'));
-          }
-        });
+            this.logger.log(`Email saved for alias ${alias.address}`);
+            // Never the content: the client loads it with a checked request.
+            const { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead } = newEmail;
+            this.emailsGateway.server
+              .to(`alias:${alias.id}`)
+              .emit('email_received', { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead });
+          });
+
+          await Promise.all(savePromises);
+          cb();
+        } catch (dbError) {
+          this.logger.error('Error saving email to database', dbError);
+          cb(smtpError(451, 'Temporary server error'));
+        }
       },
     });
 
