@@ -25,7 +25,7 @@ model User {
   // Relations
   sessions             Session[]
   aliases              Alias[]
-  verificationTokens   EmailVerificationToken[]
+  accountTokens        AccountToken[]
 }
 
 // A login. Only the SHA-256 hash of the token in the cookie is stored.
@@ -50,6 +50,9 @@ model InviteToken {
   email     String?   // Optional: restrict to specific email
   expiresAt DateTime
   usedAt    DateTime?
+  usedByUserId String?
+  // Sent to "email" by the server, so that using it proves access to the mailbox.
+  emailSent Boolean   @default(false)
   createdBy String    // Master admin user ID
   createdAt DateTime  @default(now())
 
@@ -57,17 +60,28 @@ model InviteToken {
   @@index([expiresAt])
 }
 
-// Email verification token for verifying user email addresses
-model EmailVerificationToken {
-  id        String   @id @default(uuid())
-  token     String   @unique
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  expiresAt DateTime
-  createdAt DateTime @default(now())
+enum AccountTokenType {
+  verify_email
+  change_email
+  reset_password
+}
 
-  @@index([token])
-  @@index([userId])
+// A link sent by email. Only the hash of its token is stored, and it is bound to one
+// address. Used and replaced tokens are kept for a while, because they count against
+// the sending limits.
+model AccountToken {
+  id        String           @id @default(uuid())
+  type      AccountTokenType
+  tokenHash String           @unique @db.Char(64)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email     String
+  createdAt DateTime         @default(now())
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  @@index([userId, createdAt])
+  @@index([email, createdAt])
 }
 
 // Alias model - represents a temporary email address

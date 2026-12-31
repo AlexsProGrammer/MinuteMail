@@ -40,9 +40,10 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
         try {
           const alias = await this.prisma.alias.findUnique({
             where: { address: recipientEmail },
+            include: { user: { select: { isActive: true } } },
           });
 
-          if (!alias || !alias.isActive) {
+          if (!alias || !alias.isActive || !alias.user.isActive) {
             return cb(new Error('550 Invalid recipient'));
           }
 
@@ -65,7 +66,12 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
 
         try {
           aliases = await this.prisma.alias.findMany({
-            where: { address: { in: addresses }, isActive: true, expiresAt: { gt: new Date() } },
+            where: {
+              address: { in: addresses },
+              isActive: true,
+              expiresAt: { gt: new Date() },
+              user: { isActive: true },
+            },
           });
         } catch (error) {
           this.logger.error('Error loading recipients', error);

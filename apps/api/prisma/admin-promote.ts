@@ -9,7 +9,7 @@ async function main() {
   const prisma = new PrismaClient();
   try {
     const { count } = await prisma.user.updateMany({
-      where: { email },
+      where: { email: email.trim().toLowerCase() },
       data: { isMasterAdmin: true },
     });
     if (count === 0) {

@@ -1,11 +1,10 @@
-import { Controller, Post, Req, Res, Request, Body, ForbiddenException, Get, Query, BadRequestException, HttpCode } from '@nestjs/common';
+import { Controller, Post, Req, Res, Body, Get, Query, HttpCode } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import { AuthService } from './auth.service';
-import { UsersService } from '../users/users.service';
-import { AuthDto, LoginDto, RegisterQueryDto } from './dto/auth.dto';
-import { InvitesService } from '../invites/invites.service';
+import { PasswordResetService } from './password-reset.service';
+import { AuthDto, ForgotPasswordDto, LoginDto, RegisterQueryDto, ResetPasswordDto } from './dto/auth.dto';
 import { EmailVerificationService } from './email-verification.service';
 import { SessionsService, SESSION_LIFETIME_MS } from '../sessions/sessions.service';
 import { LoginLimiter } from '../rate-limit/login-limiter.service';
@@ -20,12 +19,11 @@ export class AuthController {
 
   constructor(
     private authService: AuthService,
-    private usersService: UsersService,
-    private configService: ConfigService,
-    private invitesService: InvitesService,
+    configService: ConfigService,
     private emailVerificationService: EmailVerificationService,
     private sessions: SessionsService,
     private loginLimiter: LoginLimiter,
+    private passwordReset: PasswordResetService,
   ) {
     this.cookie = sessionCookie(configService.get<string>('CLIENT_URL'));
   }
@@ -74,57 +72,30 @@ export class AuthController {
   @Throttle({ default: { limit: 5, ttl: 60 * 60_000, getTracker: (req) => req.ip } })
   @Post('register')
   async register(@Body() authDto: AuthDto, @Query() query: RegisterQueryDto) {
-    const inviteToken = query.invite;
-    const canRegister = this.configService.get<boolean>('REGISTER');
-    
-    // Check if invite token is valid
-    let validInvite = false;
-    if (inviteToken) {
-      const validation = await this.invitesService.validateToken(inviteToken);
-      if (validation.valid) {
-        // If invite has restricted email, verify it matches
-        if (validation.email && validation.email !== authDto.email) {
-          throw new BadRequestException('Invite is restricted to a different email');
-        }
-        validInvite = true;
-      } else {
-        throw new BadRequestException(validation.reason);
-      }
-    }
-    
-    // Allow registration if REGISTER=true OR valid invite token
-    if (!canRegister && !validInvite) {
-      throw new ForbiddenException('Registration is currently disabled.');
-    }
-    
-    const user = await this.usersService.create(authDto.email, authDto.password);
-    
-    // Mark invite as used
-    if (validInvite && inviteToken) {
-      await this.invitesService.markTokenUsed(inviteToken);
-    }
-    
-    // Return sanitized user (without password)
-    const { password: _password, isActive: _isActive, ...result } = user;
-    return result;
+    await this.authService.register(authDto, query.invite);
+    return { message: 'Registration received. You can log in now.' };
   }
-  
 
   @Public()
-  @Get('verify-email')
-  async verifyEmail(@Query() { token }: TokenDto) {
-    return this.emailVerificationService.verifyEmail(token);
+  @Throttle({ default: { limit: 10, ttl: 60 * 60_000, getTracker: (req) => req.ip } })
+  @HttpCode(202)
+  @Post('forgot-password')
+  forgotPassword(@Body() { email }: ForgotPasswordDto) {
+    this.passwordReset.request(email);
+    return { message: 'If there is an account for this address, we sent a link to it.' };
   }
 
-  @Post('resend-verification')
-  async resendVerification(@Request() req: AuthenticatedRequest) {
-    await this.emailVerificationService.createVerificationTokenForUser(req.user.email);
-    // Build fake sender service to send email (circular dependency avoidance or direct injection needed)
-    // Ideally AuthModule shouldn't depend heavily on EmailSender, but here we might need to.
-    // For now, assuming email sending happens in service or event. 
-    // Wait, AuthController implies we need to trigger the email.
-    // Let's defer email sending implementation details or inject EmailSenderService.
-    // Actually, looking at imports, I need to add EmailSenderService to constructor.
-    return { message: 'Verification email sent' };
+  @Public()
+  @HttpCode(204)
+  @Post('reset-password')
+  async resetPassword(@Body() { token, password }: ResetPasswordDto) {
+    await this.passwordReset.reset(token, password);
+  }
+
+  @Public()
+  @HttpCode(204)
+  @Post('verify-email')
+  async verifyEmail(@Body() { token }: TokenDto) {
+    await this.emailVerificationService.verify(token);
   }
 }

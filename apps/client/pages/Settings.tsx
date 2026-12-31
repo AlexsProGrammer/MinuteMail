@@ -1,21 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useConfig } from '../context/ConfigContext';
+import Input from '../components/Input';
 import api from '../api/axios';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/Card';
 import Button from '../components/Button';
-import CopyButton from '../components/CopyButton';
 import LoadError from '../components/LoadError';
-import toast from 'react-hot-toast';
-import { errorMessage } from '../utils/errors';
-import { UserProfile, Invite } from '../types';
-import { inviteUrl } from '../utils/invite';
-import { Settings as SettingsIcon, Key, Mail, Users, Trash2, Plus, Shield, Send, LogOut } from 'lucide-react';
-
-const VERIFICATION_COOLDOWN_SECONDS = 60;
-const VERIFICATION_COOLDOWN_KEY = 'lastVerificationRequest';
+import { errorMessage, retryAfter } from '../utils/errors';
+import { UserProfile } from '../types';
+import { MIN_PASSWORD_LENGTH } from '../utils/password';
+import { Settings as SettingsIcon, Key, Mail, Shield, Send, LogOut } from 'lucide-react';
 
 const Settings: React.FC = () => {
-  const { user, refreshUser, logoutAll } = useAuth();
+  const { user, logoutAll } = useAuth();
+  const { mailEnabled } = useConfig();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -33,6 +31,8 @@ const Settings: React.FC = () => {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [emailSuccess, setEmailSuccess] = useState(false);
   const [isChangingEmail, setIsChangingEmail] = useState(false);
+  const [emailPassword, setEmailPassword] = useState('');
+  const [emailCooldown, setEmailCooldown] = useState(0);
 
   // Email verification state
   const [isSendingVerification, setIsSendingVerification] = useState(false);
@@ -41,35 +41,22 @@ const Settings: React.FC = () => {
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // Invites state (for master admin)
-  const [invites, setInvites] = useState<Invite[]>([]);
-  const [isLoadingInvites, setIsLoadingInvites] = useState(true);
-  const [invitesError, setInvitesError] = useState<string | null>(null);
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [isCreatingInvite, setIsCreatingInvite] = useState(false);
-  const [inviteLink, setInviteLink] = useState<string | null>(null);
-
   useEffect(() => {
     fetchProfile();
-    if (user?.isMasterAdmin) {
-      fetchInvites();
-    }
-    // Check verification cooldown
-    updateVerificationCooldown();
-    const interval = setInterval(updateVerificationCooldown, 1000);
-    return () => clearInterval(interval);
   }, [user]);
 
-  const updateVerificationCooldown = () => {
-    const lastRequest = localStorage.getItem(VERIFICATION_COOLDOWN_KEY);
-    if (lastRequest) {
-      const elapsed = Math.floor((Date.now() - parseInt(lastRequest)) / 1000);
-      const remaining = Math.max(0, VERIFICATION_COOLDOWN_SECONDS - elapsed);
-      setVerificationCooldown(remaining);
-    } else {
-      setVerificationCooldown(0);
-    }
-  };
+  // Counts down the waiting time that the server returned.
+  useEffect(() => {
+    if (verificationCooldown <= 0) return;
+    const timeout = setTimeout(() => setVerificationCooldown((seconds) => seconds - 1), 1000);
+    return () => clearTimeout(timeout);
+  }, [verificationCooldown]);
+
+  useEffect(() => {
+    if (emailCooldown <= 0) return;
+    const timeout = setTimeout(() => setEmailCooldown((seconds) => seconds - 1), 1000);
+    return () => clearTimeout(timeout);
+  }, [emailCooldown]);
 
   const fetchProfile = async () => {
     try {
@@ -84,30 +71,17 @@ const Settings: React.FC = () => {
     }
   };
 
-  const fetchInvites = async () => {
-    try {
-      const response = await api.get<Invite[]>('/invites');
-      setInvites(response.data);
-      setInvitesError(null);
-    } catch (error) {
-      console.error('Failed to fetch invites', error);
-      setInvitesError(errorMessage(error, 'Could not load the invites.'));
-    } finally {
-      setIsLoadingInvites(false);
-    }
-  };
-
   const handleSendVerification = async () => {
     if (verificationCooldown > 0) return;
     
     setIsSendingVerification(true);
     setVerificationMessage(null);
     try {
-      await api.post('/settings/send-verification');
-      localStorage.setItem(VERIFICATION_COOLDOWN_KEY, Date.now().toString());
-      setVerificationCooldown(VERIFICATION_COOLDOWN_SECONDS);
+      const response = await api.post<{ retryAfter: number }>('/settings/send-verification');
+      setVerificationCooldown(response.data.retryAfter);
       setVerificationMessage('Verification email sent! Check your inbox.');
     } catch (error) {
+      setVerificationCooldown(retryAfter(error));
       setVerificationMessage(errorMessage(error, 'Failed to send verification email'));
     } finally {
       setIsSendingVerification(false);
@@ -124,8 +98,8 @@ const Settings: React.FC = () => {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setPasswordError('Password must be at least 6 characters');
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setPasswordError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
       return;
     }
 
@@ -143,26 +117,47 @@ const Settings: React.FC = () => {
     }
   };
 
-  const handleEmailChange = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const sendEmailChange = async (address: string) => {
     setEmailError(null);
     setEmailSuccess(false);
-
-    if (!newEmail) {
-      setEmailError('Please enter a new email');
-      return;
-    }
-
     setIsChangingEmail(true);
     try {
-      await api.patch('/settings/email', { newEmail });
+      const response = await api.post<{ retryAfter: number }>('/settings/email', {
+        newEmail: address,
+        password: emailPassword,
+      });
+      setEmailCooldown(response.data.retryAfter);
       setEmailSuccess(true);
       setNewEmail('');
-      await refreshUser();
+      setEmailPassword('');
+      await fetchProfile();
     } catch (error) {
+      setEmailCooldown(retryAfter(error));
       setEmailError(errorMessage(error, 'Failed to change email'));
     } finally {
       setIsChangingEmail(false);
+    }
+  };
+
+  const handleEmailChange = (e: React.FormEvent) => {
+    e.preventDefault();
+    // Without a new address, the pending one is sent again.
+    const address = newEmail || profile?.pendingEmail;
+    if (!address) {
+      setEmailError('Please enter a new email');
+      return;
+    }
+    sendEmailChange(address);
+  };
+
+  const handleCancelEmailChange = async () => {
+    setEmailError(null);
+    setEmailSuccess(false);
+    try {
+      await api.delete('/settings/email');
+      await fetchProfile();
+    } catch (error) {
+      setEmailError(errorMessage(error, 'Could not cancel the change'));
     }
   };
 
@@ -172,34 +167,6 @@ const Settings: React.FC = () => {
       await logoutAll();
     } catch {
       setIsLoggingOut(false); // Reported by logoutAll.
-    }
-  };
-
-  const handleCreateInvite = async () => {
-    setIsCreatingInvite(true);
-    try {
-      const response = await api.post<Invite>('/invites', { 
-        email: inviteEmail || undefined,
-        expiresInDays: 7 
-      });
-      setInviteLink(inviteUrl(response.data.token));
-      setInviteEmail('');
-      fetchInvites();
-    } catch (error) {
-      console.error('Failed to create invite', error);
-      toast.error(errorMessage(error, 'Failed to create the invite.'));
-    } finally {
-      setIsCreatingInvite(false);
-    }
-  };
-
-  const handleRevokeInvite = async (id: string) => {
-    try {
-      await api.delete(`/invites/${id}`);
-      fetchInvites();
-    } catch (error) {
-      console.error('Failed to revoke invite', error);
-      toast.error(errorMessage(error, 'Failed to revoke the invite.'));
     }
   };
 
@@ -262,7 +229,7 @@ const Settings: React.FC = () => {
                 <span className={`font-medium ${profile?.emailVerified ? 'text-green-600' : 'text-amber-600'}`}>
                   {profile?.emailVerified ? 'Verified' : 'Not Verified'}
                 </span>
-                {!profile?.emailVerified && (
+                {!profile?.emailVerified && mailEnabled && (
                   <Button
                     size="sm"
                     variant="outline"
@@ -327,7 +294,7 @@ const Settings: React.FC = () => {
                 onChange={(e) => setNewPassword(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 required
-                minLength={6}
+                minLength={MIN_PASSWORD_LENGTH}
               />
             </div>
             <div>
@@ -364,30 +331,58 @@ const Settings: React.FC = () => {
           </CardTitle>
         </CardHeader>
         <CardContent>
+          {!mailEnabled ? (
+            <p className="text-slate-600 text-sm">
+              The address cannot be changed, because this server sends no email to confirm a new one.
+            </p>
+          ) : (
           <form onSubmit={handleEmailChange} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                New Email Address
-              </label>
-              <input
-                type="email"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="newemail@example.com"
-                required
-              />
-            </div>
+            {profile?.pendingEmail && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
+                <p className="text-sm text-amber-800">
+                  Waiting for confirmation of <strong>{profile.pendingEmail}</strong>. To send the link
+                  again, enter your password and choose "Send again".
+                </p>
+                <Button type="button" size="sm" variant="outline" onClick={handleCancelEmailChange}>
+                  Cancel
+                </Button>
+              </div>
+            )}
+            <Input
+              id="new-email"
+              type="email"
+              label="New Email Address"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              placeholder="newemail@example.com"
+              required={!profile?.pendingEmail}
+            />
+            <Input
+              id="email-password"
+              type="password"
+              label="Password to confirm"
+              autoComplete="current-password"
+              value={emailPassword}
+              onChange={(e) => setEmailPassword(e.target.value)}
+              required
+            />
             {emailError && (
               <p className="text-red-600 text-sm">{emailError}</p>
             )}
             {emailSuccess && (
-              <p className="text-green-600 text-sm">Email updated successfully!</p>
+              <p className="text-green-600 text-sm">
+                We sent a link to the new address. Your current address stays until you open it.
+              </p>
             )}
-            <Button type="submit" isLoading={isChangingEmail}>
-              Update Email
+            <Button type="submit" isLoading={isChangingEmail} disabled={emailCooldown > 0}>
+              {emailCooldown > 0
+                ? `Wait ${emailCooldown}s`
+                : profile?.pendingEmail && !newEmail
+                  ? 'Send again'
+                  : 'Change Email'}
             </Button>
           </form>
+          )}
         </CardContent>
       </Card>
 
@@ -408,109 +403,6 @@ const Settings: React.FC = () => {
           </Button>
         </CardContent>
       </Card>
-
-      {/* Admin Section - Only visible to master admin */}
-      {user?.isMasterAdmin && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <Users className="mr-2 h-5 w-5" />
-              Invite Users
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <p className="text-slate-600 text-sm">
-                As master admin, you can invite users even when registration is disabled.
-              </p>
-              
-              <div className="flex space-x-2">
-                <input
-                  type="email"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  className="flex-1 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="Optional: Restrict to email"
-                />
-                <Button onClick={handleCreateInvite} isLoading={isCreatingInvite}>
-                  <Plus className="h-4 w-4 mr-1" />
-                  Create Invite
-                </Button>
-              </div>
-
-              {inviteLink && (
-                <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
-                  <p className="text-sm text-green-800 font-medium mb-2">Invite link created:</p>
-                  <div className="flex items-center space-x-2">
-                    <code className="flex-1 text-xs bg-white px-2 py-1 rounded border overflow-hidden text-ellipsis">
-                      {inviteLink}
-                    </code>
-                    <CopyButton text={inviteLink} title="Copy link" />
-                  </div>
-                </div>
-              )}
-
-              {isLoadingInvites ? (
-                <div role="status" aria-label="Loading invites" className="p-4">
-                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto" />
-                </div>
-              ) : invitesError ? (
-                <LoadError message={invitesError} onRetry={fetchInvites} />
-              ) : invites.length === 0 ? (
-                <p className="text-sm text-slate-500">No invites yet.</p>
-              ) : (
-                <div className="border rounded-lg overflow-hidden">
-                  <table className="w-full text-sm">
-                    <thead className="bg-slate-50 border-b">
-                      <tr>
-                        <th className="px-4 py-2 text-left font-medium text-slate-600">Email</th>
-                        <th className="px-4 py-2 text-left font-medium text-slate-600">Status</th>
-                        <th className="px-4 py-2 text-left font-medium text-slate-600">Expires</th>
-                        <th className="px-4 py-2 text-right font-medium text-slate-600">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {invites.map((invite) => (
-                        <tr key={invite.id}>
-                          <td className="px-4 py-2">{invite.email || 'Any'}</td>
-                          <td className="px-4 py-2">
-                            {invite.usedAt ? (
-                              <span className="text-slate-400">Used</span>
-                            ) : new Date(invite.expiresAt) < new Date() ? (
-                              <span className="text-red-600">Expired</span>
-                            ) : (
-                              <span className="text-green-600">Active</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-2 text-slate-600">
-                            {new Date(invite.expiresAt).toLocaleDateString()}
-                          </td>
-                          <td className="px-4 py-2 text-right space-x-1">
-                            {!invite.usedAt && new Date(invite.expiresAt) > new Date() && (
-                              <>
-                                <CopyButton text={inviteUrl(invite.token)} title="Copy link" />
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => handleRevokeInvite(invite.id)}
-                                  title="Revoke"
-                                  className="text-red-600"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
-                              </>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 };

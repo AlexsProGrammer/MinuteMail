@@ -1,8 +1,9 @@
-import { IsEmail, IsOptional, IsNumber, Min, Max } from 'class-validator';
+import { IsOptional, IsNumber, Min, Max } from 'class-validator';
+import { AccountEmail } from '../../../common/account-rules';
 
 export class CreateInviteDto {
   @IsOptional()
-  @IsEmail()
+  @AccountEmail()
   email?: string;
 
   @IsOptional()

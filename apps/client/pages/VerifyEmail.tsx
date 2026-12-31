@@ -1,18 +1,23 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '../components/Card';
 import Button from '../components/Button';
 import api from '../api/axios';
 import { CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { errorMessage } from '../utils/errors';
+import { useAuth } from '../context/AuthContext';
 
 const VerifyEmail: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { refreshUser } = useAuth();
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState('');
 
   const token = searchParams.get('token');
+
+  // A link works only once, so it must not be sent twice (React runs effects twice in development).
+  const sent = useRef<string | null>(null);
 
   useEffect(() => {
     if (!token) {
@@ -20,17 +25,17 @@ const VerifyEmail: React.FC = () => {
       setMessage('No verification token provided');
       return;
     }
-
+    if (sent.current === token) return;
+    sent.current = token;
     verifyEmail();
   }, [token]);
 
   const verifyEmail = async () => {
     try {
-      const response = await api.get<{ message: string }>(`/auth/verify-email?token=${token}`);
+      await api.post('/auth/verify-email', { token });
       setStatus('success');
-      setMessage(response.data.message || 'Email verified successfully!');
-      // Update global auth context if user is already logged in? 
-      // For now, redirection to dashboard allows refresh if needed.
+      setMessage('Your email address is confirmed.');
+      await refreshUser();
     } catch (error) {
       setStatus('error');
       setMessage(errorMessage(error, 'Failed to verify email'));

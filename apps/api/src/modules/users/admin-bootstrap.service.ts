@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
+import { isOwnAddress, normalizeEmail } from '../../common/account-rules';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -16,7 +17,8 @@ export class AdminBootstrapService implements OnApplicationBootstrap {
     const adminCount = await this.prisma.user.count({ where: { isMasterAdmin: true } });
     if (adminCount > 0) return;
 
-    const email = this.configService.get<string>('ADMIN_EMAIL');
+    const configured = this.configService.get<string>('ADMIN_EMAIL');
+    const email = configured && normalizeEmail(configured);
     const password = this.configService.get<string>('ADMIN_PASSWORD');
 
     if (!email || !password) {
@@ -24,6 +26,11 @@ export class AdminBootstrapService implements OnApplicationBootstrap {
         'No admin account exists. Set ADMIN_EMAIL and ADMIN_PASSWORD and restart, ' +
           'or run "pnpm --filter api admin:promote <email>" for an existing user.',
       );
+      return;
+    }
+
+    if (isOwnAddress(email, this.configService.get<string>('DOMAIN'))) {
+      this.logger.warn(`No admin account was created: ${email} is a temporary address of this service.`);
       return;
     }
 

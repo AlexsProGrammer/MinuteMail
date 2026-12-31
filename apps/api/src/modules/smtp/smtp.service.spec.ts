@@ -19,13 +19,16 @@ describe('SmtpService', () => {
   let aliases: { id: string; address: string; isActive: boolean; expiresAt: Date }[];
   let saved: string[];
   let expireAfterRcpt: string | null;
+  let lockAfterRcpt: string | null;
+  let locked: Set<string>;
 
   const prisma = {
     alias: {
       findUnique: async ({ where }: any) => {
         const found = aliases.find((a) => a.address === where.address);
         if (!found) return null;
-        const snapshot = { ...found };
+        const snapshot = { ...found, user: { isActive: !locked.has(found.address) } };
+        if (found.address === lockAfterRcpt) locked.add(found.address);
         if (found.address === expireAfterRcpt) found.expiresAt = new Date(Date.now() - 1000);
         return snapshot;
       },
@@ -34,6 +37,7 @@ describe('SmtpService', () => {
           (a) =>
             where.address.in.includes(a.address) &&
             a.isActive === where.isActive &&
+            locked.has(a.address) !== where.user.isActive &&
             a.expiresAt > where.expiresAt.gt,
         ),
     },
@@ -79,6 +83,8 @@ describe('SmtpService', () => {
     ];
     saved = [];
     expireAfterRcpt = null;
+    lockAfterRcpt = null;
+    locked = new Set();
   });
 
   it('keeps recipients of two emails on one connection apart', async () => {
@@ -108,6 +114,26 @@ describe('SmtpService', () => {
 
   it('gives nothing to an alias that expires between RCPT and DATA', async () => {
     expireAfterRcpt = 'a@mail.test';
+    const connection = await connect();
+
+    await expect(send(connection, ['a@mail.test'])).rejects.toMatchObject({ responseCode: 550 });
+    connection.quit();
+
+    expect(saved).toEqual([]);
+  });
+
+  it('refuses recipients of a locked account', async () => {
+    locked.add('a@mail.test');
+    const connection = await connect();
+
+    await expect(send(connection, ['a@mail.test'])).rejects.toThrow();
+    connection.quit();
+
+    expect(saved).toEqual([]);
+  });
+
+  it('gives nothing to an account that is locked between RCPT and DATA', async () => {
+    lockAfterRcpt = 'a@mail.test';
     const connection = await connect();
 
     await expect(send(connection, ['a@mail.test'])).rejects.toMatchObject({ responseCode: 550 });

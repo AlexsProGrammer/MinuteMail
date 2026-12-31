@@ -1,9 +1,11 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AccountTokensService, RESEND_WAIT_SECONDS } from '../account-tokens/account-tokens.service';
 import { EmailSenderService } from '../email-sender/email-sender.service';
 import { SessionsService } from '../sessions/sessions.service';
+import { ConfigService } from '@nestjs/config';
+import { assertNotOwnAddress } from '../../common/account-rules';
 import * as bcrypt from 'bcryptjs';
-import * as crypto from 'crypto';
 
 @Injectable()
 export class SettingsService {
@@ -11,6 +13,8 @@ export class SettingsService {
     private prisma: PrismaService,
     private emailSender: EmailSenderService,
     private sessions: SessionsService,
+    private config: ConfigService,
+    private tokens: AccountTokensService,
   ) {}
 
   async getProfile(userId: string) {
@@ -29,7 +33,8 @@ export class SettingsService {
       throw new NotFoundException('User not found');
     }
 
-    return user;
+    const pending = await this.tokens.findPending('change_email', userId);
+    return { ...user, pendingEmail: pending?.email ?? null };
   }
 
   async changePassword(userId: string, currentPassword: string, newPassword: string, sessionId: string) {
@@ -53,72 +58,40 @@ export class SettingsService {
       where: { id: userId },
       data: { password: hashedPassword },
     });
+    // Links asked for before the change no longer work.
+    await this.tokens.invalidate(userId, ['change_email', 'reset_password']);
     // Whoever else is logged in with the old password is logged out.
     await this.sessions.revokeAll(userId, sessionId);
 
     return { message: 'Password updated successfully' };
   }
 
-  async requestEmailChange(userId: string, newEmail: string) {
-    // Check if email is already taken
-    const existing = await this.prisma.user.findUnique({
-      where: { email: newEmail },
-    });
-
-    if (existing) {
+  /** Sends a link to the new address. The old one stays until the link is opened. */
+  async requestEmailChange(userId: string, newEmail: string, password: string) {
+    this.emailSender.assertEnabled();
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+    // Not 401, which the client takes for an ended session.
+    if (!(await bcrypt.compare(password, user.password))) {
+      throw new ForbiddenException('Current password is incorrect');
+    }
+    assertNotOwnAddress(newEmail, this.config.get<string>('DOMAIN'));
+    if (newEmail === user.email) throw new BadRequestException('This is your address already');
+    if (await this.prisma.user.findUnique({ where: { email: newEmail } })) {
       throw new BadRequestException('Email is already in use');
     }
 
-    // For simplicity, directly update the email (in production, use verification)
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { 
-        email: newEmail,
-        emailVerified: false, // Require re-verification
-      },
-    });
-
-    return { message: 'Email updated successfully' };
+    const token = await this.tokens.issue('change_email', userId, newEmail);
+    try {
+      await this.emailSender.sendEmailChangeEmail(newEmail, token);
+    } catch {
+      await this.tokens.invalidate(userId, ['change_email']);
+      throw new BadRequestException('The email could not be sent. Please try again later.');
+    }
+    return { retryAfter: RESEND_WAIT_SECONDS };
   }
 
-  async sendVerificationEmail(userId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-    });
-
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    if (user.emailVerified) {
-      throw new BadRequestException('Email is already verified');
-    }
-
-    // Delete any existing tokens for this user
-    await this.prisma.emailVerificationToken.deleteMany({
-      where: { userId },
-    });
-
-    // Generate new token
-    const token = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-
-    await this.prisma.emailVerificationToken.create({
-      data: {
-        token,
-        userId,
-        expiresAt,
-      },
-    });
-
-    // Send verification email
-    try {
-      await this.emailSender.sendVerificationEmail(user.email, token);
-    } catch (error) {
-      console.error('Failed to send verification email:', error);
-      throw new BadRequestException('Failed to send verification email. Please check SMTP configuration.');
-    }
-
-    return { message: 'Verification email sent' };
+  async cancelEmailChange(userId: string) {
+    await this.tokens.invalidate(userId, ['change_email']);
   }
 }

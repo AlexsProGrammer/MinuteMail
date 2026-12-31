@@ -1,6 +1,9 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailSenderService } from '../email-sender/email-sender.service';
+import { ConfigService } from '@nestjs/config';
+import { assertNotOwnAddress } from '../../common/account-rules';
 import * as crypto from 'crypto';
 
 @Injectable()
@@ -8,18 +11,11 @@ export class InvitesService {
   constructor(
     private prisma: PrismaService,
     private emailSender: EmailSenderService,
+    private config: ConfigService,
   ) {}
 
   async createInvite(creatorId: string, email?: string, expiresInDays = 7) {
-    // Verify creator is master admin
-    const creator = await this.prisma.user.findUnique({
-      where: { id: creatorId },
-      select: { isMasterAdmin: true },
-    });
-
-    if (!creator?.isMasterAdmin) {
-      throw new ForbiddenException('Only master admin can create invites');
-    }
+    if (email) assertNotOwnAddress(email, this.config.get<string>('DOMAIN'));
 
     const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000);
@@ -33,13 +29,18 @@ export class InvitesService {
       },
     });
 
-    // Send invite email if email provided
+    // The invite is created even if the email fails; the answer says so.
+    let emailSent: boolean | null = null;
     if (email) {
-      try {
-        await this.emailSender.sendInviteEmail(email, token);
-      } catch (error) {
-        // Log but don't fail - invite still created
-        console.error('Failed to send invite email:', error);
+      emailSent = false;
+      if (this.emailSender.enabled) {
+        try {
+          await this.emailSender.sendInviteEmail(email, token);
+          emailSent = true;
+          await this.prisma.inviteToken.update({ where: { id: invite.id }, data: { emailSent } });
+        } catch {
+          // Logged by the sender.
+        }
       }
     }
 
@@ -49,20 +50,11 @@ export class InvitesService {
       email: invite.email,
       expiresAt: invite.expiresAt,
       createdAt: invite.createdAt,
+      emailSent,
     };
   }
 
-  async listInvites(userId: string) {
-    // Verify user is master admin
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { isMasterAdmin: true },
-    });
-
-    if (!user?.isMasterAdmin) {
-      throw new ForbiddenException('Only master admin can view invites');
-    }
-
+  async listInvites() {
     return this.prisma.inviteToken.findMany({
       orderBy: { createdAt: 'desc' },
       select: {
@@ -71,22 +63,13 @@ export class InvitesService {
         email: true,
         expiresAt: true,
         usedAt: true,
+        emailSent: true,
         createdAt: true,
       },
     });
   }
 
-  async revokeInvite(userId: string, inviteId: string) {
-    // Verify user is master admin
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { isMasterAdmin: true },
-    });
-
-    if (!user?.isMasterAdmin) {
-      throw new ForbiddenException('Only master admin can revoke invites');
-    }
-
+  async revokeInvite(inviteId: string) {
     const invite = await this.prisma.inviteToken.findUnique({
       where: { id: inviteId },
     });
@@ -126,10 +109,16 @@ export class InvitesService {
     };
   }
 
-  async markTokenUsed(token: string) {
-    await this.prisma.inviteToken.update({
-      where: { token },
+  /**
+   * Uses the invite up. It works exactly once, also when requested several times at
+   * once. In a transaction with the new account, so a failure leaves it valid.
+   */
+  async redeem(tx: Prisma.TransactionClient, token: string) {
+    const { count } = await tx.inviteToken.updateMany({
+      where: { token, usedAt: null, expiresAt: { gt: new Date() } },
       data: { usedAt: new Date() },
     });
+    if (count !== 1) throw new BadRequestException('Invite is no longer valid');
+    return tx.inviteToken.findUnique({ where: { token } });
   }
 }

@@ -1,86 +1,79 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { UsersService } from '../users/users.service';
-import { randomBytes } from 'crypto';
+import { AccountTokensService, RESEND_WAIT_SECONDS } from '../account-tokens/account-tokens.service';
+import { EmailSenderService } from '../email-sender/email-sender.service';
+
+const INVALID = 'This link is invalid or has expired';
 
 @Injectable()
 export class EmailVerificationService {
+  private readonly logger = new Logger(EmailVerificationService.name);
+
   constructor(
     private prisma: PrismaService,
-    private usersService: UsersService,
+    private tokens: AccountTokensService,
+    private emailSender: EmailSenderService,
   ) {}
 
-  /**
-   * Generate a secure verification token for a user
-   */
-  async generateToken(userId: string): Promise<string> {
-    const token = randomBytes(32).toString('hex');
-    const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + 24); // Token valid for 24 hours
+  /** Sends a verification link to the address of the account. */
+  async send(userId: string) {
+    this.emailSender.assertEnabled();
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.emailVerified) throw new BadRequestException('Email is already verified');
 
-    await this.prisma.emailVerificationToken.create({
-      data: {
-        token,
-        userId,
-        expiresAt,
-      },
-    });
-
-    return token;
+    const token = await this.tokens.issue('verify_email', userId, user.email);
+    try {
+      await this.emailSender.sendVerificationEmail(user.email, token);
+    } catch {
+      throw new BadRequestException('The email could not be sent. Please try again later.');
+    }
+    return { retryAfter: RESEND_WAIT_SECONDS };
   }
 
-  /**
-   * Validate a token and verify the user's email
-   */
-  async verifyEmail(token: string): Promise<{ message: string }> {
-    const verificationToken = await this.prisma.emailVerificationToken.findUnique({
-      where: { token },
-      include: { user: true },
-    });
+  /** Opens a link that confirms the address of the account, or a new one. */
+  async verify(token: string) {
+    const oldEmail = await this.prisma
+      .$transaction(async (tx) => {
+        const used = await this.tokens.consume(['verify_email', 'change_email'], token, tx);
+        if (!used) throw new BadRequestException(INVALID);
 
-    if (!verificationToken) {
-      throw new NotFoundException('Invalid verification token');
-    }
+        if (used.type === 'verify_email') {
+          // Only the address the link was sent to.
+          const { count } = await tx.user.updateMany({
+            where: { id: used.userId, email: used.email },
+            data: { emailVerified: true },
+          });
+          if (count !== 1) throw new BadRequestException(INVALID);
+          return null;
+        }
 
-    if (verificationToken.expiresAt < new Date()) {
-      // Clean up expired token
-      await this.prisma.emailVerificationToken.delete({
-        where: { id: verificationToken.id },
+        const user = await tx.user.findUnique({ where: { id: used.userId } });
+        if (!user?.isActive) throw new BadRequestException(INVALID);
+        // Taken since the change was asked for?
+        if (await tx.user.findUnique({ where: { email: used.email } })) {
+          throw new BadRequestException('Email is already in use');
+        }
+        await tx.user.update({
+          where: { id: user.id },
+          data: { email: used.email, emailVerified: true },
+        });
+        // Links sent to the old address must not work any more.
+        await this.tokens.invalidate(user.id, ['verify_email', 'reset_password'], tx);
+        return { from: user.email, to: used.email };
+      })
+      .catch((error) => {
+        // Taken by a registration at the same moment.
+        if ((error as { code?: string }).code === 'P2002') {
+          throw new BadRequestException('Email is already in use');
+        }
+        throw error;
       });
-      throw new BadRequestException('Verification token has expired');
+
+    if (oldEmail && this.emailSender.enabled) {
+      this.emailSender
+        .sendEmailChangedNotice(oldEmail.from, oldEmail.to)
+        .catch((error) => this.logger.error('Could not send a notice', error));
     }
-
-    // Verify user
-    await this.usersService.update(verificationToken.userId, {
-      emailVerified: true,
-    });
-
-    // Clean up used token
-    await this.prisma.emailVerificationToken.delete({
-      where: { id: verificationToken.id },
-    });
-
-    return { message: 'Email verified successfully' };
-  }
-
-  /**
-   * Resend verification email
-   */
-  async createVerificationTokenForUser(email: string): Promise<string> {
-    const user = await this.usersService.findByEmail(email);
-    if (!user) {
-      throw new NotFoundException('User not found');
-    }
-
-    if (user.emailVerified) {
-      throw new BadRequestException('Email is already verified');
-    }
-
-    // Delete any existing tokens for this user to avoid clutter
-    await this.prisma.emailVerificationToken.deleteMany({
-      where: { userId: user.id },
-    });
-
-    return this.generateToken(user.id);
   }
 }

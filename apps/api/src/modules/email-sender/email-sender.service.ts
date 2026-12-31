@@ -1,6 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
+
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 @Injectable()
 export class EmailSenderService {
@@ -12,10 +15,63 @@ export class EmailSenderService {
       host: this.configService.get<string>('SMTP_HOST'),
       port: this.configService.get<number>('SMTP_MAIL_PORT') || 587,
       secure: false, // true for 465, false for other ports
-      auth: {
-        user: this.configService.get<string>('SMTP_USER'),
-        pass: this.configService.get<string>('SMTP_PASS'),
-      },
+      // Some relays accept mail without a login.
+      auth: this.configService.get<string>('SMTP_USER')
+        ? {
+            user: this.configService.get<string>('SMTP_USER'),
+            pass: this.configService.get<string>('SMTP_PASS'),
+          }
+        : undefined,
+    });
+  }
+
+  /** Whether outgoing mail is configured. */
+  get enabled(): boolean {
+    return !!this.configService.get<string>('SMTP_HOST');
+  }
+
+  async sendEmailChangeEmail(to: string, token: string): Promise<void> {
+    const url = `${this.configService.get<string>('CLIENT_URL')}/#/verify-email?token=${token}`;
+    await this.transporter.sendMail({
+      from: this.configService.get<string>('SMTP_FROM') || 'noreply@example.com',
+      to,
+      subject: 'Confirm your new email address',
+      html: `
+        <p>Click the link below to use this address for your MinuteMail account:</p>
+        <a href="${url}">${url}</a>
+        <p>This link will expire in 24 hours. If you did not ask for this, ignore this email.</p>
+      `,
+    });
+  }
+
+  async sendEmailChangedNotice(to: string, newEmail: string): Promise<void> {
+    await this.transporter.sendMail({
+      from: this.configService.get<string>('SMTP_FROM') || 'noreply@example.com',
+      to,
+      subject: 'Your email address was changed',
+      html: `
+        <p>The address of your MinuteMail account was changed to ${escapeHtml(newEmail)}.</p>
+        <p>If that was not you, contact the administrator of the service.</p>
+      `,
+    });
+  }
+
+  assertEnabled() {
+    if (!this.enabled) throw new BadRequestException('This server sends no email');
+  }
+
+  async sendAlreadyRegisteredNotice(to: string): Promise<void> {
+    const clientUrl = this.configService.get<string>('CLIENT_URL');
+    await this.transporter.sendMail({
+      from: this.configService.get<string>('SMTP_FROM') || 'noreply@example.com',
+      to,
+      subject: 'You already have an account',
+      html: `
+        <p>Someone tried to register on MinuteMail with this address, which already has an account.</p>
+        <p>If that was you, log in here: <a href="${clientUrl}/#/login">${clientUrl}/#/login</a></p>
+        <p>Forgot your password? <a href="${clientUrl}/#/forgot-password">${clientUrl}/#/forgot-password</a></p>
+        <p>Otherwise you can ignore this email.</p>
+      `,
     });
   }
 

@@ -8,6 +8,9 @@ import Inbox from './pages/Inbox';
 import Dashboard from './pages/Dashboard';
 import Settings from './pages/Settings';
 import VerifyEmail from './pages/VerifyEmail';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
+import Admin from './pages/Admin';
 import NotFound from './pages/NotFound';
 import ErrorBoundary from './components/ErrorBoundary';
 import Layout from './components/Layout';
@@ -45,7 +48,15 @@ const App: React.FC = () => {
                   </ProtectedRoute>
                 } />
 
+                <Route path="admin" element={
+                  <ProtectedRoute>
+                    <Admin />
+                  </ProtectedRoute>
+                } />
+
                 <Route path="verify-email" element={<VerifyEmail />} />
+                <Route path="forgot-password" element={<ForgotPassword />} />
+                <Route path="reset-password" element={<ResetPassword />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
             </Routes>

@@ -1,4 +1,7 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { useConfig } from '../context/ConfigContext';
 import { 
   Trash2, 
   Download, 
@@ -49,6 +52,10 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
   isLoading = false,
 }) => {
   const [showExtendMenu, setShowExtendMenu] = React.useState(false);
+  const { user } = useAuth();
+  const { mailEnabled } = useConfig();
+  // The server applies the limit; this only explains it.
+  const isLimited = mailEnabled && !!user && !user.emailVerified;
 
   return (
     <div className="bg-white border border-slate-200 rounded-lg shadow-xs">
@@ -163,6 +170,12 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
               />
               {/* Menu */}
               <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-20 min-w-[120px]">
+                {isLimited && (
+                  <p className="px-4 py-2 w-56 text-xs text-amber-700 border-b border-slate-100">
+                    Until your email address is verified, an address lasts 24 hours at most.{' '}
+                    <Link to="/settings" className="font-medium underline">Verify now</Link>
+                  </p>
+                )}
                 {extendOptions.map((option) => (
                   <button
                     key={option.value}
