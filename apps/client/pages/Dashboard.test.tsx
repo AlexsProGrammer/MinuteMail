@@ -24,6 +24,8 @@ vi.mock('react-router-dom', async () => {
   };
 });
 
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: '1', emailVerified: true } }) }));
+
 // Mock Timer to avoid complex interval logic in these tests
 vi.mock('../components/Timer', () => ({
   default: () => <div data-testid="mock-timer">00:00</div>
@@ -102,7 +104,7 @@ describe('Dashboard Page', () => {
     fireEvent.click(generateBtn);
 
     await waitFor(() => {
-      expect(api.post).toHaveBeenCalledWith('/aliases', { slug: undefined });
+      expect(api.post).toHaveBeenCalledWith('/aliases', { slug: undefined, duration: '1hour' });
     });
   });
 

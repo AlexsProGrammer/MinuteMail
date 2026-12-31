@@ -3,6 +3,7 @@ import { Copy, Check } from 'lucide-react';
 import Button from './Button';
 import { cn } from '../utils/cn';
 import toast from 'react-hot-toast';
+import { copyText } from '../utils/clipboard';
 
 interface CopyButtonProps {
   text: string;
@@ -16,23 +17,7 @@ const CopyButton: React.FC<CopyButtonProps> = ({ text, className, title = "Copy 
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation(); // Prevent triggering parent click events (e.g. in a table row)
     try {
-      // The clipboard API only exists on HTTPS and localhost.
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.top = '0';
-        ta.style.left = '0';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        const worked = document.execCommand('copy');
-        document.body.removeChild(ta);
-        if (!worked) throw new Error('The browser refused to copy');
-      }
+      await copyText(text);
       setCopied(true);
       toast.success("Copied to clipboard!");
       setTimeout(() => setCopied(false), 2000);

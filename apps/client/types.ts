@@ -57,6 +57,7 @@ export interface UserProfile {
   pendingEmail: string | null;
 }
 
+export type CreateDuration = '10min' | '1hour' | '1day' | '1week';
 export type ExtendDuration = '10min' | '1hour' | '1day' | '1week' | '1month';
 
 export interface AdminUser {

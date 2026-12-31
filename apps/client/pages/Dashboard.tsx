@@ -3,15 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
-import Input from '../components/Input';
+import CreateAliasDialog from '../components/CreateAliasDialog';
 import LoadError from '../components/LoadError';
 import toast from 'react-hot-toast';
 import { errorMessage } from '../utils/errors';
 import { 
   Plus, 
   Clock, 
-  RefreshCw, 
-  AlertCircle
+  RefreshCw
 } from 'lucide-react';
 import api from '../api/axios';
 import { Alias } from '../types';
@@ -25,7 +24,7 @@ const createdAt = (alias: Alias) => (alias.createdAt ? new Date(alias.createdAt)
 const newestFirst = (a: Alias, b: Alias) => createdAt(b) - createdAt(a);
 
 const Dashboard: React.FC = () => {
-  const { mailDomain, aliasGraceHours, maxAliases } = useConfig();
+  const { aliasGraceHours, maxAliases } = useConfig();
   // Renders again when a timer runs out.
   const [, setExpired] = useState(0);
   const navigate = useNavigate();
@@ -37,12 +36,6 @@ const Dashboard: React.FC = () => {
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   
-  // Custom alias naming state
-  const [customSlug, setCustomSlug] = useState('');
-  const [slugError, setSlugError] = useState<string | null>(null);
-  const [isCheckingSlug, setIsCheckingSlug] = useState(false);
-  const [useCustomName, setUseCustomName] = useState(false);
-
   const fetchAliases = useCallback(async (showRefresh = false) => {
     if (showRefresh) setIsRefreshing(true);
     try {
@@ -87,77 +80,6 @@ const Dashboard: React.FC = () => {
     };
   }, [socket, fetchAliases]);
   useLiveFallback(() => fetchAliases());
-
-  // Check slug availability with debounce
-  useEffect(() => {
-    if (!useCustomName || !customSlug.trim()) {
-      setSlugError(null);
-      return;
-    }
-
-    // Validate format
-    if (!/^[a-zA-Z0-9._-]+$/.test(customSlug)) {
-      setSlugError('Only letters, numbers, dots, dashes, and underscores');
-      return;
-    }
-
-    if (customSlug.length < 3) {
-      setSlugError('At least 3 characters');
-      return;
-    }
-
-    if (customSlug.startsWith('.') || customSlug.endsWith('.') || customSlug.includes('..')) {
-      setSlugError('No dot at the start or end, and no two in a row');
-      return;
-    }
-
-    if (customSlug.length > 20) {
-      setSlugError('Maximum 20 characters');
-      return;
-    }
-
-    const checkSlug = async () => {
-      setIsCheckingSlug(true);
-      try {
-        const response = await api.get<{ available: boolean; reason?: string }>(
-          `/aliases/check/${customSlug}`
-        );
-        if (!response.data.available) {
-          setSlugError(response.data.reason || 'Alias not available');
-        } else {
-          setSlugError(null);
-        }
-      } catch (error) {
-        console.error('Failed to check slug', error);
-        setSlugError(errorMessage(error, 'Could not check availability'));
-      } finally {
-        setIsCheckingSlug(false);
-      }
-    };
-
-    const timer = setTimeout(checkSlug, 500);
-    return () => clearTimeout(timer);
-  }, [customSlug, useCustomName]);
-
-  const handleCreateAlias = async () => {
-    if (useCustomName && (slugError || isCheckingSlug)) return;
-    
-    setActionLoading(true);
-    try {
-      await api.post('/aliases', {
-        slug: useCustomName && customSlug.trim() ? customSlug.trim() : undefined,
-      });
-      await fetchAliases();
-      setIsCreateModalOpen(false);
-      setCustomSlug('');
-      setUseCustomName(false);
-    } catch (error) {
-      console.error('Failed to create alias', error);
-      toast.error(errorMessage(error, 'Failed to create alias'));
-    } finally {
-      setActionLoading(false);
-    }
-  };
 
   const handleDeleteAlias = async () => {
     if (!isDeletingId) return;
@@ -302,100 +224,15 @@ const Dashboard: React.FC = () => {
         </Card>
       )}
 
-      {/* Create Alias Modal */}
-      <Modal
-        isOpen={isCreateModalOpen}
-        onClose={() => {
-          setIsCreateModalOpen(false);
-          setCustomSlug('');
-          setUseCustomName(false);
-          setSlugError(null);
-        }}
-        title="Create New Alias"
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setIsCreateModalOpen(false);
-                setCustomSlug('');
-                setUseCustomName(false);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleCreateAlias}
-              isLoading={actionLoading}
-              disabled={useCustomName && (!!slugError || isCheckingSlug || !customSlug.trim())}
-            >
-              {useCustomName ? 'Create Custom Alias' : 'Generate Random Alias'}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <p className="text-slate-600">
-            Create a new email address. This alias will be active for 1 hour by default and can be extended.
-            Its emails are kept until {aliasGraceHours} hours after it expired.
-          </p>
-
-          <div className="flex items-center space-x-2">
-            <input
-              type="checkbox"
-              id="useCustomName"
-              checked={useCustomName}
-              onChange={(e) => {
-                setUseCustomName(e.target.checked);
-                if (!e.target.checked) {
-                  setCustomSlug('');
-                  setSlugError(null);
-                }
-              }}
-              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-            />
-            <label htmlFor="useCustomName" className="text-sm text-slate-700">
-              Use custom alias name
-            </label>
-          </div>
-
-          {useCustomName && (
-            <div className="space-y-2">
-              <div className="flex items-center">
-                <Input
-                  placeholder="myalias"
-                  value={customSlug}
-                  onChange={(e) => setCustomSlug(e.target.value.toLowerCase())}
-                  className={`rounded-r-none ${slugError ? 'border-red-500' : ''}`}
-                  maxLength={20}
-                />
-                <span className="px-3 py-2 bg-slate-100 border border-l-0 border-slate-300 rounded-r-md text-sm text-slate-500">
-                  @{mailDomain}
-                </span>
-              </div>
-              {isCheckingSlug && (
-                <p className="text-sm text-slate-500 flex items-center">
-                  <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
-                  Checking availability...
-                </p>
-              )}
-              {slugError && (
-                <p className="text-sm text-red-600 flex items-center">
-                  <AlertCircle className="h-3 w-3 mr-1" />
-                  {slugError}
-                </p>
-              )}
-              {!slugError && !isCheckingSlug && customSlug.trim() && (
-                <p className="text-sm text-green-600">✓ Alias available</p>
-              )}
-            </div>
-          )}
-
-          <div className="bg-slate-50 p-3 rounded border border-slate-200 text-xs text-slate-500">
-            Tip: Custom names are reserved permanently and cannot be reused once deleted.
-          </div>
-        </div>
-      </Modal>
+      {isCreateModalOpen && (
+        <CreateAliasDialog
+          onClose={() => setIsCreateModalOpen(false)}
+          onCreated={(created) =>
+            setAliases((current) => [created, ...current.filter((alias) => alias.id !== created.id)].sort(newestFirst))
+          }
+          onDone={(created) => navigate(`/inbox/${created.id}`)}
+        />
+      )}
 
       {/* Delete Confirmation Modal */}
       <Modal
