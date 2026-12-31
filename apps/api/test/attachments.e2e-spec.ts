@@ -109,6 +109,22 @@ describe('Attachments (E2E)', () => {
     expect(email.attachments[49].filename).toBe('49.txt');
   });
 
+  it('shows an embedded image in the text and not as a file', async () => {
+    const email = await receive('Logo', {
+      // Written plainly, inside CSS, and with an encoded "@".
+      html: '<p>Hi</p><img src="cid:logo@x"><div style="background:url(cid:bg@x)"></div><img src="cid:enc%40x">',
+      attachments: [
+        { filename: 'logo.png', content: PNG, cid: 'logo@x' },
+        { filename: 'bg.png', content: PNG, cid: 'bg@x' },
+        { filename: 'enc.png', content: PNG, cid: 'enc@x' },
+        { filename: 'unused.png', content: PNG, cid: 'unused@x' },
+      ],
+    });
+    expect(email.bodyHtml).not.toContain('cid:');
+    expect(email.bodyHtml).toContain(`data:image/png;base64,${PNG.toString('base64')}`);
+    expect(email.attachments.map((file: { filename: string }) => file.filename)).toEqual(['unused.png']);
+  });
+
   it('gives an HTML attachment only as a download, and nothing to another user', async () => {
     const email = await receive('Page', {
       attachments: [{ filename: 'page.html', content: '<script>alert(1)</script>', contentType: 'text/html' }],

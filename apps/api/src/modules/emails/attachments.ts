@@ -26,14 +26,44 @@ export function cleanFileName(name: string | undefined, number: number): string 
   return clean && !/^\.+$/.test(clean) ? clean : `attachment-${number}`;
 }
 
-/** The Content-IDs that "cid:" addresses in the HTML refer to. */
-function referenced(html: string): Set<string> {
-  return new Set(Array.from(html.matchAll(/\bcid:([^'"\s]{1,256})/gi), (match) => match[1]));
+// Also inside CSS "url(…)", which the parser library misses.
+const CID_ADDRESS = /\bcid:([^'"\s()<>]{1,256})/gi;
+/** Every use of an image adds its whole content to the HTML. */
+const MAX_INLINED = 20 * 1024 * 1024;
+
+/** The Content-ID of a "cid:" address, which may be written with "%40" and the like. */
+function contentIdOf(address: string, known: Map<string, unknown>): string {
+  if (known.has(address)) return address;
+  try {
+    return decodeURIComponent(address);
+  } catch {
+    return address;
+  }
+}
+
+/** Puts the images the HTML refers to into it, and says which ones are shown that way. */
+export function inlineImages(html: string, files: ParsedAttachment[]) {
+  const images = new Map<string, ParsedAttachment>();
+  for (const file of files) {
+    if (file.cid && EMBEDDABLE.test(file.contentType) && !images.has(file.cid)) images.set(file.cid, file);
+  }
+
+  const shown = new Set<ParsedAttachment>();
+  let size = 0;
+  const inlined = html.replace(CID_ADDRESS, (match, address: string) => {
+    const file = images.get(contentIdOf(address, images));
+    if (!file) return match;
+    const data = `data:${file.contentType.toLowerCase()};base64,${file.content.toString('base64')}`;
+    if (size + data.length > MAX_INLINED) return match;
+    size += data.length;
+    shown.add(file);
+    return data;
+  });
+  return { html: inlined, shown };
 }
 
 /** What is stored about the files of an email. */
-export function describeAttachments(files: ParsedAttachment[], html: string) {
-  const refs = referenced(html);
+export function describeAttachments(files: ParsedAttachment[], shown: Set<ParsedAttachment>) {
   return files.slice(0, MAX_ATTACHMENTS).map((file, position) => {
     const type = (file.contentType ?? '').toLowerCase();
     const contentId = file.cid?.replace(/\0/g, '').slice(0, 255) || null;
@@ -43,7 +73,7 @@ export function describeAttachments(files: ParsedAttachment[], html: string) {
       contentType: /^[\w.+-]+\/[\w.+-]+$/.test(type) && type.length <= 100 ? type : 'application/octet-stream',
       sizeBytes: file.content.length,
       contentId,
-      isInline: !!contentId && EMBEDDABLE.test(type) && refs.has(contentId),
+      isInline: shown.has(file),
     };
   });
 }
@@ -54,10 +84,10 @@ export interface ParsedEmail {
 }
 
 export async function parseEmail(raw: Buffer): Promise<ParsedEmail> {
-  const withLinks = await simpleParser(raw, { keepCidLinks: true });
-  const attachments = describeAttachments(withLinks.attachments, withLinks.html || '');
-  // The second run puts embedded images into the HTML.
-  return { parsed: await simpleParser(raw), attachments };
+  const parsed = await simpleParser(raw, { keepCidLinks: true });
+  const { html, shown } = inlineImages(parsed.html || '', parsed.attachments);
+  if (parsed.html) parsed.html = html;
+  return { parsed, attachments: describeAttachments(parsed.attachments, shown) };
 }
 
 /** The content of the attachments at these positions, read from the original. */
