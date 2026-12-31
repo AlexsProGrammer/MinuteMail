@@ -4,6 +4,7 @@ import api from '../api/axios';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/Card';
 import Button from '../components/Button';
 import { UserProfile, Invite } from '../types';
+import { inviteUrl } from '../utils/invite';
 import { Settings as SettingsIcon, Key, Mail, Users, Copy, Trash2, Plus, Shield, CheckCircle, Send } from 'lucide-react';
 
 const VERIFICATION_COOLDOWN_SECONDS = 60;
@@ -38,6 +39,7 @@ const Settings: React.FC = () => {
   const [inviteEmail, setInviteEmail] = useState('');
   const [isCreatingInvite, setIsCreatingInvite] = useState(false);
   const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
 
   useEffect(() => {
     fetchProfile();
@@ -157,8 +159,7 @@ const Settings: React.FC = () => {
         email: inviteEmail || undefined,
         expiresInDays: 7 
       });
-      const domain = import.meta.env.VITE_DOMAIN || window.location.host;
-      setInviteLink(`https://${domain}/register?invite=${response.data.token}`);
+      setInviteLink(inviteUrl(response.data.token));
       setInviteEmail('');
       fetchInvites();
     } catch (error) {
@@ -168,9 +169,16 @@ const Settings: React.FC = () => {
     }
   };
 
-  const handleCopyInvite = (token: string) => {
-    const domain = import.meta.env.VITE_DOMAIN || window.location.host;
-    navigator.clipboard.writeText(`https://${domain}/register?invite=${token}`);
+  const copyLink = async (link: string) => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedLink(link);
+      setTimeout(() => setCopiedLink(null), 2000);
+    } catch (error) {
+      // The clipboard is only available on HTTPS and localhost
+      console.error('Failed to copy invite link', error);
+      window.prompt('Copy the invite link:', link);
+    }
   };
 
   const handleRevokeInvite = async (id: string) => {
@@ -397,11 +405,10 @@ const Settings: React.FC = () => {
                     <Button 
                       size="sm" 
                       variant="outline"
-                      onClick={() => {
-                        navigator.clipboard.writeText(inviteLink);
-                      }}
+                      onClick={() => copyLink(inviteLink)}
+                      title="Copy link"
                     >
-                      <Copy className="h-3 w-3" />
+                      {copiedLink === inviteLink ? 'Copied' : <Copy className="h-3 w-3" />}
                     </Button>
                   </div>
                 </div>
@@ -440,10 +447,10 @@ const Settings: React.FC = () => {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  onClick={() => handleCopyInvite(invite.token)}
+                                  onClick={() => copyLink(inviteUrl(invite.token))}
                                   title="Copy link"
                                 >
-                                  <Copy className="h-3 w-3" />
+                                  {copiedLink === inviteUrl(invite.token) ? 'Copied' : <Copy className="h-3 w-3" />}
                                 </Button>
                                 <Button
                                   size="sm"

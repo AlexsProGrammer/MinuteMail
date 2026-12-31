@@ -137,7 +137,8 @@ const Register: React.FC = () => {
               label="Email Address" 
               placeholder="you@example.com"
               defaultValue={inviteEmail || ''}
-              disabled={!!inviteEmail}
+              readOnly={!!inviteEmail}
+              className={inviteEmail ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : undefined}
             />
             <Input id="password" name="password" type="password" label="Password" placeholder="••••••••" />
             <Input id="confirm-password" name="confirm-password" type="password" label="Confirm Password" placeholder="••••••••" />
