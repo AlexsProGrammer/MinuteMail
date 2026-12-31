@@ -26,4 +26,13 @@ Object.assign(process.env, {
   SMTP_USER: '',
   SMTP_PASS: '',
   SMTP_FROM: '',
+  MAIL_MAX_BYTES: '',
+  MAIL_MAX_CLIENTS: '',
+  MAIL_MAX_CLIENTS_PER_IP: '',
+  MAIL_MAX_RECIPIENTS: '',
+  ALIAS_MAX_EMAILS: '',
+  ALIAS_MAX_BYTES: '',
+  MAIL_TLS_CERT: '',
+  MAIL_TLS_KEY: '',
+  LOG_LEVEL: '',
 });

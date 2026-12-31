@@ -1,4 +1,5 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
+import { readFileSync, unwatchFile, watchFile } from 'fs';
 import { Readable } from 'stream';
 import { ConfigService } from '@nestjs/config';
 import { SMTPServer } from 'smtp-server';
@@ -50,6 +51,9 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
   /** Open connections per address, and which sessions are counted in it. */
   private readonly openByAddress = new Map<string, number>();
   private readonly counted = new Set<string>();
+  private watchedFiles: string[] = [];
+  /** How often the certificate files are checked for changes, in ms. */
+  certificateCheckMs = 60_000;
   private readonly logger = new Logger(SmtpService.name);
 
   constructor(
@@ -105,12 +109,39 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
     return true;
   }
 
+  /** The configured certificate, or nothing: the library then uses a self-signed one. */
+  private certificate(): { cert: Buffer; key: Buffer } | undefined {
+    const cert = this.configService.get<string>('MAIL_TLS_CERT');
+    const key = this.configService.get<string>('MAIL_TLS_KEY');
+    return cert && key ? { cert: readFileSync(cert), key: readFileSync(key) } : undefined;
+  }
+
+  /** Takes over a renewed certificate without a restart. */
+  private watchCertificate() {
+    if (!this.certificate()) return;
+    this.watchedFiles = ['MAIL_TLS_CERT', 'MAIL_TLS_KEY'].map((key) => this.configService.get<string>(key));
+
+    for (const file of this.watchedFiles) {
+      // Polling, because renewals often replace a link rather than the file.
+      watchFile(file, { interval: this.certificateCheckMs, persistent: false }, () => {
+        try {
+          this.server.updateSecureContext(this.certificate());
+          this.logger.log('Loaded the new TLS certificate');
+        } catch (error) {
+          // Also while only one of the two files is renewed yet.
+          logFailure(this.logger, 'Could not load the TLS certificate, keeping the old one', error);
+        }
+      });
+    }
+  }
+
   onModuleInit() {
     const maxBytes = this.limit('MAIL_MAX_BYTES');
     const maxPerAddress = this.limit('MAIL_MAX_CLIENTS_PER_IP');
     const maxRecipients = this.limit('MAIL_MAX_RECIPIENTS');
 
     this.server = new SMTPServer({
+      ...this.certificate(),
       authOptional: true,
       banner: '10-Min Mail Service',
       // Senders that announce a larger size are refused before they send it.
@@ -237,6 +268,8 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
       },
     });
 
+    this.watchCertificate();
+
     const port = this.configService.get<number>('SMTP_PORT');
     this.server.listen(port, () => {
       this.logger.log(`SMTP Server listening on port ${port}`);
@@ -249,6 +282,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleDestroy() {
+    this.watchedFiles.forEach((file) => unwatchFile(file));
     return new Promise<void>((resolve) => {
       if (!this.server) return resolve();
       this.server.close(() => {

@@ -42,9 +42,12 @@ export const envSchema = Joi.object({
   SMTP_FROM: optional(),
   // debug adds addresses and error details to the log.
   LOG_LEVEL: Joi.string().valid('log', 'debug').empty('').default('log'),
+  // A certificate for STARTTLS on incoming mail. Without it a self-signed one is used.
+  MAIL_TLS_CERT: optional(),
+  MAIL_TLS_KEY: optional(),
   SMTP_INCOMING_PORT: optional().forbidden().messages({
     'any.unknown':
       'SMTP_INCOMING_PORT is no longer used. Remove it, and use SMTP_PORT for the internal port ' +
       '(default 2525) or SMTP_PUBLIC_PORT for the published port (default 25).',
   }),
-});
+}).and('MAIL_TLS_CERT', 'MAIL_TLS_KEY');

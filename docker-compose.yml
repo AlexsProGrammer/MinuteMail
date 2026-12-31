@@ -47,7 +47,8 @@ services:
       # Fixed inside the container: the port mapping and the web container rely on them.
       PORT: 3010
       SMTP_PORT: 2525
-    mem_limit: 512m
+    # Room for MAIL_MAX_CLIENTS emails of MAIL_MAX_BYTES at once.
+    mem_limit: 1g
     depends_on:
       postgres:
         condition: service_healthy

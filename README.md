@@ -89,6 +89,27 @@ docker compose exec api node dist/prisma/admin-reset-link.js user@example.com
 
 In local development: `pnpm --filter api admin:reset-link user@example.com`.
 
+### Incoming mail
+
+The mail server refuses emails above `MAIL_MAX_BYTES` (10 MB), full mailboxes (500 emails or 50 MB per address), more than 20 recipients, and more than 50 connections, 10 of them from one address. `.env.example` names the settings. The limit per sender address works only if Docker passes on the real address.
+
+Each open connection may hold one email in memory. If you raise `MAIL_MAX_CLIENTS` or `MAIL_MAX_BYTES`, raise the `mem_limit` of the API in `docker-compose.yml` as well.
+
+Paused addresses accept emails and discard them; the sender is not told.
+
+Senders can encrypt with STARTTLS. Without configuration the certificate is self-signed, which most accept. To use a real one, mount it into the API container, for example in a `docker-compose.override.yml`:
+
+```yaml
+services:
+  api:
+    volumes:
+      - /etc/minutemail/tls:/certs:ro
+```
+
+and set `MAIL_TLS_CERT=/certs/fullchain.pem` and `MAIL_TLS_KEY=/certs/privkey.pem`. The files must be readable by the user `node` (UID 1000). Copy them there after each renewal; the API reloads them within a minute.
+
+The log holds no complete email addresses. `LOG_LEVEL=debug` adds them.
+
 ## Update
 
 Back up first, then:

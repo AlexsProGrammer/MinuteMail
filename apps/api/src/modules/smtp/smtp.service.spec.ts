@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, jest } from '@jest/globals';
+import { execFileSync } from 'child_process';
+import { X509Certificate } from 'crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { AddressInfo, createServer } from 'net';
+import { tmpdir } from 'os';
+import { join } from 'path';
 import { SmtpService } from './smtp.service';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -144,5 +149,61 @@ describe('SmtpService', () => {
     connection.quit();
 
     expect(saved).toEqual([]);
+  });
+});
+
+describe('SmtpService certificate', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'smtp-tls-'));
+  const cert = join(dir, 'cert.pem');
+  const key = join(dir, 'key.pem');
+  const issue = (name: string) =>
+    execFileSync(
+      'openssl',
+      ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', `/CN=${name}`, '-keyout', key, '-out', cert],
+      { stdio: 'ignore' },
+    );
+  let service: SmtpService;
+  let port: number;
+
+  /** The certificate a sender sees after STARTTLS. */
+  const presented = () =>
+    new Promise<string>((resolve, reject) => {
+      const connection = new SMTPConnection({
+        host: '127.0.0.1',
+        port,
+        requireTLS: true,
+        tls: { rejectUnauthorized: false },
+      });
+      connection.on('error', reject);
+      connection.connect(() => {
+        const peer = connection._socket.getPeerCertificate();
+        resolve(new X509Certificate(peer.raw).subject);
+        connection.quit();
+      });
+    });
+
+  beforeAll(async () => {
+    issue('first.test');
+    port = await freePort();
+    const env: Record<string, unknown> = { SMTP_PORT: port, MAIL_TLS_CERT: cert, MAIL_TLS_KEY: key };
+    service = new SmtpService({ get: (name: string) => env[name] } as any, {} as any, {} as any);
+    service.certificateCheckMs = 100;
+    service.onModuleInit();
+  });
+
+  afterAll(async () => {
+    await service.onModuleDestroy();
+    rmSync(dir, { recursive: true });
+  });
+
+  it('offers the configured one, and a renewed one without a restart', async () => {
+    expect(await presented()).toBe('CN=first.test');
+    const before = readFileSync(cert, 'utf8');
+
+    issue('second.test');
+    expect(readFileSync(cert, 'utf8')).not.toBe(before);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    expect(await presented()).toBe('CN=second.test');
   });
 });
