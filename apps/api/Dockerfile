@@ -1,5 +1,5 @@
 # Build from the repository root: docker compose build api
-FROM node:24-alpine AS base
+FROM node:26-alpine AS base
 RUN apk add --no-cache openssl && npm install -g pnpm@12.14.0
 WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
@@ -20,7 +20,7 @@ WORKDIR /app/apps/api
 RUN node_modules/.bin/prisma generate
 
 # Final image
-FROM node:24-alpine
+FROM node:26-alpine
 RUN apk add --no-cache openssl
 ENV NODE_ENV=production
 WORKDIR /app/apps/api
