@@ -2,6 +2,48 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.4.0] - 2026-12-31
+
+Installation and deployment release. **Existing installations need manual steps, read "Upgrading".**
+
+### Added
+- One `docker-compose.yml` in the repository root that runs the client (`web`), API, Postgres and Redis, with health checks, log rotation and memory limits.
+- Images for the API and the client. The API image contains production dependencies only and runs as `node`.
+- Database migrations with a baseline (`0_init`), applied at startup.
+- `GET /api/config`, so one build of the client works for every installation.
+- One `.env.example` in the repository root.
+- Tests for the environment settings.
+
+### Changed
+- Client and API share one web address: all routes start with `/api`, and CORS was removed.
+- Incoming mail is published on port 25 (`SMTP_PUBLIC_PORT`) instead of 578.
+- The API listens on port 3010 by default, and Node.js 24 is required.
+- `GET /api/status` answers 503 while Postgres or Redis is unavailable.
+- Rate limits use the visitor's address behind the reverse proxy.
+- The nginx example moved to `deploy/nginx`, forwards WebSocket connections and sets HSTS.
+- `kill.sh` asks before it stops a process.
+- The license is stated as GPLv3 everywhere, matching `LICENSE`. New documentation.
+
+### Fixed
+- Installation with a current pnpm works, and the production image contains `nodemailer` and `prisma`.
+- Containers shut down cleanly.
+
+### Upgrading
+1. Back up the database **before** you pull, and stop the old containers: `cd apps/api && docker compose down`. Do **not** add `-v`, which deletes the data. If you already pulled, run `docker rm -f minutemail-api minutemail-postgres minutemail-redis` instead.
+2. `git pull`, then move your settings to the repository root: `mv -n apps/api/.env .env`.
+3. In `.env`: remove `SMTP_INCOMING_PORT` (the API does not start with it), `CORS_ORIGINS` and `PORT`. Set `CLIENT_URL` to the one address of the app and `DOMAIN` to the mail domain.
+4. Check `docker volume ls`. The data is expected in `api_postgres_data` and `api_redis_data`. If your volumes have other names, set `POSTGRES_VOLUME` and `REDIS_VOLUME` in `.env`, or you start with an empty database.
+5. Mark the existing database as up to date (once), then start:
+   ```bash
+   docker compose build
+   docker compose up -d --wait postgres redis
+   docker compose run --rm --entrypoint node_modules/.bin/prisma api migrate resolve --applied 0_init
+   docker compose up -d --wait
+   ```
+   Without the third command the API stops with `P3005`.
+6. Point the server's nginx to the web container (`127.0.0.1:8080`) using `deploy/nginx/minutemail.config`, and serve the client from the same address. Remove a separately hosted client and its old DNS record.
+7. Incoming mail now uses port 25. Remove any port forwarding from 25 to 578, and check that no other mail server uses port 25.
+
 ## [0.3.0] - 2026-12-31
 
 Security release. **Read "Upgrading" before you deploy it.**
@@ -98,3 +140,66 @@ Security release. **Read "Upgrading" before you deploy it.**
 
 - Added root-level CHANGELOG.md for monorepo versioning.
 
+## Earlier client changelog
+
+The client kept its own version numbers before the monorepo.
+
+### Client [0.0.7] - 2024-05-22
+#### Security & Robustness
+- **Strict HTML Sanitization**: `EmailViewer` now uses an allow-list approach for DOMPurify to prevent XSS and layout breakage.
+- **Auth Resilience**: Implemented global 401 error handling via event dispatching to ensure immediate logout upon token expiry.
+
+#### Added
+- **Email Actions**: Added "Download" (as .html) and "Delete" buttons to the Email Viewer.
+- **Custom Aliases**: Users can now specify a custom prefix when creating an alias in the Dashboard.
+- **Tests**: Updated tests for EmailViewer to cover new actions.
+
+### Client [0.0.6] - 2024-05-22
+#### Added
+- **Notifications**: Integrated `react-hot-toast` for application-wide alerts (New Email, Copy Success, Errors).
+- **CopyButton**: Reusable component with "Copied!" feedback state.
+- **Mobile UX**: 
+  - Inbox now acts as a native mobile app with split-view navigation (List ↔ Detail).
+  - Added "Back" navigation for mobile email viewing.
+- **Dependency**: Added `react-hot-toast` to import map.
+
+### Client [0.0.5] - 2024-05-22
+#### Added
+- **User Dashboard**: Full CRUD management for persistent aliases.
+- **Alias Management**: Create, Delete, and Extend duration (1 hour) for aliases.
+- **Modal Component**: Reusable UI component for dialogs.
+- **Dashboard UI**: List view with status indicators and quick actions.
+- **Tests**: Integration tests for Dashboard API interactions.
+
+### Client [0.0.4] - 2024-05-22
+#### Added
+- **Real-Time WebSockets**: Implemented `useSocket` hook for live email delivery updates.
+- **Inbox Functionality**: Complete split-view inbox with email list and detail viewer.
+- **Secure Email Rendering**: Added `EmailViewer` component using `DOMPurify` to sanitize HTML content.
+- **Dependencies**: Added `socket.io-client`, `dompurify`, and `dayjs`.
+- **Tests**: Unit tests for socket connection logic and HTML sanitization.
+
+### Client [0.0.3] - 2024-05-22
+#### Added
+- **Guest Alias Generation**: Home page now supports one-click temporary email creation via API.
+- **Timer Component**: Visual countdown for email expiration.
+- **Inbox Updates**: Display alias address and remaining time in the Inbox header.
+- **Utils**: Time formatting helper functions.
+- **Tests**: Unit tests for Timer component and Home page logic.
+
+### Client [0.0.2] - 2024-05-22
+#### Added
+- **Authentication Layer**: Implemented JWT-based auth with Axios interceptors.
+- **Auth Context**: Global state management for user sessions (`login`, `register`, `logout`).
+- **Protected Routes**: Login/Register pages now functional.
+- **Layout Updates**: Navigation adapts to login state.
+- **Tests**: Added unit tests for AuthContext and API logic.
+
+### Client [0.0.1] - 2024-05-22
+#### Added
+- Initial project setup with React + TypeScript + Vite structure.
+- Configuration for Tailwind CSS (via CDN).
+- Base UI components: Button, Input, Card.
+- Layout and Routing setup.
+- Core types definition.
+- Documentation files (Knowledge Base, Plans).
