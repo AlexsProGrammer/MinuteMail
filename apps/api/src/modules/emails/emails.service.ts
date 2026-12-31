@@ -1,31 +1,20 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { PassThrough, Readable } from 'stream';
+import { ZipFile } from 'yazl';
+import { logFailure } from '../../common/log-failure';
+import { emlFileName, rebuildEml } from './eml';
 import { decodeCursor, encodeCursor } from './cursor';
 import { ListEmailsDto } from './dto/emails.dto';
 import { EmailChange, LiveService } from '../live/live.service';
 import { LIVE_EMAIL, LIVE_EMAIL_SQL, UNDO_MS } from '../../common/emails';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Alias, Email, Prisma } from '@prisma/client';
+import { Email, Prisma } from '@prisma/client';
 import { AliasesService } from '../aliases/aliases.service';
-
-/** For emails received before the original was stored. */
-function rebuildEml(email: Email & { alias: Alias }): Buffer {
-  // A line break in a value would start a header of the sender's choosing.
-  const value = (text: string) => text.replace(/[\r\n]+/g, ' ');
-  const headers = [
-    `From: ${value(email.sender)}`,
-    `To: ${value(email.alias.address)}`,
-    `Subject: ${value(email.subject || '(no subject)')}`,
-    `Date: ${email.receivedAt.toUTCString()}`,
-    'MIME-Version: 1.0',
-    `Content-Type: ${email.bodyHtml ? 'text/html' : 'text/plain'}; charset=utf-8`,
-    'Content-Transfer-Encoding: 8bit',
-  ].join('\r\n');
-
-  return Buffer.from(`${headers}\r\n\r\n${email.bodyHtml || email.bodyText || ''}`);
-}
 
 @Injectable()
 export class EmailsService {
+  private readonly logger = new Logger(EmailsService.name);
+
   constructor(
     private prisma: PrismaService,
     private aliases: AliasesService,
@@ -107,12 +96,48 @@ export class EmailsService {
     const email = await this.getOwned(id, userId);
     const source = await this.prisma.emailSource.findUnique({ where: { emailId: id } });
 
-    const safeSubject = (email.subject || 'email')
-      .replace(/[^a-zA-Z0-9]/g, '_')
-      .substring(0, 50);
-    const filename = `${safeSubject}_${Date.now()}.eml`;
+    return { filename: emlFileName(email), content: source ? source.raw : rebuildEml(email) };
+  }
 
-    return { filename, content: source ? source.raw : rebuildEml(email) };
+  /**
+   * The user's emails among the IDs as a ZIP of .eml files. It is made while it is
+   * sent, one email at a time, so that large ones do not fill the memory.
+   */
+  async getZip(ids: string[], userId: string): Promise<Readable> {
+    const emails = userId
+      ? await this.prisma.email.findMany({
+          where: { id: { in: ids }, alias: { userId }, ...LIVE_EMAIL },
+          orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
+          select: { id: true, subject: true, receivedAt: true },
+        })
+      : [];
+    if (emails.length === 0) throw new NotFoundException('Email not found');
+
+    const zip = new ZipFile();
+    const output = zip.outputStream as PassThrough;
+    const taken = new Set<string>();
+    for (const email of emails) {
+      // Called once the entries before this one are written.
+      zip.addReadStreamLazy(emlFileName(email, taken), { mtime: email.receivedAt }, (done) => {
+        this.readEml(email.id).then(
+          (content) => done(null, Readable.from([content])),
+          (error) => {
+            logFailure(this.logger, 'Could not add an email to a download', error);
+            output.destroy(error);
+          },
+        );
+      });
+    }
+    zip.end();
+    return output;
+  }
+
+  private async readEml(id: string): Promise<Buffer> {
+    const source = await this.prisma.emailSource.findUnique({ where: { emailId: id } });
+    if (source) return source.raw;
+    const email = await this.prisma.email.findUnique({ where: { id }, include: { alias: true } });
+    // Removed for good while the download ran.
+    return email ? rebuildEml(email) : Buffer.alloc(0);
   }
 
   async delete(id: string, userId: string) {
