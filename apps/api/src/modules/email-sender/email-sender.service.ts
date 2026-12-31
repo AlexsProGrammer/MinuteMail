@@ -69,6 +69,7 @@ export class EmailSenderService {
       html: `
         <p>Someone tried to register on MinuteMail with this address, which already has an account.</p>
         <p>If that was you, log in here: <a href="${clientUrl}/#/login">${clientUrl}/#/login</a></p>
+        <p>Forgot your password? <a href="${clientUrl}/#/forgot-password">${clientUrl}/#/forgot-password</a></p>
         <p>Otherwise you can ignore this email.</p>
       `,
     });

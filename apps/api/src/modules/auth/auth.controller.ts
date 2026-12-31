@@ -3,7 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import { AuthService } from './auth.service';
-import { AuthDto, LoginDto, RegisterQueryDto } from './dto/auth.dto';
+import { PasswordResetService } from './password-reset.service';
+import { AuthDto, ForgotPasswordDto, LoginDto, RegisterQueryDto, ResetPasswordDto } from './dto/auth.dto';
 import { EmailVerificationService } from './email-verification.service';
 import { SessionsService, SESSION_LIFETIME_MS } from '../sessions/sessions.service';
 import { LoginLimiter } from '../rate-limit/login-limiter.service';
@@ -22,6 +23,7 @@ export class AuthController {
     private emailVerificationService: EmailVerificationService,
     private sessions: SessionsService,
     private loginLimiter: LoginLimiter,
+    private passwordReset: PasswordResetService,
   ) {
     this.cookie = sessionCookie(configService.get<string>('CLIENT_URL'));
   }
@@ -72,6 +74,22 @@ export class AuthController {
   async register(@Body() authDto: AuthDto, @Query() query: RegisterQueryDto) {
     await this.authService.register(authDto, query.invite);
     return { message: 'Registration received. You can log in now.' };
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60 * 60_000, getTracker: (req) => req.ip } })
+  @HttpCode(202)
+  @Post('forgot-password')
+  forgotPassword(@Body() { email }: ForgotPasswordDto) {
+    this.passwordReset.request(email);
+    return { message: 'If there is an account for this address, we sent a link to it.' };
+  }
+
+  @Public()
+  @HttpCode(204)
+  @Post('reset-password')
+  async resetPassword(@Body() { token, password }: ResetPasswordDto) {
+    await this.passwordReset.reset(token, password);
   }
 
   @Public()

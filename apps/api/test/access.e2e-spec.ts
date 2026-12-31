@@ -9,6 +9,8 @@ const PUBLIC = [
   'POST /api/auth/register',
   'GET /api/auth/me',
   'POST /api/auth/verify-email',
+  'POST /api/auth/forgot-password',
+  'POST /api/auth/reset-password',
   'GET /api/invites/validate/:token',
   'GET /api/config',
   'GET /api/status',

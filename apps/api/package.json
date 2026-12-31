@@ -23,6 +23,7 @@
     "prisma:seed": "tsx prisma/seed.ts",
     "dev:seed": "tsx prisma/seed.ts",
     "admin:promote": "tsx prisma/admin-promote.ts",
+    "admin:reset-link": "tsx prisma/admin-reset-link.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

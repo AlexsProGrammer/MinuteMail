@@ -2,7 +2,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { catchMail } from './mail';
-import { call, createApp, createUser, login, PASSWORD, TestUser } from './setup';
+import { call, createApp, createUser, login, PASSWORD, randomIp, TestUser } from './setup';
 
 describe('Links sent by email (E2E)', () => {
   let app: NestExpressApplication;
@@ -168,5 +168,50 @@ describe('Links sent by email (E2E)', () => {
     const statuses: number[] = [];
     for (let i = 0; i < 6; i++) statuses.push((await changeEmail(await createUser(app), target)).status);
     expect(statuses).toEqual([202, 202, 202, 202, 202, 429]);
+  });
+
+  const forgot = (email: string) =>
+    call(app, 'post', '/api/auth/forgot-password').set('X-Forwarded-For', randomIp()).send({ email });
+  const reset = (token: string, password = 'a-new-password') =>
+    call(app, 'post', '/api/auth/reset-password').send({ token, password });
+
+  it('answers known and unknown addresses alike', async () => {
+    const user = await createUser(app);
+    const known = await forgot(user.email.toUpperCase()).expect(202);
+    const unknown = await forgot(newAddress()).expect(202);
+    expect(known.body).toEqual(unknown.body);
+    await mail.token(user.email);
+  });
+
+  it('lets a user who forgot the password back in, and ends all sessions', async () => {
+    const user = await createUser(app);
+    await forgot(user.email).expect(202);
+    const first = await mail.token(user.email);
+    await later(user);
+    await forgot(user.email).expect(202);
+    const second = await mail.token(user.email, 2);
+
+    await reset(first).expect(400);
+    await reset(second, 'short').expect(400);
+    await reset(second).expect(204);
+
+    await call(app, 'get', '/api/aliases', user).expect(401);
+    await login(app, user.email, 'a-new-password');
+    await reset(second).expect(400);
+  });
+
+  it('uses a reset link once with 10 simultaneous requests', async () => {
+    const user = await createUser(app);
+    await forgot(user.email).expect(202);
+    const token = await mail.token(user.email);
+
+    const results = await Promise.all(Array.from({ length: 10 }, () => reset(token)));
+    expect(results.map((r) => r.status).sort()).toEqual([204, ...Array(9).fill(400)]);
+  });
+
+  it('keeps a verification link from setting a password', async () => {
+    const user = await createUser(app);
+    await sendVerification(user).expect(202);
+    await reset(await mail.token(user.email)).expect(400);
   });
 });

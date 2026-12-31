@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Input from '../components/Input';
 import Button from '../components/Button';
@@ -9,7 +9,7 @@ import { errorMessage } from '../utils/errors';
 import { afterLogin } from '../utils/redirect';
 
 const Login: React.FC = () => {
-  const { registrationOpen } = useConfig();
+  const { registrationOpen, mailEnabled } = useConfig();
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -59,6 +59,11 @@ const Login: React.FC = () => {
             {error && <div className="text-sm text-red-500 font-medium">{error}</div>}
             <Button type="submit" className="w-full" isLoading={isLoading}>Sign In</Button>
           </form>
+          {mailEnabled && (
+            <div className="mt-4 text-center text-sm">
+              <Link to="/forgot-password" className="text-blue-600 hover:underline">Forgot your password?</Link>
+            </div>
+          )}
           {registrationOpen && (
             <div className="mt-4 text-center text-sm">
               <span className="text-slate-500">Don't have an account? </span>
