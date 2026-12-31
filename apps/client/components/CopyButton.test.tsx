@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import toast from 'react-hot-toast';
 import CopyButton from './CopyButton';
 
 // Mock clipboard API
@@ -47,8 +48,6 @@ describe('CopyButton Component', () => {
     fireEvent.click(screen.getByRole('button'));
     
     await waitFor(() => {
-      // Import the mock to check calls
-      const toast = require('react-hot-toast').default;
       expect(toast.success).toHaveBeenCalledWith("Copied to clipboard!");
     });
   });
@@ -60,8 +59,19 @@ describe('CopyButton Component', () => {
     fireEvent.click(screen.getByRole('button'));
     
     await waitFor(() => {
-      const toast = require('react-hot-toast').default;
       expect(toast.error).toHaveBeenCalledWith("Failed to copy");
     });
+  });
+
+  it('reports a failure if the fallback without HTTPS cannot copy', async () => {
+    const clipboard = navigator.clipboard;
+    Object.assign(navigator, { clipboard: undefined });
+    document.execCommand = vi.fn(() => false);
+    render(<CopyButton text="test" />);
+
+    fireEvent.click(screen.getByRole('button'));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Failed to copy'));
+    Object.assign(navigator, { clipboard });
   });
 });

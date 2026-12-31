@@ -60,12 +60,26 @@ describe('Dashboard Page', () => {
       </BrowserRouter>
     );
 
-    expect(screen.getByText('Loading aliases...')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading aliases' })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText('test1@example.com')).toBeInTheDocument();
       expect(screen.getByText('test2@example.com')).toBeInTheDocument();
     });
+  });
+
+  it('shows an error with a way to try again', async () => {
+    (api.get as any).mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ data: mockAliases });
+
+    render(
+      <BrowserRouter>
+        <Dashboard />
+      </BrowserRouter>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('test1@example.com')).toBeInTheDocument();
   });
 
   it('opens modal and creates new alias', async () => {
@@ -79,18 +93,18 @@ describe('Dashboard Page', () => {
     );
 
     // Wait for initial load
-    await waitFor(() => expect(screen.queryByText('Loading aliases...')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
 
     const newAliasBtn = screen.getByText('New Alias');
     fireEvent.click(newAliasBtn);
 
     expect(screen.getByText('Create New Alias')).toBeInTheDocument();
 
-    const generateBtn = screen.getByText('Generate Alias');
+    const generateBtn = screen.getByText('Generate Random Alias');
     fireEvent.click(generateBtn);
 
     await waitFor(() => {
-      expect(api.post).toHaveBeenCalledWith('/aliases');
+      expect(api.post).toHaveBeenCalledWith('/aliases', { slug: undefined });
     });
   });
 
@@ -139,7 +153,7 @@ describe('Dashboard Page', () => {
     fireEvent.click(extendBtn);
 
     await waitFor(() => {
-       expect(api.patch).toHaveBeenCalledWith('/aliases/1/extend', { duration: 3600 });
+       expect(api.patch).toHaveBeenCalledWith('/aliases/1/extend', { duration: '1hour' });
     });
   });
 });
