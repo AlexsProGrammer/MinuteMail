@@ -2,6 +2,31 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.12.0] - 2026-12-31
+
+Addresses, dashboard and home page. **Read "Upgrading".**
+
+### Added
+- Choosing the lifetime of a new address: 10 minutes, 1 hour, 1 day or 1 week.
+- A new address is copied and its inbox opens. The name is checked while it is typed.
+- Notes of up to 60 characters per address, set on creation, on the dashboard or in the inbox.
+- Dashboard: copy buttons, all extension options, sorting, and how many of the allowed addresses exist.
+- A limit of 50 addresses per account, active and expired (`MAX_ALIASES_PER_USER`).
+- `/about` for the home page, and a title per page.
+
+### Changed
+- Random addresses read like `quiet-river-fox-482139`.
+- Logged-in users go from the start page to the dashboard. The home page no longer creates addresses.
+- Time turns amber below 15 minutes and red below 5, and changes while the page is open.
+- "MinuteMail" everywhere, also in the SMTP banner.
+- API: `PATCH /api/aliases/:id/pause` takes `{ "paused": true }`; new `PATCH /api/aliases/:id` for the note; `POST /api/aliases` takes `duration` and `note` and answers 409 for a taken name and 403 at the limit; `check/:slug` answers 200 with `reason` `taken`, `used`, `reserved` or `invalid`; aliases carry `state` and `unreadCount`; `/api/config` adds `maxAliases`.
+
+### Fixed
+- Parallel requests could not be told apart: creating an address now happens in one transaction.
+
+### Upgrading
+Back up the database. The update adds a migration, which runs when the API starts. Accounts that already have more than 50 addresses keep them, but cannot create new ones until they are below the limit.
+
 ## [0.11.0] - 2026-12-31
 
 Data lifecycle and privacy. **Read "Upgrading".**
