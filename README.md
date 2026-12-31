@@ -16,7 +16,7 @@ Internet ── 25 ────────────────────�
 
 Only the web container (on `127.0.0.1`) and port 25 are published.
 
-> **Not ready for strangers yet.** Keep a public installation to yourself until the safe email viewer is finished.
+> **Not ready for strangers yet.** Keep a public installation to yourself until deleting data and the legal pages are finished.
 
 ## Requirements
 
@@ -171,11 +171,11 @@ Vite forwards `/api` and `/socket.io` to the API, the same way nginx does in pro
 | `pnpm test:api` | API tests against a real test database |
 | `pnpm test:browser` | Playwright against the built app |
 
-The last two need their own Postgres and Redis, and the browser test needs Chromium once:
+The last two need their own Postgres and Redis, and the browser tests need their browsers once (the email viewer is also checked in Firefox and WebKit):
 
 ```bash
 docker compose -f docker-compose.test.yml up -d --wait
-pnpm exec playwright install chromium
+pnpm exec playwright install --with-deps chromium firefox webkit
 ```
 
 The tests **empty** the database they use. They refuse any database whose name does not end in `_test`. Ports 2626, 3300 and 3310 must be free.

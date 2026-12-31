@@ -1,19 +1,20 @@
 import React, { useState, useMemo } from 'react';
-import DOMPurify from 'dompurify';
 import { 
   Download, 
   Trash2, 
   Mail, 
   MailOpen, 
-  AlertTriangle, 
-  ExternalLink, 
+  ShieldAlert, 
   Clock,
   User
 } from 'lucide-react';
 import Button from './Button';
-import Modal from './Modal';
+import EmailFrame, { EmailLink } from './EmailFrame';
+import LinkDialog from './LinkDialog';
 import { Email } from '../types';
 import { formatBytes } from '../utils/format';
+import { buildEmailDocument } from '../utils/email-document';
+import { splitAtAddresses } from '../utils/plain-text';
 import dayjs from 'dayjs';
 
 interface EmailViewerProps {
@@ -29,57 +30,18 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
   onDelete,
   onDownload,
 }) => {
+  // Permissions hold for one email only: the app renders this with key={email.id}.
   const [linksEnabled, setLinksEnabled] = useState(false);
-  const [pendingLink, setPendingLink] = useState<string | null>(null);
+  const [allowImages, setAllowImages] = useState(false);
+  const [preferText, setPreferText] = useState(false);
+  const [pendingLink, setPendingLink] = useState<EmailLink | null>(null);
 
-  // Sanitize HTML and optionally disable links
-  const sanitizedHtml = useMemo(() => {
-    if (!email?.bodyHtml) return null;
-
-    const clean = DOMPurify.sanitize(email.bodyHtml, {
-      ALLOWED_TAGS: [
-        'p', 'br', 'b', 'i', 'u', 'strong', 'em', 'a', 'ul', 'ol', 'li',
-        'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code',
-        'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'div', 'img',
-      ],
-      ALLOWED_ATTR: ['href', 'src', 'alt', 'style', 'class', 'target'],
-      ALLOW_DATA_ATTR: false,
-    });
-
-    if (!linksEnabled) {
-      // Replace links with disabled versions
-      return clean.replace(
-        /<a\s+(?:[^>]*?\s+)?href=(["'])(.*?)\1([^>]*)>/gi,
-        '<a href="javascript:void(0)" data-original-href="$2" class="text-blue-600 opacity-50 cursor-not-allowed" onclick="return false;"$3>'
-      );
-    }
-
-    return clean;
-  }, [email?.bodyHtml, linksEnabled]);
-
-  // Check if email contains links
-  const hasLinks = useMemo(() => {
-    if (!email?.bodyHtml) return false;
-    return /<a\s+(?:[^>]*?\s+)?href=/i.test(email.bodyHtml);
-  }, [email?.bodyHtml]);
-
-  const handleLinkClick = (e: React.MouseEvent) => {
-    if (!linksEnabled) {
-      const target = e.target as HTMLElement;
-      const originalHref = target.getAttribute('data-original-href');
-      if (originalHref) {
-        e.preventDefault();
-        setPendingLink(originalHref);
-      }
-    }
-  };
-
-  const confirmOpenLink = () => {
-    if (pendingLink) {
-      window.open(pendingLink, '_blank', 'noopener,noreferrer');
-      setPendingLink(null);
-    }
-  };
+  const html = email?.bodyHtml;
+  const formatted = useMemo(
+    () => (html ? buildEmailDocument(html, { allowImages, linksEnabled }) : null),
+    [html, allowImages, linksEnabled],
+  );
+  const textParts = useMemo(() => splitAtAddresses(email?.bodyText ?? ''), [email?.bodyText]);
 
   if (!email) {
     return (
@@ -91,6 +53,11 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
       </div>
     );
   }
+
+  const showFrame = formatted !== null && !(preferText && email.bodyText);
+  const blockedImages = showFrame && formatted.hasRemoteImages && !allowImages;
+  const blockedLinks = showFrame && formatted.hasLinks && !linksEnabled;
+  const showBar = blockedImages || blockedLinks;
 
   return (
     <div className="h-full flex flex-col bg-white">
@@ -150,95 +117,76 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
           </div>
         </div>
 
-        {/* Link warning banner */}
-        {hasLinks && !linksEnabled && (
-          <div className="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 mt-3">
-            <div className="flex items-center">
-              <AlertTriangle className="h-5 w-5 text-amber-600 mr-2" />
-              <span className="text-sm text-amber-800">
-                Links are disabled for your safety. Click to enable if you trust this sender.
-              </span>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setLinksEnabled(true)}
-              className="ml-4"
-            >
-              <ExternalLink className="h-4 w-4 mr-1" />
-              Enable Links
-            </Button>
+        {formatted && email.bodyText && (
+          <div className="flex gap-1 mt-3" role="group" aria-label="View">
+            {[false, true].map((text) => (
+              <Button
+                key={String(text)}
+                variant={preferText === text ? 'secondary' : 'ghost'}
+                size="sm"
+                aria-pressed={preferText === text}
+                onClick={() => setPreferText(text)}
+              >
+                {text ? 'Plain text' : 'Formatted'}
+              </Button>
+            ))}
           </div>
         )}
       </div>
+
+      {showBar && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
+          <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
+          <span className="font-medium">
+            {blockedImages && blockedLinks ? 'Images and links are' : blockedImages ? 'Images are' : 'Links are'} blocked
+          </span>
+          {blockedImages && (
+            <>
+              <Button variant="outline" size="sm" onClick={() => setAllowImages(true)}>
+                Load images
+              </Button>
+              <span className="text-xs">The sender can see that you opened this email and your IP address.</span>
+            </>
+          )}
+          {blockedLinks && (
+            <Button variant="outline" size="sm" onClick={() => setLinksEnabled(true)}>
+              Enable links
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Body */}
-      <div className="flex-1 overflow-y-auto p-4">
-        {sanitizedHtml ? (
-          <div
-            className="prose prose-slate max-w-none email-content"
-            onClick={handleLinkClick}
-            dangerouslySetInnerHTML={{ __html: sanitizedHtml }}
-          />
-        ) : email.bodyText ? (
-          <pre className="whitespace-pre-wrap font-sans text-slate-700 text-sm">
-            {email.bodyText}
-          </pre>
-        ) : (
-          <p className="text-slate-400 italic">No content</p>
-        )}
-      </div>
-
-      {/* Link confirmation modal */}
-      <Modal
-        isOpen={!!pendingLink}
-        onClose={() => setPendingLink(null)}
-        title="Open External Link"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setPendingLink(null)}>
-              Cancel
-            </Button>
-            <Button onClick={confirmOpenLink}>
-              <ExternalLink className="h-4 w-4 mr-1.5" />
-              Open Link
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div className="flex items-start">
-            <AlertTriangle className="h-6 w-6 text-amber-500 mr-3 mt-0.5 shrink-0" />
-            <div>
-              <p className="text-slate-700 mb-2">
-                You are about to open an external link. Be cautious as this could be a phishing attempt.
-              </p>
-              <div className="bg-slate-100 rounded p-3 break-all text-sm font-mono text-slate-600">
-                {pendingLink}
-              </div>
-            </div>
-          </div>
+      {showFrame ? (
+        <div className="flex-1 min-h-0">
+          <EmailFrame srcDoc={formatted.srcDoc} onLink={setPendingLink} />
         </div>
-      </Modal>
+      ) : (
+        <div className="flex-1 overflow-y-auto p-4">
+          {email.bodyText ? (
+            <pre className="whitespace-pre-wrap break-words font-sans text-slate-700 text-sm">
+              {textParts.map((part, index) =>
+                part.href ? (
+                  <button
+                    key={index}
+                    type="button"
+                    className="inline break-all text-left text-blue-600 underline"
+                    onClick={() => setPendingLink({ href: part.href!, text: part.text })}
+                  >
+                    {part.text}
+                  </button>
+                ) : (
+                  part.text
+                ),
+              )}
+            </pre>
+          ) : (
+            <p className="text-slate-400 italic">No content</p>
+          )}
+        </div>
+      )}
 
-      {/* CSS for email content */}
-      <style>{`
-        .email-content img {
-          max-width: 100%;
-          height: auto;
-        }
-        .email-content a {
-          color: #2563eb;
-          text-decoration: underline;
-        }
-        .email-content table {
-          border-collapse: collapse;
-        }
-        .email-content td, .email-content th {
-          border: 1px solid #e2e8f0;
-          padding: 0.5rem;
-        }
-      `}</style>
+      <LinkDialog link={pendingLink} onClose={() => setPendingLink(null)} />
     </div>
   );
 };
