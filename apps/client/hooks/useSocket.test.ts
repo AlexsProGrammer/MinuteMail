@@ -33,13 +33,13 @@ describe('useSocket Hook', () => {
     // Should initialize io
     expect(io).toHaveBeenCalled();
     
-    // Simulate 'connect' event to trigger join_room
+    // Simulate 'connect' event to trigger join_alias
     const connectHandler = socketMock.on.mock.calls.find((call: any[]) => call[0] === 'connect')?.[1];
     expect(connectHandler).toBeDefined();
     
     if (connectHandler) {
       connectHandler();
-      expect(socketMock.emit).toHaveBeenCalledWith('join_room', { aliasId });
+      expect(socketMock.emit).toHaveBeenCalledWith('join_alias', { aliasId });
     }
   });
 
