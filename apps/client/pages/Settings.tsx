@@ -3,16 +3,22 @@ import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/Card';
 import Button from '../components/Button';
+import CopyButton from '../components/CopyButton';
+import LoadError from '../components/LoadError';
+import toast from 'react-hot-toast';
+import { errorMessage } from '../utils/errors';
 import { UserProfile, Invite } from '../types';
-import { Settings as SettingsIcon, Key, Mail, Users, Copy, Trash2, Plus, Shield, CheckCircle, Send } from 'lucide-react';
+import { inviteUrl } from '../utils/invite';
+import { Settings as SettingsIcon, Key, Mail, Users, Trash2, Plus, Shield, Send, LogOut } from 'lucide-react';
 
 const VERIFICATION_COOLDOWN_SECONDS = 60;
 const VERIFICATION_COOLDOWN_KEY = 'lastVerificationRequest';
 
 const Settings: React.FC = () => {
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, logoutAll } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
   
   // Password change state
   const [currentPassword, setCurrentPassword] = useState('');
@@ -33,8 +39,12 @@ const Settings: React.FC = () => {
   const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
   const [verificationCooldown, setVerificationCooldown] = useState(0);
 
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
   // Invites state (for master admin)
   const [invites, setInvites] = useState<Invite[]>([]);
+  const [isLoadingInvites, setIsLoadingInvites] = useState(true);
+  const [invitesError, setInvitesError] = useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = useState('');
   const [isCreatingInvite, setIsCreatingInvite] = useState(false);
   const [inviteLink, setInviteLink] = useState<string | null>(null);
@@ -65,8 +75,10 @@ const Settings: React.FC = () => {
     try {
       const response = await api.get<UserProfile>('/settings/profile');
       setProfile(response.data);
+      setProfileError(null);
     } catch (error) {
       console.error('Failed to fetch profile', error);
+      setProfileError(errorMessage(error, 'Could not load your profile.'));
     } finally {
       setIsLoading(false);
     }
@@ -76,8 +88,12 @@ const Settings: React.FC = () => {
     try {
       const response = await api.get<Invite[]>('/invites');
       setInvites(response.data);
+      setInvitesError(null);
     } catch (error) {
       console.error('Failed to fetch invites', error);
+      setInvitesError(errorMessage(error, 'Could not load the invites.'));
+    } finally {
+      setIsLoadingInvites(false);
     }
   };
 
@@ -91,8 +107,8 @@ const Settings: React.FC = () => {
       localStorage.setItem(VERIFICATION_COOLDOWN_KEY, Date.now().toString());
       setVerificationCooldown(VERIFICATION_COOLDOWN_SECONDS);
       setVerificationMessage('Verification email sent! Check your inbox.');
-    } catch (error: any) {
-      setVerificationMessage(error.response?.data?.message || 'Failed to send verification email');
+    } catch (error) {
+      setVerificationMessage(errorMessage(error, 'Failed to send verification email'));
     } finally {
       setIsSendingVerification(false);
     }
@@ -120,8 +136,8 @@ const Settings: React.FC = () => {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-    } catch (error: any) {
-      setPasswordError(error.response?.data?.message || 'Failed to change password');
+    } catch (error) {
+      setPasswordError(errorMessage(error, 'Failed to change password'));
     } finally {
       setIsChangingPassword(false);
     }
@@ -143,10 +159,19 @@ const Settings: React.FC = () => {
       setEmailSuccess(true);
       setNewEmail('');
       await refreshUser();
-    } catch (error: any) {
-      setEmailError(error.response?.data?.message || 'Failed to change email');
+    } catch (error) {
+      setEmailError(errorMessage(error, 'Failed to change email'));
     } finally {
       setIsChangingEmail(false);
+    }
+  };
+
+  const handleLogoutAll = async () => {
+    setIsLoggingOut(true);
+    try {
+      await logoutAll();
+    } catch {
+      setIsLoggingOut(false); // Reported by logoutAll.
     }
   };
 
@@ -157,20 +182,15 @@ const Settings: React.FC = () => {
         email: inviteEmail || undefined,
         expiresInDays: 7 
       });
-      const domain = import.meta.env.VITE_DOMAIN || window.location.host;
-      setInviteLink(`https://${domain}/register?invite=${response.data.token}`);
+      setInviteLink(inviteUrl(response.data.token));
       setInviteEmail('');
       fetchInvites();
     } catch (error) {
       console.error('Failed to create invite', error);
+      toast.error(errorMessage(error, 'Failed to create the invite.'));
     } finally {
       setIsCreatingInvite(false);
     }
-  };
-
-  const handleCopyInvite = (token: string) => {
-    const domain = import.meta.env.VITE_DOMAIN || window.location.host;
-    navigator.clipboard.writeText(`https://${domain}/register?invite=${token}`);
   };
 
   const handleRevokeInvite = async (id: string) => {
@@ -179,6 +199,7 @@ const Settings: React.FC = () => {
       fetchInvites();
     } catch (error) {
       console.error('Failed to revoke invite', error);
+      toast.error(errorMessage(error, 'Failed to revoke the invite.'));
     }
   };
 
@@ -187,6 +208,18 @@ const Settings: React.FC = () => {
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
       </div>
+    );
+  }
+
+  if (profileError && !profile) {
+    return (
+      <LoadError
+        message={profileError}
+        onRetry={() => {
+          setIsLoading(true);
+          fetchProfile();
+        }}
+      />
     );
   }
 
@@ -358,6 +391,24 @@ const Settings: React.FC = () => {
         </CardContent>
       </Card>
 
+      {/* Sessions Card */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center">
+            <LogOut className="mr-2 h-5 w-5" />
+            Sessions
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-slate-600 text-sm mb-4">
+            Ends every login of this account, including this one.
+          </p>
+          <Button variant="outline" onClick={handleLogoutAll} isLoading={isLoggingOut}>
+            Log out on all devices
+          </Button>
+        </CardContent>
+      </Card>
+
       {/* Admin Section - Only visible to master admin */}
       {user?.isMasterAdmin && (
         <Card>
@@ -394,20 +445,20 @@ const Settings: React.FC = () => {
                     <code className="flex-1 text-xs bg-white px-2 py-1 rounded border overflow-hidden text-ellipsis">
                       {inviteLink}
                     </code>
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      onClick={() => {
-                        navigator.clipboard.writeText(inviteLink);
-                      }}
-                    >
-                      <Copy className="h-3 w-3" />
-                    </Button>
+                    <CopyButton text={inviteLink} title="Copy link" />
                   </div>
                 </div>
               )}
 
-              {invites.length > 0 && (
+              {isLoadingInvites ? (
+                <div role="status" aria-label="Loading invites" className="p-4">
+                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto" />
+                </div>
+              ) : invitesError ? (
+                <LoadError message={invitesError} onRetry={fetchInvites} />
+              ) : invites.length === 0 ? (
+                <p className="text-sm text-slate-500">No invites yet.</p>
+              ) : (
                 <div className="border rounded-lg overflow-hidden">
                   <table className="w-full text-sm">
                     <thead className="bg-slate-50 border-b">
@@ -437,14 +488,7 @@ const Settings: React.FC = () => {
                           <td className="px-4 py-2 text-right space-x-1">
                             {!invite.usedAt && new Date(invite.expiresAt) > new Date() && (
                               <>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => handleCopyInvite(invite.token)}
-                                  title="Copy link"
-                                >
-                                  <Copy className="h-3 w-3" />
-                                </Button>
+                                <CopyButton text={inviteUrl(invite.token)} title="Copy link" />
                                 <Button
                                   size="sm"
                                   variant="ghost"

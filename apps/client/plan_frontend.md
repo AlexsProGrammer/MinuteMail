@@ -1,3 +1,5 @@
+> **Historical document.** It describes the original plan and no longer matches the code. See [README.md](../../README.md) and [CHANGELOG.md](../../CHANGELOG.md).
+
 # FRONTEND IMPLEMENTATION PLAN: React + Vite + Real-Time Inbox
 
 ## 0. Initial Setup & Architecture

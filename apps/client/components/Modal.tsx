@@ -1,7 +1,5 @@
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
-import { cn } from '../utils/cn';
-import Button from './Button';
 
 interface ModalProps {
   isOpen: boolean;
@@ -36,7 +34,7 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, footer 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
       <div 
         className="bg-white rounded-lg shadow-xl w-full max-w-md overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200"
         role="dialog"

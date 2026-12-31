@@ -4,6 +4,11 @@ import * as bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
+  // The seed creates an account with a publicly known password.
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Refusing to seed a production database.');
+  }
+
   console.log('Seeding database...');
 
   // Create a test user (optional)
@@ -19,7 +24,7 @@ async function main() {
     },
   });
 
-  console.log('Created user:', user);
+  console.log('Created user:', user.email);
 
   // Optionally create test aliases
   const alias = await prisma.alias.upsert({
@@ -42,7 +47,7 @@ async function main() {
     },
   });
 
-  console.log('Created alias:', alias);
+  console.log('Created alias:', alias.address);
 
   // Optionally create a test email
 

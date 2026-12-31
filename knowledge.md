@@ -1,3 +1,5 @@
+> **Historical document.** It describes the original plan and no longer matches the code. See [README.md](README.md) and [CHANGELOG.md](CHANGELOG.md).
+
 # KNOWLEDGE BASE: Private Temporary Email Service (Advanced)
 
 ## 1. Project Overview

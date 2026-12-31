@@ -13,12 +13,6 @@ export class UsersService {
       throw new ConflictException('User already exists');
     }
 
-    // Check if any master admin exists - the first user to register becomes master admin
-    const adminCount = await this.prisma.user.count({
-      where: { isMasterAdmin: true }
-    });
-    const isMasterAdmin = adminCount === 0;
-
     const salt = await bcrypt.genSalt();
     const password = await bcrypt.hash(pass, salt);
 
@@ -26,7 +20,6 @@ export class UsersService {
       data: {
         email,
         password,
-        isMasterAdmin,
       },
     });
   }

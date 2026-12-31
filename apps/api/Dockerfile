@@ -1,52 +1,37 @@
+# Build from the repository root: docker compose build api
+FROM node:24-alpine AS base
+RUN apk add --no-cache openssl && npm install -g pnpm@12.14.0
+WORKDIR /app
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY apps/api/package.json apps/api/
+
 # Build stage
-FROM node:20-alpine AS builder
+FROM base AS build
+RUN pnpm install --frozen-lockfile --filter api
+COPY apps/api apps/api
+WORKDIR /app/apps/api
+RUN node_modules/.bin/prisma generate && node_modules/.bin/nest build
 
-# Install native dependencies for Prisma
-RUN apk add --no-cache openssl libc6-compat
+# Production dependencies only
+FROM base AS deps
+RUN pnpm install --frozen-lockfile --filter api --prod
+COPY apps/api/prisma apps/api/prisma
+WORKDIR /app/apps/api
+RUN node_modules/.bin/prisma generate
 
-WORKDIR /app
-
-# Install pnpm
-RUN npm install -g pnpm
-
-# Copy source
-COPY . .
-
-# Install dependencies and generate Prisma client
-RUN pnpm install
-RUN npx prisma generate
-
-# Build the application
-RUN pnpm run build
-
-# Production stage
-FROM node:20-alpine AS runner
-
-# Install native dependencies for Prisma in runner stage
-RUN apk add --no-cache openssl libc6-compat
-
-WORKDIR /app
-
-RUN npm install -g pnpm
-
-# Copy only the necessary files from the builder
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json ./package.json
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/entrypoint.sh ./entrypoint.sh
-
-# Ensure entrypoint is executable
-RUN chmod +x ./entrypoint.sh
-
-# Set environment variables
+# Final image
+FROM node:24-alpine
+RUN apk add --no-cache openssl
 ENV NODE_ENV=production
+WORKDIR /app/apps/api
+COPY --from=deps /app/node_modules /app/node_modules
+COPY --from=deps /app/apps/api/node_modules ./node_modules
+COPY --from=build /app/apps/api/dist ./dist
+COPY apps/api/package.json ./
+COPY apps/api/prisma ./prisma
+COPY --chmod=755 apps/api/entrypoint.sh ./
 
-# Expose ports
-EXPOSE 3010
-EXPOSE 578
-
-# Use entrypoint script to run migrations and start the app
+USER node
+EXPOSE 3010 2525
 ENTRYPOINT ["./entrypoint.sh"]
 CMD ["node", "dist/src/main"]
-

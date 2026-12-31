@@ -1,33 +1,23 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { UsersService } from '../users/users.service';
-import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+import { randomBytes } from 'crypto';
+import { UsersService } from '../users/users.service';
 
 @Injectable()
 export class AuthService {
-  constructor(
-    private usersService: UsersService,
-    private jwtService: JwtService,
-  ) {}
+  // Compared for unknown addresses, so that the answer takes the same time.
+  private readonly dummyHash = bcrypt.hash(randomBytes(32).toString('hex'), 10);
 
-  async validateUser(email: string, pass: string): Promise<any> {
+  constructor(private usersService: UsersService) {}
+
+  /** The user with this password. Every failure gives the same answer. */
+  async validateUser(email: string, password: string) {
     const user = await this.usersService.findByEmail(email);
-    if (user && (await bcrypt.compare(pass, user.password))) {
-      const { password, ...result } = user;
-      return result;
+    const matches = await bcrypt.compare(password, user?.password ?? (await this.dummyHash));
+    if (!user || !matches || !user.isActive) {
+      throw new UnauthorizedException('Email or password is incorrect');
     }
-    return null;
-  }
-
-  async login(user: any) {
-    const payload = { email: user.email, sub: user.id };
-    return {
-      accessToken: this.jwtService.sign(payload),
-      user: {
-        id: user.id,
-        email: user.email,
-        isMasterAdmin: user.isMasterAdmin || false,
-      },
-    };
+    const { id, isMasterAdmin, emailVerified } = user;
+    return { id, email: user.email, isMasterAdmin, emailVerified };
   }
 }

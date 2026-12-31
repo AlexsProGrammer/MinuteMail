@@ -2,6 +2,146 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.6.0] - 2026-12-31
+
+Login and access control. **Deletes data and logs everyone out, read "Upgrading".**
+
+### Security
+- Every route needs a login, except for logging in, registering, verifying an address, checking an invite, `/api/config` and `/api/status`. Guest addresses are gone.
+- Other users' aliases and emails answer "not found".
+- Logins are server-side sessions in an HttpOnly cookie instead of a token in the browser's storage. They end after 14 days, or 3 days without use.
+- Logout, a password change and locking an account take effect at once, including open live connections.
+- Requests that change something, and live connections, are accepted only from `CLIENT_URL`.
+- Live connections need a login and can follow only the user's own aliases. The announcement of a new email no longer contains its content.
+- Rate limits are counted in Redis: 120 requests per minute and route, and stricter ones for logging in, registering and creating aliases.
+- All failed logins give the same answer in the same time.
+- Input is checked more strictly, unknown fields are refused, and errors reveal no internal details.
+- Security headers for the API, and a Content-Security-Policy for the client.
+
+### Added
+- "Log out on all devices" in the settings.
+- After logging in, the app returns to the page that was asked for.
+- API tests that check every registered route for access without a login and by another user.
+
+### Changed
+- "Create Temporary Email" on the home page asks for a login first.
+- `POST /api/auth/login` answers 200 with `{ user }` and a cookie. New: `logout`, `logout-all` and `me` under `/api/auth`.
+- Passwords are limited to 72 bytes, because the rest was ignored.
+
+### Removed
+- `JWT_SECRET`, Passport and JSON Web Tokens.
+- `GET /api/settings/verify/:token`, a second copy of `/api/auth/verify-email`.
+
+### Fixed
+- Downloading an email did not work for logged-in users.
+
+### Upgrading
+1. Back up the database. The update **deletes all aliases without an owner** (guest addresses) and their emails. To see how many there are:
+   ```bash
+   docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM \"Alias\" WHERE \"userId\" IS NULL;"'
+   ```
+2. Check that `CLIENT_URL` in `.env` is exactly the address shown in the browser, including `https` and without `www.` if you do not use it. Otherwise nobody can log in.
+3. `git pull` and `docker compose up -d --build`.
+4. Remove `JWT_SECRET` from `.env`. If `ADMIN_PASSWORD` is longer than 72 bytes, shorten or remove it.
+
+Everyone has to log in again. Accounts with a password longer than 72 bytes can no longer log in.
+
+## [0.5.0] - 2026-12-31
+
+Tests and client cleanup. No new settings and no database changes.
+
+### Added
+- `pnpm check`, `pnpm test:api` and `pnpm test:browser`, with a test database in `docker-compose.test.yml`.
+- A browser test of the main path, ESLint for both apps, a GitHub Actions workflow and Dependabot.
+- A "Page not found" page, and a "Reload" page instead of a blank one after a display error.
+- Lists show loading, error with "Try again", and empty as separate states.
+
+### Changed
+- Tailwind CSS 4 is part of the build. The browser no longer loads anything from other servers.
+- Messages appear as notifications in the app instead of browser dialogs.
+- NestJS 11 with Express 5, Nodemailer 11, and current versions of the other packages.
+- The unused second copy of the client in `apps/client/src` was removed.
+
+### Fixed
+- `pnpm dev` showed a blank page, because the API proxy also caught the client's own `api/` folder.
+- Copy buttons report success only if copying worked, also without HTTPS.
+- A failed availability check no longer shows "Alias available".
+
+### Upgrading
+Back up, then `git pull` and `docker compose up -d --build`. Nothing else is needed.
+
+## [0.4.0] - 2026-12-31
+
+Installation and deployment release. **Existing installations need manual steps, read "Upgrading".**
+
+### Added
+- One `docker-compose.yml` in the repository root that runs the client (`web`), API, Postgres and Redis, with health checks, log rotation and memory limits.
+- Images for the API and the client. The API image contains production dependencies only and runs as `node`.
+- Database migrations with a baseline (`0_init`), applied at startup.
+- `GET /api/config`, so one build of the client works for every installation.
+- One `.env.example` in the repository root.
+- Tests for the environment settings.
+
+### Changed
+- Client and API share one web address: all routes start with `/api`, and CORS was removed.
+- Incoming mail is published on port 25 (`SMTP_PUBLIC_PORT`) instead of 578.
+- The API listens on port 3010 by default, and Node.js 24 is required.
+- `GET /api/status` answers 503 while Postgres or Redis is unavailable.
+- Rate limits use the visitor's address behind the reverse proxy.
+- The nginx example moved to `deploy/nginx`, forwards WebSocket connections and sets HSTS.
+- `kill.sh` asks before it stops a process.
+- The license is stated as GPLv3 everywhere, matching `LICENSE`. New documentation.
+
+### Fixed
+- Installation with a current pnpm works, and the production image contains `nodemailer` and `prisma`.
+- Containers shut down cleanly.
+
+### Upgrading
+1. Back up the database **before** you pull, and stop the old containers: `cd apps/api && docker compose down`. Do **not** add `-v`, which deletes the data. If you already pulled, run `docker rm -f minutemail-api minutemail-postgres minutemail-redis` instead.
+2. `git pull`, then move your settings to the repository root: `mv -n apps/api/.env .env`.
+3. In `.env`: remove `SMTP_INCOMING_PORT` (the API does not start with it), `CORS_ORIGINS` and `PORT`. Set `CLIENT_URL` to the one address of the app and `DOMAIN` to the mail domain.
+4. Check `docker volume ls`. The data is expected in `api_postgres_data` and `api_redis_data`. If your volumes have other names, set `POSTGRES_VOLUME` and `REDIS_VOLUME` in `.env`, or you start with an empty database.
+5. Mark the existing database as up to date (once), then start:
+   ```bash
+   docker compose build
+   docker compose up -d --wait postgres redis
+   docker compose run --rm --entrypoint node_modules/.bin/prisma api migrate resolve --applied 0_init
+   docker compose up -d --wait
+   ```
+   Without the third command the API stops with `P3005`.
+6. Point the server's nginx to the web container (`127.0.0.1:8080`) using `deploy/nginx/minutemail.config`, and serve the client from the same address. Remove a separately hosted client and its old DNS record.
+7. Incoming mail now uses port 25. Remove any port forwarding from 25 to 578, and check that no other mail server uses port 25.
+
+## [0.3.0] - 2026-12-31
+
+Security release. **Read "Upgrading" before you deploy it.**
+
+### Security
+- Incoming emails could reach recipients of an earlier message sent over the same SMTP connection. Each email now goes only to its own recipients.
+- The production startup no longer creates `test@example.com` with a known password, and the seed script refuses to run in production.
+- Administrative names such as `admin@`, `postmaster@` and `hostmaster@` can no longer be claimed as aliases.
+- Postgres and Redis are no longer published by Docker Compose, Redis requires a password, and the API listens on `127.0.0.1` only.
+- The first registered user no longer becomes admin automatically.
+
+### Added
+- `ADMIN_EMAIL` and `ADMIN_PASSWORD` create the first admin at startup.
+- `admin:promote <email>` script for existing installations.
+- `docker-compose.dev.yml` publishes the databases on `127.0.0.1` for local development.
+- "Copied" feedback for invite links.
+- Tests for email delivery, reserved names and the admin bootstrap.
+
+### Fixed
+- Reloading the page no longer logs you out. If the server cannot be reached, a "Try again" screen is shown.
+- Invite links now point to the app, and invites restricted to an email address can be used.
+- The Docker image builds again (pnpm pinned to version 10).
+
+### Upgrading
+1. Add `REDIS_PASSWORD` to `.env` (`openssl rand -hex 32`). Docker Compose does not start without it.
+2. If no account is an admin, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 10 characters), or run `docker compose exec api npx tsx prisma/admin-promote.ts <email>`.
+3. The reverse proxy must run on the same machine as the API.
+4. An existing `test@example.com` account is **not** removed automatically. Delete its aliases first, then the account.
+5. Existing aliases with reserved names are not removed. Check who owns them.
+
 ## [0.2.4] - 2026-02-05
 
 ### Added
@@ -68,3 +208,66 @@ All notable changes to the MinuteMail monorepo will be documented in this file.
 
 - Added root-level CHANGELOG.md for monorepo versioning.
 
+## Earlier client changelog
+
+The client kept its own version numbers before the monorepo.
+
+### Client [0.0.7] - 2024-05-22
+#### Security & Robustness
+- **Strict HTML Sanitization**: `EmailViewer` now uses an allow-list approach for DOMPurify to prevent XSS and layout breakage.
+- **Auth Resilience**: Implemented global 401 error handling via event dispatching to ensure immediate logout upon token expiry.
+
+#### Added
+- **Email Actions**: Added "Download" (as .html) and "Delete" buttons to the Email Viewer.
+- **Custom Aliases**: Users can now specify a custom prefix when creating an alias in the Dashboard.
+- **Tests**: Updated tests for EmailViewer to cover new actions.
+
+### Client [0.0.6] - 2024-05-22
+#### Added
+- **Notifications**: Integrated `react-hot-toast` for application-wide alerts (New Email, Copy Success, Errors).
+- **CopyButton**: Reusable component with "Copied!" feedback state.
+- **Mobile UX**: 
+  - Inbox now acts as a native mobile app with split-view navigation (List ↔ Detail).
+  - Added "Back" navigation for mobile email viewing.
+- **Dependency**: Added `react-hot-toast` to import map.
+
+### Client [0.0.5] - 2024-05-22
+#### Added
+- **User Dashboard**: Full CRUD management for persistent aliases.
+- **Alias Management**: Create, Delete, and Extend duration (1 hour) for aliases.
+- **Modal Component**: Reusable UI component for dialogs.
+- **Dashboard UI**: List view with status indicators and quick actions.
+- **Tests**: Integration tests for Dashboard API interactions.
+
+### Client [0.0.4] - 2024-05-22
+#### Added
+- **Real-Time WebSockets**: Implemented `useSocket` hook for live email delivery updates.
+- **Inbox Functionality**: Complete split-view inbox with email list and detail viewer.
+- **Secure Email Rendering**: Added `EmailViewer` component using `DOMPurify` to sanitize HTML content.
+- **Dependencies**: Added `socket.io-client`, `dompurify`, and `dayjs`.
+- **Tests**: Unit tests for socket connection logic and HTML sanitization.
+
+### Client [0.0.3] - 2024-05-22
+#### Added
+- **Guest Alias Generation**: Home page now supports one-click temporary email creation via API.
+- **Timer Component**: Visual countdown for email expiration.
+- **Inbox Updates**: Display alias address and remaining time in the Inbox header.
+- **Utils**: Time formatting helper functions.
+- **Tests**: Unit tests for Timer component and Home page logic.
+
+### Client [0.0.2] - 2024-05-22
+#### Added
+- **Authentication Layer**: Implemented JWT-based auth with Axios interceptors.
+- **Auth Context**: Global state management for user sessions (`login`, `register`, `logout`).
+- **Protected Routes**: Login/Register pages now functional.
+- **Layout Updates**: Navigation adapts to login state.
+- **Tests**: Added unit tests for AuthContext and API logic.
+
+### Client [0.0.1] - 2024-05-22
+#### Added
+- Initial project setup with React + TypeScript + Vite structure.
+- Configuration for Tailwind CSS (via CDN).
+- Base UI components: Button, Input, Card.
+- Layout and Routing setup.
+- Core types definition.
+- Documentation files (Knowledge Base, Plans).

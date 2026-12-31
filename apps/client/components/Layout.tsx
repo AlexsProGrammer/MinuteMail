@@ -2,20 +2,27 @@ import React from 'react';
 import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { Mail, User as UserIcon, LogOut, Settings } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useConfig } from '../context/ConfigContext';
 import Button from './Button';
 
 const Layout: React.FC = () => {
+  const { registrationOpen } = useConfig();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      return; // Reported by logout; still logged in.
+    }
+    // Replaces the redirect of a protected page, so that the next login does not return there.
+    navigate('/login', { replace: true });
   };
 
   return (
     <div className="h-screen flex flex-col overflow-hidden">
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50 flex-shrink-0">
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-50 shrink-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center space-x-2 text-primary hover:text-blue-700 transition-colors">
             <Mail className="h-6 w-6" />
@@ -43,7 +50,7 @@ const Layout: React.FC = () => {
                 <Link to="/login" className="text-sm font-medium text-slate-600 hover:text-slate-900">
                   Login
                 </Link>
-                {import.meta.env.VITE_REGISTER === 'true' && (
+                {registrationOpen && (
                   <Link to="/register" className="text-sm font-medium px-4 py-2 bg-slate-900 text-white rounded-md hover:bg-slate-800 transition-colors">
                     Sign Up
                   </Link>

@@ -1,13 +1,13 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SMTPServer, SMTPServerSession } from 'smtp-server';
+import { SMTPServer } from 'smtp-server';
 import { simpleParser } from 'mailparser';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Alias } from '@prisma/client';
 import { EmailsGateway } from '../gateway/emails.gateway';
 
-interface CustomSession extends SMTPServerSession {
-  acceptedAliases?: Alias[];
+function smtpError(responseCode: number, message: string) {
+  return Object.assign(new Error(message), { responseCode });
 }
 
 @Injectable()
@@ -26,6 +26,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
       authOptional: true,
       banner: '10-Min Mail Service',
       size: 10 * 1024 * 1024, // 10 MB limit
+      closeTimeout: 5000, // ms open connections get to finish on shutdown
       disabledCommands: ['AUTH'],
 
       onConnect: (session, cb) => {
@@ -49,12 +50,6 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
             return cb(new Error('550 Alias expired'));
           }
 
-          const customSession = session as CustomSession;
-          if (!customSession.acceptedAliases) {
-            customSession.acceptedAliases = [];
-          }
-          customSession.acceptedAliases.push(alias);
-
           cb();
         } catch (error) {
           this.logger.error(`Error validating recipient ${recipientEmail}`, error);
@@ -62,13 +57,25 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
         }
       },
 
-      onData: (stream, session, cb) => {
-        const customSession = session as CustomSession;
-        const aliases = customSession.acceptedAliases || [];
+      onData: async (stream, session, cb) => {
+        // The envelope is reset for every message, so recipients of an earlier
+        // message on the same connection can never receive this one.
+        const addresses = [...new Set(session.envelope.rcptTo.map((r) => r.address))];
+        let aliases: Alias[];
+
+        try {
+          aliases = await this.prisma.alias.findMany({
+            where: { address: { in: addresses }, isActive: true, expiresAt: { gt: new Date() } },
+          });
+        } catch (error) {
+          this.logger.error('Error loading recipients', error);
+          stream.resume();
+          return cb(smtpError(451, 'Temporary server error'));
+        }
 
         if (aliases.length === 0) {
           stream.resume();
-          return cb(new Error('550 No valid recipients'));
+          return cb(smtpError(550, 'No valid recipients'));
         }
 
         simpleParser(stream, async (err, parsed) => {
@@ -96,7 +103,11 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
               });
 
               this.logger.log(`Email saved for alias ${alias.address}`);
-              this.emailsGateway.server.to(`alias:${alias.id}`).emit('email_received', newEmail);
+              // Never the content: the client loads it with a checked request.
+              const { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead } = newEmail;
+              this.emailsGateway.server
+                .to(`alias:${alias.id}`)
+                .emit('email_received', { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead });
             });
 
             await Promise.all(savePromises);
@@ -109,7 +120,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
       },
     });
 
-    const port = this.configService.get<number>('SMTP_INCOMING_PORT') || this.configService.get<number>('SMTP_PORT') || 578;
+    const port = this.configService.get<number>('SMTP_PORT');
     this.server.listen(port, () => {
       this.logger.log(`SMTP Server listening on port ${port}`);
     });
@@ -121,10 +132,12 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleDestroy() {
-    if (this.server) {
+    return new Promise<void>((resolve) => {
+      if (!this.server) return resolve();
       this.server.close(() => {
         this.logger.log('SMTP Server closed');
+        resolve();
       });
-    }
+    });
   }
 }

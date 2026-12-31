@@ -1,86 +1,74 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
-import { io, Socket } from 'socket.io-client';
-import * as request from 'supertest';
-import * as nodemailer from 'nodemailer';
-import { AppModule } from './../src/app.module';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
-import { ConfigService } from '@nestjs/config';
+import { Socket } from 'socket.io-client';
+import { call, connectSocket, createApp, createUser, mailer, outcome, TestUser } from './setup';
 
 describe('WebSocket Gateway (E2E)', () => {
-  let app: INestApplication;
-  let clientSocket: Socket;
-  let smtpPort: number;
-  let serverPort: number;
+  let app: NestExpressApplication;
+  let owner: TestUser;
+  const sockets: Socket[] = [];
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
-    
-    // Start NestJS app to listen on a port for websockets
-    serverPort = 3001;
-    await app.listen(serverPort);
-
-    const configService = app.get(ConfigService);
-    smtpPort = configService.get<number>('SMTP_PORT');
+    app = await createApp();
+    owner = await createUser(app);
   });
 
   afterAll(async () => {
-    if (clientSocket) {
-      clientSocket.close();
-    }
+    sockets.forEach((socket) => socket.close());
     await app.close();
   });
 
-  it('should connect to websocket, join room, and receive email event', (done) => {
-    // 1. Create Alias via API
-    request(app.getHttpServer())
-      .post('/aliases')
-      .expect(201)
-      .then((res) => {
-        const aliasId = res.body.id;
-        const address = res.body.address;
+  const connect = async (user: TestUser) => {
+    const socket = connectSocket(app, user.cookie);
+    sockets.push(socket);
+    expect(await outcome(socket)).toBe('connected');
+    return socket;
+  };
 
-        // 2. Connect WebSocket
-        clientSocket = io(`http://localhost:${serverPort}`);
+  /** The answer to "join_alias": the event, or the error. */
+  const join = (socket: Socket, aliasId: unknown) =>
+    new Promise<string>((resolve) => {
+      socket.once('joined_alias', () => resolve('joined'));
+      socket.once('exception', (error) => resolve(error.message));
+      socket.emit('join_alias', { aliasId });
+    });
 
-        clientSocket.on('connect', () => {
-          // 3. Join the alias room
-          clientSocket.emit('join_alias', { aliasId });
-        });
+  it('announces a new email to its owner, without the content', async () => {
+    const { body: alias } = await call(app, 'post', '/api/aliases', owner).expect(201);
 
-        // 4. Listen for email event
-        clientSocket.on('email_received', (data) => {
-          try {
-            expect(data).toBeDefined();
-            expect(data.subject).toBe('WS Test Subject');
-            expect(data.sender).toContain('sender@example.com');
-            done();
-          } catch (error) {
-            done(error);
-          }
-        });
+    const socket = await connect(owner);
+    expect(await join(socket, alias.id)).toBe('joined');
 
-        // 5. Send SMTP Email (after a slight delay to ensure WS join is processed)
-        setTimeout(async () => {
-           const transporter = nodemailer.createTransport({
-            host: 'localhost',
-            port: smtpPort,
-            secure: false,
-            ignoreTLS: true,
-          });
+    const stranger = await connect(await createUser(app));
+    expect(await join(stranger, alias.id)).toBe('Alias not found');
+    expect(await join(stranger, { not: 'a string' })).toBe('Alias not found');
+    const leaked: unknown[] = [];
+    stranger.on('email_received', (email) => leaked.push(email));
 
-          await transporter.sendMail({
-            from: 'sender@example.com',
-            to: address,
-            subject: 'WS Test Subject',
-            text: 'Testing WebSockets',
-          });
-        }, 500);
-      });
+    const received = new Promise<any>((resolve) => socket.once('email_received', resolve));
+    await mailer().sendMail({
+      from: 'sender@example.com',
+      to: alias.address,
+      subject: 'WS Test Subject',
+      text: 'Testing WebSockets',
+    });
+
+    const email = await received;
+    expect(email.subject).toBe('WS Test Subject');
+    expect(Object.keys(email).sort()).toEqual(
+      ['aliasId', 'id', 'isRead', 'receivedAt', 'sender', 'sizeBytes', 'subject'],
+    );
+    expect(leaked).toEqual([]);
+
+    // After leaving, nothing arrives any more.
+    await new Promise((resolve) => {
+      socket.once('left_alias', resolve);
+      socket.emit('leave_alias', { aliasId: alias.id });
+    });
+    let after = 0;
+    socket.on('email_received', () => after++);
+    await mailer().sendMail({ from: 'sender@example.com', to: alias.address, subject: 'Again', text: 'x' });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(after).toBe(0);
   });
 });

@@ -5,6 +5,9 @@ import Button from '../components/Button';
 import Modal from '../components/Modal';
 import Input from '../components/Input';
 import Timer from '../components/Timer';
+import LoadError from '../components/LoadError';
+import toast from 'react-hot-toast';
+import { errorMessage } from '../utils/errors';
 import { 
   Plus, 
   Trash2, 
@@ -13,18 +16,19 @@ import {
   RefreshCw, 
   PauseCircle, 
   PlayCircle,
-  Mail,
   AlertCircle
 } from 'lucide-react';
 import api from '../api/axios';
 import { Alias } from '../types';
-import { formatTimeRemaining } from '../utils/format';
+import { useConfig } from '../context/ConfigContext';
 
 const Dashboard: React.FC = () => {
+  const { mailDomain } = useConfig();
   const navigate = useNavigate();
   const [aliases, setAliases] = useState<Alias[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
@@ -46,8 +50,13 @@ const Dashboard: React.FC = () => {
         return dateB - dateA;
       });
       setAliases(sorted);
+      setLoadError(null);
     } catch (error) {
       console.error('Failed to fetch aliases', error);
+      const message = errorMessage(error, 'Could not load your aliases.');
+      // A list that is already shown stays; otherwise the error takes its place.
+      setLoadError(message);
+      if (showRefresh) toast.error(message);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -89,6 +98,7 @@ const Dashboard: React.FC = () => {
         }
       } catch (error) {
         console.error('Failed to check slug', error);
+        setSlugError(errorMessage(error, 'Could not check availability'));
       } finally {
         setIsCheckingSlug(false);
       }
@@ -110,10 +120,9 @@ const Dashboard: React.FC = () => {
       setIsCreateModalOpen(false);
       setCustomSlug('');
       setUseCustomName(false);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Failed to create alias', error);
-      const message = error.response?.data?.message || 'Failed to create alias';
-      alert(message);
+      toast.error(errorMessage(error, 'Failed to create alias'));
     } finally {
       setActionLoading(false);
     }
@@ -128,7 +137,7 @@ const Dashboard: React.FC = () => {
       setIsDeletingId(null);
     } catch (error) {
       console.error('Failed to delete alias', error);
-      alert('Failed to delete alias.');
+      toast.error(errorMessage(error, 'Failed to delete alias.'));
     } finally {
       setActionLoading(false);
     }
@@ -140,7 +149,7 @@ const Dashboard: React.FC = () => {
       await fetchAliases();
     } catch (error) {
       console.error('Failed to extend alias', error);
-      alert('Failed to extend duration.');
+      toast.error(errorMessage(error, 'Failed to extend duration.'));
     }
   };
 
@@ -152,11 +161,12 @@ const Dashboard: React.FC = () => {
       );
     } catch (error) {
       console.error('Failed to toggle pause', error);
-      alert('Failed to toggle pause.');
+      toast.error(errorMessage(error, 'Failed to toggle pause.'));
     }
   };
 
   const handleReload = () => {
+    if (aliases.length === 0) setIsLoading(true);
     fetchAliases(true);
   };
 
@@ -191,9 +201,11 @@ const Dashboard: React.FC = () => {
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="p-8 text-center text-slate-500">
+            <div role="status" aria-label="Loading aliases" className="p-8 text-center text-slate-500">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto" />
             </div>
+          ) : loadError && aliases.length === 0 ? (
+            <LoadError message={loadError} onRetry={handleReload} />
           ) : aliases.length === 0 ? (
             <div className="p-12 text-center flex flex-col items-center text-slate-500">
               <div className="bg-slate-100 p-4 rounded-full mb-4">
@@ -366,7 +378,7 @@ const Dashboard: React.FC = () => {
                   maxLength={20}
                 />
                 <span className="px-3 py-2 bg-slate-100 border border-l-0 border-slate-300 rounded-r-md text-sm text-slate-500">
-                  @{import.meta.env.VITE_DOMAIN || 'example.com'}
+                  @{mailDomain}
                 </span>
               </div>
               {isCheckingSlug && (

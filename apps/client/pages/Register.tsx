@@ -1,14 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Input from '../components/Input';
 import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+import { useConfig } from '../context/ConfigContext';
+import { errorMessage } from '../utils/errors';
+import { afterLogin } from '../utils/redirect';
 
 const Register: React.FC = () => {
-  const { register } = useAuth();
+  const { registrationOpen: isRegistrationAllowed } = useConfig();
+  const { user, register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -17,9 +22,6 @@ const Register: React.FC = () => {
   const inviteToken = searchParams.get('invite');
   const [inviteValid, setInviteValid] = useState<boolean | null>(null);
   const [inviteEmail, setInviteEmail] = useState<string | null>(null);
-
-  // Check if registration is allowed via environment variable
-  const isRegistrationAllowed = import.meta.env.VITE_REGISTER === 'true';
 
   // Validate invite token on component mount
   useEffect(() => {
@@ -40,7 +42,7 @@ const Register: React.FC = () => {
       if (!response.data.valid) {
         setError(response.data.reason || 'Invalid invite link');
       }
-    } catch (err) {
+    } catch {
       setInviteValid(false);
       setError('Failed to validate invite link');
     }
@@ -70,13 +72,18 @@ const Register: React.FC = () => {
 
     try {
       await register(email, password, inviteToken || undefined);
-      navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Registration failed. Please try again.");
+    } catch (err) {
+      setError(errorMessage(err, "Registration failed. Please try again."));
     } finally {
       setIsLoading(false);
     }
   };
+
+  // Also right after a successful registration.
+  if (user) {
+    const target = afterLogin(location.state);
+    return <Navigate to={target} state={target.state} replace />;
+  }
 
   // Show closed message only if registration is disabled AND no valid invite
   if (!isRegistrationAllowed && !inviteToken) {
@@ -137,7 +144,8 @@ const Register: React.FC = () => {
               label="Email Address" 
               placeholder="you@example.com"
               defaultValue={inviteEmail || ''}
-              disabled={!!inviteEmail}
+              readOnly={!!inviteEmail}
+              className={inviteEmail ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : undefined}
             />
             <Input id="password" name="password" type="password" label="Password" placeholder="••••••••" />
             <Input id="confirm-password" name="confirm-password" type="password" label="Confirm Password" placeholder="••••••••" />

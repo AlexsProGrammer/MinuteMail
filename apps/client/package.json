@@ -6,28 +6,45 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
   },
   "dependencies": {
-    "@testing-library/react": "^16.3.2",
-    "axios": "^1.13.4",
+    "axios": "^1.23.0",
     "clsx": "^2.1.1",
-    "dayjs": "^1.11.19",
-    "dompurify": "^3.3.1",
+    "dayjs": "^1.11.23",
+    "dompurify": "^3.5.2",
     "lucide-react": "^0.563.0",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4",
-    "react-hot-toast": "^2.4.1",
-    "react-router-dom": "^7.13.0",
-    "socket.io-client": "^4.7.5",
-    "tailwind-merge": "^3.4.0",
-    "vitest": "^4.0.18"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hot-toast": "^2.6.1",
+    "react-router-dom": "^7.18.8",
+    "socket.io-client": "^4.8.4",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
-    "@types/dompurify": "^3.2.0",
-    "@types/node": "^22.14.0",
-    "@vitejs/plugin-react": "^5.0.0",
-    "typescript": "~5.8.2",
-    "vite": "^6.2.0"
-  }
+    "@eslint/js": "^9.39.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "jsdom": "^31.3.0",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.5.0",
+    "typescript": "~5.8.3",
+    "typescript-eslint": "^8.79.0",
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12"
+  },
+  "license": "GPL-3.0-only"
 }

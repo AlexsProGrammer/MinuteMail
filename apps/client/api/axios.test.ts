@@ -1,28 +1,28 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import api from './axios';
-import axios from 'axios';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import api, { onUnauthorized } from './axios';
 
-// Note: Testing interceptors directly can be complex as we are testing library behavior.
-// We verify that the token is attached.
+// Answers every request with this status, without a network.
+const answer = (status: number) => (config: InternalAxiosRequestConfig) =>
+  Promise.reject(new AxiosError('failed', undefined, config, null, { status } as any));
 
-describe('Axios Interceptors', () => {
-  beforeEach(() => {
-    localStorage.clear();
+describe('api', () => {
+  afterEach(() => onUnauthorized(null));
+
+  it('reports an ended session on 401', async () => {
+    const handler = vi.fn();
+    onUnauthorized(handler);
+
+    await expect(api.get('/aliases', { adapter: answer(401) })).rejects.toThrow();
+    expect(handler).toHaveBeenCalledOnce();
   });
 
-  it('should be an axios instance', () => {
-     expect(api).toBeDefined();
-     // Basic check to assume it's set up
-     expect(api.defaults.headers).toBeDefined();
-  });
+  it('ignores a failed login and other errors', async () => {
+    const handler = vi.fn();
+    onUnauthorized(handler);
 
-  it('should have request interceptor attached', () => {
-    // This is hard to test black-box without mocking the internal axios structure deeply or making a real request.
-    // Instead we trust the logic in the file for now, or check if handlers length > 0
-    expect((api.interceptors.request as any).handlers.length).toBeGreaterThan(0);
-  });
-  
-  it('should have response interceptor attached', () => {
-      expect((api.interceptors.response as any).handlers.length).toBeGreaterThan(0);
+    await expect(api.post('/auth/login', {}, { adapter: answer(401) })).rejects.toThrow();
+    await expect(api.get('/aliases', { adapter: answer(403) })).rejects.toThrow();
+    expect(handler).not.toHaveBeenCalled();
   });
 });

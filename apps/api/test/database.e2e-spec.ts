@@ -1,21 +1,14 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
-import { AppModule } from './../src/app.module';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { createApp } from './setup';
 import { PrismaService } from './../src/prisma/prisma.service';
 
 describe('Database Integration (E2E)', () => {
-  let app: INestApplication;
+  let app: NestExpressApplication;
   let prisma: PrismaService;
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
-
+    app = await createApp();
     prisma = app.get<PrismaService>(PrismaService);
   });
 
