@@ -117,6 +117,10 @@ Each email is checked with SPF, DKIM and DMARC, and the result is shown with it.
 
 The log holds no complete email addresses. `LOG_LEVEL=debug` adds them.
 
+### Notifications
+
+The title and icon of the tab show unread emails. Under "Settings", each device can switch on desktop notifications for emails that arrive while the app is in the background, and a sound. They need HTTPS (or `localhost`). A notification never shows a verification code. The app has no push service: a closed tab or a suspended app gets nothing. On iPhone and iPad, the app also has to be added to the home screen.
+
 ## How long data is kept
 
 | What | Kept |

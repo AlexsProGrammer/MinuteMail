@@ -9,6 +9,7 @@ import Button from '../components/Button';
 import AccountData from '../components/AccountData';
 import LegalLinks from '../components/LegalLinks';
 import LoadError from '../components/LoadError';
+import NotificationSettings from '../components/NotificationSettings';
 import Spinner from '../components/Spinner';
 import { errorMessage, retryAfter } from '../utils/errors';
 import { UserProfile } from '../types';
@@ -381,6 +382,8 @@ const Settings: React.FC = () => {
           )}
         </CardContent>
       </Card>
+
+      <NotificationSettings />
 
       {/* Sessions Card */}
       <Card>

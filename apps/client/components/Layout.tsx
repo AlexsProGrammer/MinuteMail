@@ -6,6 +6,7 @@ import { useConfig } from '../context/ConfigContext';
 import Button from './Button';
 import ExpiryWarnings from './ExpiryWarnings';
 import LegalLinks from './LegalLinks';
+import LiveNotices from './LiveNotices';
 
 /** Everywhere else, the legal links are in the settings. */
 const FOOTER_PAGES = ['/', '/about', '/login', '/privacy', '/imprint'];
@@ -102,6 +103,7 @@ const Layout: React.FC = () => {
       </header>
 
       {user && <ExpiryWarnings />}
+      {user && <LiveNotices />}
 
       <main
         id="main"

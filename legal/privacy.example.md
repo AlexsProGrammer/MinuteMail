@@ -7,7 +7,7 @@
 ## What is stored
 
 - **Account:** your email address, a hash of your password, whether the address is verified, and when the account was created.
-- **Logins:** for each session the time of creation and last use and the name your browser sends. A cookie keeps you logged in. No other cookies, no tracking and no advertising.
+- **Logins:** for each session the time of creation and last use and the name your browser sends. A cookie keeps you logged in. No other cookies, no tracking and no advertising. Settings of the app, such as for notifications, are kept in your browser only.
 - **Temporary addresses** at {{mailDomain}} and the **emails** they receive, including sender, subject, content and the original message with its headers and attachments. Emails contain data about their senders.
 - **Used addresses:** every address that ever existed stays reserved, also after it or your account is deleted, so that nobody else can receive your emails. An address you chose yourself may contain a name.
 - **Invites and account links:** the email address they were made for.
