@@ -86,24 +86,34 @@ describe('Access control (E2E)', () => {
       const res = await call(app, route.method, fill(route.path), stranger).send(body);
       if (res.status !== 404) open.push(`${name(route)} → ${res.status}`);
     }
-    await call(app, 'delete', '/api/emails', stranger).send({ ids: [emailId] }).expect(404);
+    const skipped = await call(app, 'delete', '/api/emails', stranger).send({ ids: [emailId] }).expect(200);
+    expect(skipped.body).toEqual({ deletedIds: [] });
     expect(open).toEqual([]);
 
     // Nothing was changed by the attempts.
     const alias = await call(app, 'get', `/api/aliases/${aliasId}`, owner).expect(200);
     expect(alias.body).toMatchObject({ isActive: true, isPaused: false });
     const emails = await call(app, 'get', `/api/aliases/${aliasId}/emails`, owner).expect(200);
-    expect(emails.body).toMatchObject([{ id: emailId, isRead: false }]);
+    expect(emails.body.items).toMatchObject([{ id: emailId, isRead: false }]);
   });
 
-  it('deletes nothing if one of the emails belongs to someone else', async () => {
+  it('deletes and restores only the own emails of a mixed list', async () => {
     const own = (await call(app, 'post', '/api/aliases', stranger).expect(201)).body.id;
     const mine = await app.get(PrismaService).email.create({ data: { aliasId: own, sender: 's' } });
 
-    await call(app, 'delete', '/api/emails', stranger).send({ ids: [mine.id, emailId] }).expect(404);
-    expect(await app.get(PrismaService).email.count({ where: { id: { in: [mine.id, emailId] } } })).toBe(2);
+    const prisma = app.get(PrismaService);
+    const deletedAt = async (id: string) => (await prisma.email.findUnique({ where: { id } })).deletedAt;
+    const ids = [mine.id, emailId];
 
-    const res = await call(app, 'delete', '/api/emails', stranger).send({ ids: [mine.id] }).expect(200);
-    expect(res.body).toEqual({ count: 1 });
+    const res = await call(app, 'delete', '/api/emails', stranger).send({ ids }).expect(200);
+    expect(res.body).toEqual({ deletedIds: [mine.id] });
+    expect(await deletedAt(emailId)).toBeNull();
+
+    // The owner's deletion cannot be undone by someone else.
+    await call(app, 'delete', '/api/emails', owner).send({ ids: [emailId] }).expect(200);
+    const restored = await call(app, 'post', '/api/emails/restore', stranger).send({ ids }).expect(200);
+    expect(restored.body).toEqual({ restoredIds: [mine.id] });
+    expect(await deletedAt(emailId)).not.toBeNull();
+    await call(app, 'post', '/api/emails/restore', owner).send({ ids: [emailId] }).expect(200);
   });
 });

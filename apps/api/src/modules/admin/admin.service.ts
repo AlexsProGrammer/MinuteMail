@@ -8,6 +8,7 @@ import { RedisService } from '../redis/redis.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { check } from '../status/check';
 import { ListUsersDto, UpdateUserDto } from './admin.dto';
+import { LIVE_EMAIL, LIVE_EMAIL_SQL } from '../../common/emails';
 
 // What an admin sees of an account. Never anything about the content of emails.
 const USER_FIELDS = {
@@ -97,7 +98,7 @@ export class AdminService {
       this.prisma.user.count({ where: { isActive: false } }),
       this.prisma.user.count({ where: { isMasterAdmin: true, isActive: true } }),
       this.prisma.alias.count({ where: { isActive: true, expiresAt: { gt: new Date() } } }),
-      this.prisma.email.aggregate({ _count: true, _sum: { sizeBytes: true } }),
+      this.prisma.email.aggregate({ where: LIVE_EMAIL, _count: true, _sum: { sizeBytes: true } }),
       this.prisma.inviteToken.count({ where: { usedAt: null, expiresAt: { gt: new Date() } } }),
       check(() => this.prisma.$queryRaw`SELECT 1`),
       check(() => this.redis.getClient().ping()),
@@ -130,7 +131,7 @@ export class AdminService {
              (count(DISTINCT a."id") FILTER (WHERE a."isActive" AND a."expiresAt" > ${new Date()}))::int AS "aliasCount",
              count(e."id")::int AS "emailCount",
              coalesce(sum(e."sizeBytes"), 0)::float8 AS "storageBytes"
-      FROM "Alias" a LEFT JOIN "Email" e ON e."aliasId" = a."id"
+      FROM "Alias" a LEFT JOIN "Email" e ON e."aliasId" = a."id" AND ${LIVE_EMAIL_SQL}
       WHERE a."userId" IN (${Prisma.join(users.map((user) => user.id))})
       GROUP BY a."userId"`;
     const usage = new Map(rows.map(({ userId, ...counts }) => [userId, counts]));

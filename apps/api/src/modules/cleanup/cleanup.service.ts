@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { UNDO_MS } from '../../common/emails';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -19,6 +20,16 @@ export class CleanupService {
     if (result.count && result.count > 0) {
       this.logger.log(`Deactivated ${result.count} expired aliases.`);
     }
+  }
+
+  // Emails deleted by their owner, once they can no longer be restored.
+  // The original goes with them.
+  @Cron(CronExpression.EVERY_MINUTE)
+  async handleDeletedEmails() {
+    const result = await this.prisma.email.deleteMany({
+      where: { deletedAt: { lt: new Date(Date.now() - UNDO_MS) } },
+    });
+    if (result.count) this.logger.log(`Removed ${result.count} deleted emails.`);
   }
 
   // Run every day at midnight to delete old emails

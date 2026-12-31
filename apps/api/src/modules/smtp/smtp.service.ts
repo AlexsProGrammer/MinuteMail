@@ -10,7 +10,7 @@ import { isMailboxFull } from '../../common/mailbox';
 import { MAIL_DEFAULTS } from '../../config/env.schema';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Alias } from '@prisma/client';
-import { EmailsGateway } from '../gateway/emails.gateway';
+import { LiveService } from '../live/live.service';
 
 // Without responseCode the library answers 550 to RCPT and 450 to DATA. The
 // message must not contain the code again, the library puts it in front.
@@ -59,7 +59,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private configService: ConfigService,
     private prisma: PrismaService,
-    private emailsGateway: EmailsGateway,
+    private live: LiveService,
   ) {}
 
   /** A numeric setting of the mail server. */
@@ -101,11 +101,9 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
 
     this.logger.log(`Email of ${raw.length} bytes saved for alias ${alias.id.slice(0, 8)}`);
     this.logger.debug(`Saved for ${alias.address}, from ${newEmail.sender}`);
-    // Never the content: the client loads it with a checked request.
     const { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead } = newEmail;
-    this.emailsGateway.server
-      .to(`alias:${alias.id}`)
-      .emit('email_received', { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead });
+    this.live.emailReceived({ id, aliasId, sender, subject, receivedAt, sizeBytes, isRead });
+    await this.live.aliasChanged(aliasId);
     return true;
   }
 

@@ -1,37 +1,31 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { PassThrough, Readable } from 'stream';
+import { ZipFile } from 'yazl';
+import { logFailure } from '../../common/log-failure';
+import { emlFileName, rebuildEml } from './eml';
+import { decodeCursor, encodeCursor } from './cursor';
+import { ListEmailsDto } from './dto/emails.dto';
+import { EmailChange, LiveService } from '../live/live.service';
+import { LIVE_EMAIL, LIVE_EMAIL_SQL, UNDO_MS } from '../../common/emails';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Alias, Email } from '@prisma/client';
+import { Email, Prisma } from '@prisma/client';
 import { AliasesService } from '../aliases/aliases.service';
-
-/** For emails received before the original was stored. */
-function rebuildEml(email: Email & { alias: Alias }): Buffer {
-  // A line break in a value would start a header of the sender's choosing.
-  const value = (text: string) => text.replace(/[\r\n]+/g, ' ');
-  const headers = [
-    `From: ${value(email.sender)}`,
-    `To: ${value(email.alias.address)}`,
-    `Subject: ${value(email.subject || '(no subject)')}`,
-    `Date: ${email.receivedAt.toUTCString()}`,
-    'MIME-Version: 1.0',
-    `Content-Type: ${email.bodyHtml ? 'text/html' : 'text/plain'}; charset=utf-8`,
-    'Content-Transfer-Encoding: 8bit',
-  ].join('\r\n');
-
-  return Buffer.from(`${headers}\r\n\r\n${email.bodyHtml || email.bodyText || ''}`);
-}
 
 @Injectable()
 export class EmailsService {
+  private readonly logger = new Logger(EmailsService.name);
+
   constructor(
     private prisma: PrismaService,
     private aliases: AliasesService,
+    private live: LiveService,
   ) {}
 
   /** The email with its alias, if the alias belongs to the user. */
   private async getOwned(id: string, userId: string) {
     const email = userId
       ? await this.prisma.email.findFirst({
-          where: { id, alias: { userId } },
+          where: { id, alias: { userId }, ...LIVE_EMAIL },
           include: { alias: true },
         })
       : null;
@@ -39,44 +33,61 @@ export class EmailsService {
     return email;
   }
 
-  async findAllByAlias(aliasId: string, userId: string) {
+  /** A page of the list, newest first. */
+  async findAllByAlias(aliasId: string, userId: string, { cursor, limit }: ListEmailsDto) {
     await this.aliases.getOwned(aliasId, userId);
+    const after = cursor ? decodeCursor(cursor) : null;
 
-    return this.prisma.email.findMany({
-      where: { aliasId },
-      orderBy: { receivedAt: 'desc' },
-      select: {
-        id: true,
-        sender: true,
-        subject: true,
-        receivedAt: true,
-        sizeBytes: true,
-        isRead: true,
-      },
-    });
+    const [found, unreadCount] = await Promise.all([
+      this.prisma.email.findMany({
+        where: {
+          aliasId,
+          ...LIVE_EMAIL,
+          // Emails can arrive in the same millisecond: the ID decides between them.
+          ...(after && {
+            OR: [
+              { receivedAt: { lt: after.receivedAt } },
+              { receivedAt: after.receivedAt, id: { lt: after.id } },
+            ],
+          }),
+        },
+        orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1, // one more shows whether a further page exists
+        select: {
+          id: true,
+          aliasId: true,
+          sender: true,
+          subject: true,
+          receivedAt: true,
+          sizeBytes: true,
+          isRead: true,
+        },
+      }),
+      this.prisma.email.count({ where: { aliasId, isRead: false, ...LIVE_EMAIL } }),
+    ]);
+
+    const items = found.slice(0, limit);
+    const nextCursor = found.length > limit ? encodeCursor(items[items.length - 1]) : null;
+    return { items, nextCursor, unreadCount };
   }
 
-  async findOne(id: string, userId: string): Promise<Email & { alias: Alias }> {
-    const email = await this.getOwned(id, userId);
-
-    // Auto-mark as read when viewing
-    if (!email.isRead) {
-      await this.prisma.email.update({
-        where: { id },
-        data: { isRead: true },
-      });
-    }
-
-    return email;
+  /** The email, which counts as read from now on. */
+  async findOne(id: string, userId: string): Promise<Email> {
+    const { alias: _, ...email } = await this.getOwned(id, userId);
+    return email.isRead ? email : this.setRead(email, userId, true);
   }
 
   async markRead(id: string, userId: string, isRead: boolean): Promise<Email> {
-    await this.getOwned(id, userId);
+    const { alias: _, ...email } = await this.getOwned(id, userId);
+    return email.isRead === isRead ? email : this.setRead(email, userId, isRead);
+  }
 
-    return this.prisma.email.update({
-      where: { id },
-      data: { isRead },
-    });
+  /** Stores the read state and announces it. Returns the updated email. */
+  private async setRead({ id, aliasId }: Email, userId: string, isRead: boolean) {
+    const updated = await this.prisma.email.update({ where: { id }, data: { isRead } });
+    this.live.emailsChanged(userId, aliasId, [id], isRead ? 'read' : 'unread');
+    await this.live.aliasChanged(aliasId);
+    return updated;
   }
 
   /** The email as it arrived, or one rebuilt from its parts if that was not kept. */
@@ -85,28 +96,88 @@ export class EmailsService {
     const email = await this.getOwned(id, userId);
     const source = await this.prisma.emailSource.findUnique({ where: { emailId: id } });
 
-    const safeSubject = (email.subject || 'email')
-      .replace(/[^a-zA-Z0-9]/g, '_')
-      .substring(0, 50);
-    const filename = `${safeSubject}_${Date.now()}.eml`;
+    return { filename: emlFileName(email), content: source ? source.raw : rebuildEml(email) };
+  }
 
-    return { filename, content: source ? source.raw : rebuildEml(email) };
+  /**
+   * The user's emails among the IDs as a ZIP of .eml files. It is made while it is
+   * sent, one email at a time, so that large ones do not fill the memory.
+   */
+  async getZip(ids: string[], userId: string): Promise<Readable> {
+    const emails = userId
+      ? await this.prisma.email.findMany({
+          where: { id: { in: ids }, alias: { userId }, ...LIVE_EMAIL },
+          orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
+          select: { id: true, subject: true, receivedAt: true },
+        })
+      : [];
+    if (emails.length === 0) throw new NotFoundException('Email not found');
+
+    const zip = new ZipFile();
+    const output = zip.outputStream as PassThrough;
+    const taken = new Set<string>();
+    for (const email of emails) {
+      // Called once the entries before this one are written.
+      zip.addReadStreamLazy(emlFileName(email, taken), { mtime: email.receivedAt }, (done) => {
+        this.readEml(email.id).then(
+          (content) => done(null, Readable.from([content])),
+          (error) => {
+            logFailure(this.logger, 'Could not add an email to a download', error);
+            output.destroy(error);
+          },
+        );
+      });
+    }
+    zip.end();
+    return output;
+  }
+
+  private async readEml(id: string): Promise<Buffer> {
+    const source = await this.prisma.emailSource.findUnique({ where: { emailId: id } });
+    if (source) return source.raw;
+    const email = await this.prisma.email.findUnique({ where: { id }, include: { alias: true } });
+    // Removed for good while the download ran.
+    return email ? rebuildEml(email) : Buffer.alloc(0);
   }
 
   async delete(id: string, userId: string) {
-    await this.getOwned(id, userId);
-    return this.prisma.email.delete({ where: { id } });
+    const result = await this.deleteMany([id], userId);
+    if (result.deletedIds.length === 0) throw new NotFoundException('Email not found');
+    return result;
   }
 
-  async deleteMany(ids: string[], userId: string): Promise<{ count: number }> {
-    // All or nothing: one foreign or unknown ID deletes nothing.
-    const unique = [...new Set(ids)];
-    const where = { id: { in: unique }, alias: { userId } };
-    if (!userId || (await this.prisma.email.count({ where })) !== unique.length) {
-      throw new NotFoundException('Email not found');
-    }
+  /** Marks the user's emails among the IDs as deleted. Others are skipped. */
+  async deleteMany(ids: string[], userId: string): Promise<{ deletedIds: string[] }> {
+    const now = new Date();
+    const changed = await this.change(ids, userId, now, LIVE_EMAIL_SQL);
+    await this.announce(userId, changed, 'deleted');
+    return { deletedIds: changed.map((email) => email.id) };
+  }
 
-    const result = await this.prisma.email.deleteMany({ where });
-    return { count: result.count };
+  /** Undoes a deletion, as long as the emails can still be restored. */
+  async restore(ids: string[], userId: string): Promise<{ restoredIds: string[] }> {
+    const since = new Date(Date.now() - UNDO_MS);
+    const changed = await this.change(ids, userId, null, Prisma.sql`e."deletedAt" >= ${since}`);
+    await this.announce(userId, changed, 'restored');
+    return { restoredIds: changed.map((email) => email.id) };
+  }
+
+  private async announce(userId: string, emails: { id: string; aliasId: string }[], change: EmailChange) {
+    for (const aliasId of new Set(emails.map((email) => email.aliasId))) {
+      const ids = emails.filter((email) => email.aliasId === aliasId).map((email) => email.id);
+      this.live.emailsChanged(userId, aliasId, ids, change);
+      await this.live.aliasChanged(aliasId);
+    }
+  }
+
+  /** Sets "deletedAt" in one query that only reaches the user's own emails. */
+  private async change(ids: string[], userId: string, deletedAt: Date | null, condition: Prisma.Sql) {
+    if (!userId || ids.length === 0) return [];
+    return this.prisma.$queryRaw<{ id: string; aliasId: string }[]>`
+      UPDATE "Email" e SET "deletedAt" = ${deletedAt}::timestamp, "updatedAt" = ${new Date()}::timestamp
+      FROM "Alias" a
+      WHERE a."id" = e."aliasId" AND a."userId" = ${userId}
+        AND e."id" IN (${Prisma.join(ids)}) AND ${condition}
+      RETURNING e."id", e."aliasId"`;
   }
 }

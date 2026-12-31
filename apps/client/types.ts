@@ -18,6 +18,13 @@ export interface Alias {
   unreadCount?: number;
 }
 
+/** One page of an inbox, newest first. */
+export interface EmailPage {
+  items: Email[];
+  nextCursor: string | null;
+  unreadCount: number;
+}
+
 export interface Email {
   id: string;
   aliasId: string;

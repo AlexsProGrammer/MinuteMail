@@ -118,6 +118,8 @@ model Email {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   isRead    Boolean   @default(false)
+  // Set: deleted by the user, who can undo it for a while. Removed for good later.
+  deletedAt DateTime?
 
   // Foreign key to alias
   aliasId   String
@@ -125,8 +127,9 @@ model Email {
 
   source    EmailSource?
 
-  @@index([aliasId])
+  @@index([aliasId, receivedAt, id])
   @@index([receivedAt])
+  @@index([deletedAt])
 }
 
 // The email as it arrived. A table of its own, so that lists never load it by accident.

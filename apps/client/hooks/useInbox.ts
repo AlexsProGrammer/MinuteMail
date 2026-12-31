@@ -1,0 +1,294 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
+import api from '../api/axios';
+import { Alias, Email, EmailPage, ExtendDuration } from '../types';
+import { errorMessage } from '../utils/errors';
+import { applyFirstPage, EmailListState, mergeById } from '../utils/inbox';
+import { useAliasRoom } from './useAliasRoom';
+import { useLiveFallback } from './useLiveFallback';
+
+/** The server takes at most this many emails at once. */
+export const MAX_BULK = 100;
+
+const status = (error: unknown) => (error as { response?: { status?: number } }).response?.status;
+const chunks = (ids: string[]) =>
+  Array.from({ length: Math.ceil(ids.length / MAX_BULK) }, (_, i) => ids.slice(i * MAX_BULK, (i + 1) * MAX_BULK));
+
+/** The email that is shown. While it loads, only what the list knows about it. */
+export interface OpenEmail {
+  email: Email;
+  isLoading: boolean;
+}
+
+/**
+ * Everything the inbox of one alias holds. For another alias, mount the caller
+ * anew, for example with a "key".
+ */
+export function useInbox(aliasId: string) {
+  const [alias, setAlias] = useState<Alias | null>(null);
+  const [isMissing, setIsMissing] = useState(false);
+  const [list, setList] = useState<EmailListState>({ items: [], nextCursor: null });
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState<OpenEmail | null>(null);
+  const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
+  const [isLoading, setIsLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Answers and events come in at any time, so they work on the latest list.
+  const listRef = useRef(list);
+  const updateList = useCallback((change: (current: EmailListState) => EmailListState) => {
+    listRef.current = change(listRef.current);
+    setList(listRef.current);
+  }, []);
+  const openId = useRef<string | null>(null);
+  const request = useRef<AbortController | null>(null);
+  /** Deleted here or elsewhere: kept for undoing, and to ignore older answers. */
+  const removed = useRef(new Map<string, Email | undefined>());
+  const lastLoad = useRef(0);
+
+  const closeEmail = useCallback(() => {
+    request.current?.abort();
+    openId.current = null;
+    setOpen(null);
+  }, []);
+
+  /** The one way an email leaves the inbox, whoever deleted it. */
+  const removeEmails = useCallback(
+    (ids: string[]) => {
+      const gone = new Set(ids);
+      for (const id of ids) {
+        const entry = listRef.current.items.find((email) => email.id === id);
+        removed.current.set(id, entry ?? removed.current.get(id));
+      }
+      updateList((current) => ({ ...current, items: current.items.filter((email) => !gone.has(email.id)) }));
+      setSelectedIds((current) => new Set([...current].filter((id) => !gone.has(id))));
+      if (openId.current && gone.has(openId.current)) closeEmail();
+    },
+    [updateList, closeEmail],
+  );
+
+  const setRead = useCallback(
+    (ids: string[], isRead: boolean) => {
+      const change = (email: Email) => (ids.includes(email.id) ? { ...email, isRead } : email);
+      updateList((current) => ({ ...current, items: current.items.map(change) }));
+      setOpen((current) => current && { ...current, email: change(current.email) });
+    },
+    [updateList],
+  );
+
+  const loadAlias = useCallback(async () => {
+    try {
+      const { data } = await api.get<Alias>(`/aliases/${aliasId}`);
+      setAlias(data);
+    } catch (failure) {
+      // 400: not even an ID. 401 leads to the login, which brings the user back.
+      if (status(failure) === 404 || status(failure) === 400) setIsMissing(true);
+      else if (status(failure) !== 401) {
+        toast.error(errorMessage(failure, 'Could not load this alias.'), { id: 'alias-load' });
+      }
+    }
+  }, [aliasId]);
+
+  /** Loads the newest page and brings the list up to date with it. */
+  const loadEmails = useCallback(async () => {
+    const load = ++lastLoad.current;
+    const known = new Set(listRef.current.items.map((email) => email.id));
+    setIsLoading(true);
+    try {
+      const { data } = await api.get<EmailPage>(`/aliases/${aliasId}/emails`);
+      if (load !== lastLoad.current) return; // A later request is on its way.
+      const page = { ...data, items: data.items.filter((email) => !removed.current.has(email.id)) };
+      updateList((current) => applyFirstPage(current, page, known));
+      const left = new Set(listRef.current.items.map((email) => email.id));
+      const dropped = [...known].filter((id) => !left.has(id));
+      if (dropped.length) removeEmails(dropped);
+      // Deleted elsewhere while there was no connection, not by undoable events.
+      dropped.forEach((id) => removed.current.delete(id));
+      setUnreadCount(data.unreadCount);
+      setHasLoaded(true);
+      setError(null);
+    } catch (failure) {
+      if (load === lastLoad.current) setError(errorMessage(failure, 'Could not load the messages.'));
+    } finally {
+      if (load === lastLoad.current) setIsLoading(false);
+    }
+  }, [aliasId, updateList, removeEmails]);
+
+  const reload = useCallback(() => {
+    loadAlias();
+    loadEmails();
+  }, [loadAlias, loadEmails]);
+
+  useEffect(reload, [reload]);
+  useEffect(() => () => request.current?.abort(), []);
+  useLiveFallback(reload);
+
+  const loadMore = async () => {
+    const cursor = listRef.current.nextCursor;
+    if (!cursor || isLoadingMore) return;
+    setIsLoadingMore(true);
+    try {
+      const { data } = await api.get<EmailPage>(`/aliases/${aliasId}/emails`, { params: { cursor } });
+      const older = data.items.filter((email) => !removed.current.has(email.id));
+      // Not if the list has started over in the meantime.
+      updateList((current) =>
+        current.nextCursor === cursor
+          ? { items: mergeById(current.items, older), nextCursor: data.nextCursor }
+          : current,
+      );
+      setUnreadCount(data.unreadCount);
+    } catch (failure) {
+      toast.error(errorMessage(failure, 'Could not load more messages.'));
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
+
+  const restoreEmails = useCallback(
+    (ids: string[]) => {
+      const entries = ids.map((id) => removed.current.get(id)).filter((entry): entry is Email => !!entry);
+      ids.forEach((id) => removed.current.delete(id));
+      updateList((current) => ({ ...current, items: mergeById(current.items, entries) }));
+      // Never seen here: only the server knows what these look like.
+      if (ids.some((id) => !listRef.current.items.some((email) => email.id === id))) loadEmails();
+    },
+    [updateList, loadEmails],
+  );
+
+  useAliasRoom(aliasId, {
+    onJoined: reload,
+    onEmail: (email) => {
+      if (removed.current.has(email.id)) return;
+      if (!listRef.current.items.some((known) => known.id === email.id)) {
+        setFreshIds((current) => new Set(current).add(email.id));
+      }
+      updateList((current) => ({ ...current, items: mergeById(current.items, [email]) }));
+    },
+    onEmailsChanged: ({ ids, change }) => {
+      if (change === 'deleted') removeEmails(ids);
+      else if (change === 'restored') restoreEmails(ids);
+      else setRead(ids, change === 'read');
+    },
+    onAliasChanged: (changed) => {
+      setAlias(changed);
+      setUnreadCount(changed.unreadCount ?? 0);
+    },
+  });
+
+  const openEmail = async (entry: Email) => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    openId.current = entry.id;
+    // Opening reads it, so "Mark as unread" is offered at once.
+    setOpen({ email: { ...entry, isRead: true }, isLoading: true });
+    try {
+      const { data } = await api.get<Email>(`/emails/${entry.id}`, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      setOpen({ email: data, isLoading: false });
+      setRead([entry.id], !!data.isRead);
+    } catch (failure) {
+      if (controller.signal.aborted) return;
+      if (status(failure) === 404) removeEmails([entry.id]);
+      else closeEmail();
+      toast.error(errorMessage(failure, 'Could not open the message.'));
+    }
+  };
+
+  const markRead = async (id: string, isRead: boolean) => {
+    try {
+      await api.patch(`/emails/${id}/read`, { isRead });
+      setRead([id], isRead);
+    } catch (failure) {
+      toast.error(errorMessage(failure, 'Could not change the message.'));
+    }
+  };
+
+  const undoDelete = async (ids: string[]) => {
+    try {
+      const restored: string[] = [];
+      for (const part of chunks(ids)) {
+        const { data } = await api.post<{ restoredIds: string[] }>('/emails/restore', { ids: part });
+        restored.push(...data.restoredIds);
+      }
+      if (restored.length) restoreEmails(restored);
+      else toast.error('The email can no longer be restored.');
+    } catch (failure) {
+      toast.error(errorMessage(failure, 'Could not restore the email.'));
+    }
+  };
+
+  const deleteEmails = async (ids: string[]) => {
+    const deleted: string[] = [];
+    try {
+      for (const part of chunks(ids)) {
+        const { data } = await api.delete<{ deletedIds: string[] }>('/emails', { data: { ids: part } });
+        deleted.push(...data.deletedIds);
+        // Those that were skipped are gone already.
+        removeEmails(part);
+      }
+    } catch (failure) {
+      toast.error(errorMessage(failure, 'Failed to delete emails'));
+    }
+    return deleted;
+  };
+
+  const extend = async (duration: ExtendDuration) => {
+    try {
+      const { data } = await api.patch<Alias>(`/aliases/${aliasId}/extend`, { duration });
+      setAlias((current) => ({ ...current, ...data }));
+    } catch (failure) {
+      toast.error(errorMessage(failure, 'Failed to extend time'));
+    }
+  };
+
+  const togglePause = async () => {
+    try {
+      const { data } = await api.patch<Alias>(`/aliases/${aliasId}/pause`);
+      setAlias((current) => ({ ...current, ...data }));
+    } catch (failure) {
+      toast.error(errorMessage(failure, 'Failed to toggle pause'));
+    }
+  };
+
+  const select = (id: string, isSelected: boolean) =>
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (isSelected) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
+  /** Only what is loaded can be selected. */
+  const selectAll = (all: boolean) =>
+    setSelectedIds(new Set(all ? listRef.current.items.map((email) => email.id) : []));
+
+  return {
+    alias,
+    isMissing,
+    emails: list.items,
+    hasMore: !!list.nextCursor,
+    unreadCount,
+    selectedIds,
+    open,
+    freshIds,
+    isLoading,
+    hasLoaded,
+    isLoadingMore,
+    error,
+    reload,
+    loadEmails,
+    loadMore,
+    openEmail,
+    markRead,
+    deleteEmails,
+    undoDelete,
+    extend,
+    togglePause,
+    select,
+    selectAll,
+  };
+}

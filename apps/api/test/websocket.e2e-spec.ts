@@ -25,23 +25,27 @@ describe('WebSocket Gateway (E2E)', () => {
     return socket;
   };
 
-  /** The answer to "join_alias": the event, or the error. */
+  /** The answer to "join_alias". */
   const join = (socket: Socket, aliasId: unknown) =>
-    new Promise<string>((resolve) => {
-      socket.once('joined_alias', () => resolve('joined'));
-      socket.once('exception', (error) => resolve(error.message));
-      socket.emit('join_alias', { aliasId });
-    });
+    socket.timeout(2000).emitWithAck('join_alias', { aliasId });
+
+  /** Collects the events of one kind that a socket gets. */
+  const collect = (socket: Socket, event: string) => {
+    const events: any[] = [];
+    socket.on(event, (payload) => events.push(payload));
+    return events;
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 200));
 
   it('announces a new email to its owner, without the content', async () => {
     const { body: alias } = await call(app, 'post', '/api/aliases', owner).expect(201);
 
     const socket = await connect(owner);
-    expect(await join(socket, alias.id)).toBe('joined');
+    expect(await join(socket, alias.id)).toEqual({ ok: true });
 
     const stranger = await connect(await createUser(app));
-    expect(await join(stranger, alias.id)).toBe('Alias not found');
-    expect(await join(stranger, { not: 'a string' })).toBe('Alias not found');
+    expect(await join(stranger, alias.id)).toEqual({ ok: false });
+    expect(await join(stranger, { not: 'a string' })).toEqual({ ok: false });
     const leaked: unknown[] = [];
     stranger.on('email_received', (email) => leaked.push(email));
 
@@ -61,14 +65,41 @@ describe('WebSocket Gateway (E2E)', () => {
     expect(leaked).toEqual([]);
 
     // After leaving, nothing arrives any more.
-    await new Promise((resolve) => {
-      socket.once('left_alias', resolve);
-      socket.emit('leave_alias', { aliasId: alias.id });
-    });
+    expect(await socket.timeout(2000).emitWithAck('leave_alias', { aliasId: alias.id })).toEqual({ ok: true });
     let after = 0;
     socket.on('email_received', () => after++);
     await mailer().sendMail({ from: 'sender@example.com', to: alias.address, subject: 'Again', text: 'x' });
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(after).toBe(0);
+  });
+
+  it('tells the other tabs of the owner about changes, and nobody else', async () => {
+    const { body: alias } = await call(app, 'post', '/api/aliases', owner).expect(201);
+    const tab = await connect(owner);
+    const stranger = await connect(await createUser(app));
+    const emails = collect(tab, 'emails_changed');
+    const aliases = collect(tab, 'alias_changed');
+    const leaked = [collect(stranger, 'emails_changed'), collect(stranger, 'alias_changed')];
+
+    await mailer().sendMail({ from: 'sender@example.com', to: alias.address, subject: 'Tabs', text: 'x' });
+    const { body: page } = await call(app, 'get', `/api/aliases/${alias.id}/emails`, owner).expect(200);
+    const id = page.items[0].id;
+
+    const opened = await call(app, 'get', `/api/emails/${id}`, owner).expect(200);
+    expect(opened.body.isRead).toBe(true);
+    expect(opened.body.alias).toBeUndefined();
+    await call(app, 'patch', `/api/emails/${id}/read`, owner).send({ isRead: false }).expect(200);
+    await call(app, 'delete', `/api/emails/${id}`, owner).expect(200);
+    await call(app, 'post', '/api/emails/restore', owner).send({ ids: [id] }).expect(200);
+    await call(app, 'patch', `/api/aliases/${alias.id}/pause`, owner).expect(200);
+    await settle();
+
+    expect(emails).toEqual(
+      ['read', 'unread', 'deleted', 'restored'].map((change) => ({ aliasId: alias.id, ids: [id], change })),
+    );
+    expect(aliases.map((a) => a.unreadCount)).toEqual([1, 0, 1, 0, 1, 1]);
+    expect(aliases[5]).toMatchObject({ id: alias.id, isPaused: true, isActive: true, isFull: false });
+    expect(aliases[5].expiresAt).toBe(alias.expiresAt);
+    expect(leaked).toEqual([[], []]);
   });
 });

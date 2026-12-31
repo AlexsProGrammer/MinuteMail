@@ -1,12 +1,14 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Alias } from '@prisma/client';
+import { Alias, Prisma } from '@prisma/client';
 import * as crypto from 'crypto';
 import { isReservedName } from './reserved-names';
 import { normalizeAddress } from '../../common/address';
+import { LIVE_EMAIL } from '../../common/emails';
 import { isMailboxFull } from '../../common/mailbox';
 import { RequestUser } from '../../common/request-user';
+import { LiveService } from '../live/live.service';
 import { EmailSenderService } from '../email-sender/email-sender.service';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -29,6 +31,7 @@ export class AliasesService {
     private prisma: PrismaService,
     private configService: ConfigService,
     private emailSender: EmailSenderService,
+    private live: LiveService,
   ) { }
 
   private generateRandomString(length: number): string {
@@ -106,6 +109,7 @@ export class AliasesService {
       // Ignore duplicate - address already tracked
     });
 
+    await this.live.aliasChanged(alias.id);
     return alias;
   }
 
@@ -141,7 +145,7 @@ export class AliasesService {
         _count: {
           select: {
             emails: {
-              where: { isRead: false },
+              where: { isRead: false, ...LIVE_EMAIL },
             },
           },
         },
@@ -162,7 +166,7 @@ export class AliasesService {
     await this.getOwned(id, userId);
 
     const count = await this.prisma.email.count({
-      where: { aliasId: id, isRead: false },
+      where: { aliasId: id, isRead: false, ...LIVE_EMAIL },
     });
 
     return { unreadCount: count };
@@ -185,30 +189,23 @@ export class AliasesService {
     // The limit never shortens an alias.
     if (extended > maxExpiry) extended = maxExpiry > currentExpiry ? maxExpiry : currentExpiry;
 
-    return this.prisma.alias.update({
-      where: { id },
-      data: {
-        expiresAt: extended,
-        isActive: true,
-      },
-    });
+    return this.update(id, { expiresAt: extended, isActive: true });
   }
 
   async togglePause(id: string, userId: string): Promise<Alias> {
     const alias = await this.getOwned(id, userId);
-
-    return this.prisma.alias.update({
-      where: { id },
-      data: { isPaused: !alias.isPaused },
-    });
+    return this.update(id, { isPaused: !alias.isPaused });
   }
 
   async delete(id: string, userId: string) {
     await this.getOwned(id, userId);
+    return this.update(id, { isActive: false });
+  }
 
-    return this.prisma.alias.update({
-      where: { id },
-      data: { isActive: false },
-    });
+  /** Changes the alias and announces its new state. */
+  private async update(id: string, data: Prisma.AliasUpdateInput): Promise<Alias> {
+    const alias = await this.prisma.alias.update({ where: { id }, data });
+    await this.live.aliasChanged(id);
+    return alias;
   }
 }
