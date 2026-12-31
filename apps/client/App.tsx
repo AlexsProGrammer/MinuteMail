@@ -12,6 +12,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import Admin from './pages/Admin';
 import NotFound from './pages/NotFound';
+import Legal from './pages/Legal';
 import ErrorBoundary from './components/ErrorBoundary';
 import Layout from './components/Layout';
 import { AuthProvider } from './context/AuthContext';
@@ -56,6 +57,8 @@ const App: React.FC = () => {
                     </ProtectedRoute>
                   } />
 
+                  <Route path="privacy" element={<Legal key="privacy" page="privacy" title="Privacy" />} />
+                  <Route path="imprint" element={<Legal key="imprint" page="imprint" title="Imprint" />} />
                   <Route path="verify-email" element={<VerifyEmail />} />
                   <Route path="forgot-password" element={<ForgotPassword />} />
                   <Route path="reset-password" element={<ResetPassword />} />

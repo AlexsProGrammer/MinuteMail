@@ -10,7 +10,7 @@ import { useConfig } from '../context/ConfigContext';
 import { useAuth } from '../context/AuthContext';
 
 const Home: React.FC = () => {
-  const { registrationOpen } = useConfig();
+  const { registrationOpen, aliasGraceHours } = useConfig();
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -87,7 +87,8 @@ const Home: React.FC = () => {
             <Clock className="h-6 w-6 text-purple-600" />
           </div>
           <h3 className="text-xl font-bold mb-2">Extended Duration</h3>
-          <p className="text-slate-500">Addresses last one hour. Extend them as needed, up to three months.</p>
+          <p className="text-slate-500">Addresses last one hour. Extend them as needed, up to three months. Emails are deleted with their
+            address, {aliasGraceHours} hours after it expired.</p>
         </div>
       </section>
     </div>

@@ -12,6 +12,7 @@ interface AuthContextType {
   register: (email: string, password: string, inviteToken?: string) => Promise<void>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
@@ -88,8 +89,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const logout = () => endSession('/auth/logout');
   const logoutAll = () => endSession('/auth/logout-all');
 
+  const deleteAccount = async (password: string) => {
+    await api.delete('/account', { data: { password } });
+    setUser(null);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout, logoutAll, refreshUser }}>
+    <AuthContext.Provider value={{ user, isLoading, login, register, logout, logoutAll, deleteAccount, refreshUser }}>
       {isUnreachable ? (
         <div className="flex flex-col items-center justify-center min-h-screen space-y-4 px-4 text-center">
           <p className="text-slate-600">The server cannot be reached.</p>

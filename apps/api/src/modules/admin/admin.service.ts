@@ -7,6 +7,7 @@ import { EmailSenderService } from '../email-sender/email-sender.service';
 import { RedisService } from '../redis/redis.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { check } from '../status/check';
+import { AccountService } from '../account/account.service';
 import { ListUsersDto, UpdateUserDto } from './admin.dto';
 import { LIVE_EMAIL, LIVE_EMAIL_SQL } from '../../common/emails';
 
@@ -31,7 +32,13 @@ export class AdminService {
     private tokens: AccountTokensService,
     private passwordReset: PasswordResetService,
     private emailSender: EmailSenderService,
+    private account: AccountService,
   ) {}
+
+  async deleteUser(actorId: string, id: string) {
+    if (id === actorId) throw new BadRequestException('Delete your own account in the settings');
+    await this.account.remove(id, actorId);
+  }
 
   async listUsers({ search, page, pageSize }: ListUsersDto) {
     const where: Prisma.UserWhereInput = search
@@ -97,7 +104,7 @@ export class AdminService {
       this.prisma.user.count(),
       this.prisma.user.count({ where: { isActive: false } }),
       this.prisma.user.count({ where: { isMasterAdmin: true, isActive: true } }),
-      this.prisma.alias.count({ where: { isActive: true, expiresAt: { gt: new Date() } } }),
+      this.prisma.alias.count({ where: { expiresAt: { gt: new Date() } } }),
       this.prisma.email.aggregate({ where: LIVE_EMAIL, _count: true, _sum: { sizeBytes: true } }),
       this.prisma.inviteToken.count({ where: { usedAt: null, expiresAt: { gt: new Date() } } }),
       check(() => this.prisma.$queryRaw`SELECT 1`),
@@ -128,7 +135,7 @@ export class AdminService {
       { userId: string; aliasCount: number; emailCount: number; storageBytes: number }[]
     >`
       SELECT a."userId",
-             (count(DISTINCT a."id") FILTER (WHERE a."isActive" AND a."expiresAt" > ${new Date()}))::int AS "aliasCount",
+             (count(DISTINCT a."id") FILTER (WHERE a."expiresAt" > ${new Date()}))::int AS "aliasCount",
              count(e."id")::int AS "emailCount",
              coalesce(sum(e."sizeBytes"), 0)::float8 AS "storageBytes"
       FROM "Alias" a LEFT JOIN "Email" e ON e."aliasId" = a."id" AND ${LIVE_EMAIL_SQL}

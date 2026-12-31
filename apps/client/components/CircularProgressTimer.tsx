@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '../utils/cn';
 import { formatTimeRemaining, calculateTimerProgress } from '../utils/format';
+import { now } from '../utils/time';
 
 interface CircularProgressTimerProps {
   expiresAt: string;
@@ -26,7 +27,7 @@ const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
   className,
 }) => {
   const [timeLeft, setTimeLeft] = useState(() => {
-    const diff = new Date(expiresAt).getTime() - Date.now();
+    const diff = new Date(expiresAt).getTime() - now();
     return diff > 0 ? diff : 0;
   });
 
@@ -34,13 +35,19 @@ const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
     calculateTimerProgress(expiresAt, createdAt, totalDurationMs)
   );
 
+  // A new function on every render must not start the countdown again.
+  const expired = useRef(onExpire);
+  useEffect(() => {
+    expired.current = onExpire;
+  });
+
   useEffect(() => {
     const updateTimer = () => {
-      const diff = new Date(expiresAt).getTime() - Date.now();
+      const diff = new Date(expiresAt).getTime() - now();
       if (diff <= 0) {
         setTimeLeft(0);
         setProgress(0);
-        onExpire?.();
+        expired.current?.();
         return false;
       }
       setTimeLeft(diff);
@@ -58,7 +65,7 @@ const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [expiresAt, createdAt, totalDurationMs, onExpire]);
+  }, [expiresAt, createdAt, totalDurationMs]);
 
   const { svg: svgSize, stroke: strokeWidth, fontSize } = sizes[size];
   const radius = (svgSize - strokeWidth) / 2;

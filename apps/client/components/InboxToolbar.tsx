@@ -31,6 +31,7 @@ interface InboxToolbarProps {
   onDownload: () => void;
   onExtend: (duration: ExtendDuration) => void;
   onTogglePause: () => void;
+  onExpire?: () => void;
   isLoading?: boolean;
 }
 
@@ -57,6 +58,7 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
   onDownload,
   onExtend,
   onTogglePause,
+  onExpire,
   isLoading = false,
 }) => {
   const [showExtendMenu, setShowExtendMenu] = React.useState(false);
@@ -103,6 +105,7 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
           <CircularProgressTimer
             expiresAt={expiresAt}
             createdAt={createdAt}
+            onExpire={onExpire}
             size="md"
           />
         </div>

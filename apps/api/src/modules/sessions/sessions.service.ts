@@ -7,7 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const SESSION_LIFETIME_MS = 14 * DAY;
-const IDLE_LIMIT_MS = 3 * DAY;
+export const IDLE_LIMIT_MS = 3 * DAY;
 const TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -76,6 +76,11 @@ export class SessionsService {
   async revoke(id: string) {
     await this.prisma.session.deleteMany({ where: { id } });
     this.ended$.next([id]);
+  }
+
+  /** Closes the connections of sessions that were removed elsewhere. */
+  disconnect(ids: string[]) {
+    if (ids.length) this.ended$.next(ids);
   }
 
   async revokeAll(userId: string, exceptId?: string) {

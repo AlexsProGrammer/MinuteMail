@@ -98,7 +98,7 @@ describe('WebSocket Gateway (E2E)', () => {
       ['read', 'unread', 'deleted', 'restored'].map((change) => ({ aliasId: alias.id, ids: [id], change })),
     );
     expect(aliases.map((a) => a.unreadCount)).toEqual([1, 0, 1, 0, 1, 1]);
-    expect(aliases[5]).toMatchObject({ id: alias.id, isPaused: true, isActive: true, isFull: false });
+    expect(aliases[5]).toMatchObject({ id: alias.id, isPaused: true, isFull: false });
     expect(aliases[5].expiresAt).toBe(alias.expiresAt);
     expect(leaked).toEqual([[], []]);
   });

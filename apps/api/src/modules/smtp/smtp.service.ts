@@ -7,6 +7,7 @@ import { ParsedMail, simpleParser } from 'mailparser';
 import { normalizeAddress } from '../../common/address';
 import { logFailure } from '../../common/log-failure';
 import { isMailboxFull } from '../../common/mailbox';
+import { aliasState, graceMs, isOpen, owner, receivesMail } from '../../common/alias-state';
 import { MAIL_DEFAULTS } from '../../config/env.schema';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Alias } from '@prisma/client';
@@ -179,16 +180,14 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
         try {
           const alias = await this.prisma.alias.findUnique({
             where: { address: recipientEmail },
-            include: { user: { select: { isActive: true } } },
+            include: { user: { select: owner(true) } },
           });
 
-          if (!alias || !alias.isActive || !alias.user.isActive) {
+          const state = alias && aliasState(alias, new Date(), graceMs(this.configService));
+          if (!alias || state === 'deleted' || !isOpen(alias.user)) {
             return cb(smtpError(550, 'Invalid recipient'));
           }
-
-          if (alias.expiresAt < new Date()) {
-            return cb(smtpError(550, 'Alias expired'));
-          }
+          if (state === 'expired') return cb(smtpError(550, 'Alias expired'));
 
           cb();
         } catch (error) {
@@ -220,9 +219,8 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
           aliases = await this.prisma.alias.findMany({
             where: {
               address: { in: addresses },
-              isActive: true,
-              expiresAt: { gt: new Date() },
-              user: { isActive: true },
+              ...receivesMail(new Date()),
+              user: owner(true),
             },
           });
         } catch (error) {

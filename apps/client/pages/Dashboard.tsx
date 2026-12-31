@@ -4,18 +4,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import Input from '../components/Input';
-import Timer from '../components/Timer';
 import LoadError from '../components/LoadError';
 import toast from 'react-hot-toast';
 import { errorMessage } from '../utils/errors';
 import { 
   Plus, 
-  Trash2, 
   Clock, 
-  ExternalLink, 
   RefreshCw, 
-  PauseCircle, 
-  PlayCircle,
   AlertCircle
 } from 'lucide-react';
 import api from '../api/axios';
@@ -23,12 +18,16 @@ import { Alias } from '../types';
 import { useConfig } from '../context/ConfigContext';
 import { useSocket } from '../context/SocketContext';
 import { useLiveFallback } from '../hooks/useLiveFallback';
+import AliasRow from '../components/AliasRow';
+import { isExpired, now } from '../utils/time';
 
 const createdAt = (alias: Alias) => (alias.createdAt ? new Date(alias.createdAt).getTime() : 0);
 const newestFirst = (a: Alias, b: Alias) => createdAt(b) - createdAt(a);
 
 const Dashboard: React.FC = () => {
-  const { mailDomain } = useConfig();
+  const { mailDomain, aliasGraceHours } = useConfig();
+  // Renders again when a timer runs out.
+  const [, setExpired] = useState(0);
   const navigate = useNavigate();
   const [aliases, setAliases] = useState<Alias[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -71,16 +70,19 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     if (!socket) return;
     const onChanged = (changed: Alias) =>
-      setAliases((current) => {
-        const others = current.filter((alias) => alias.id !== changed.id);
-        return changed.isActive ? [...others, changed].sort(newestFirst) : others;
-      });
+      setAliases((current) =>
+        [...current.filter((alias) => alias.id !== changed.id), changed].sort(newestFirst),
+      );
+    const onRemoved = ({ id }: { id: string }) =>
+      setAliases((current) => current.filter((alias) => alias.id !== id));
     // Events may have been missed before.
     const onConnect = () => void fetchAliases();
     socket.on('alias_changed', onChanged);
+    socket.on('alias_removed', onRemoved);
     socket.on('connect', onConnect);
     return () => {
       socket.off('alias_changed', onChanged);
+      socket.off('alias_removed', onRemoved);
       socket.off('connect', onConnect);
     };
   }, [socket, fetchAliases]);
@@ -199,12 +201,43 @@ const Dashboard: React.FC = () => {
     fetchAliases(true);
   };
 
-  const getTimerDisplayClass = (expiresAt: string) => {
-    const remaining = new Date(expiresAt).getTime() - Date.now();
-    if (remaining < 60 * 60 * 1000) return 'text-red-600'; // < 1 hour
-    if (remaining < 24 * 60 * 60 * 1000) return 'text-amber-600'; // < 1 day
-    return 'text-slate-600';
-  };
+  // Gone for good once the grace period is over, also before the server says so.
+  const readable = aliases.filter(
+    (alias) => new Date(alias.expiresAt).getTime() + aliasGraceHours * 3_600_000 > now(),
+  );
+  const active = readable.filter((alias) => !isExpired(alias.expiresAt));
+  const expired = readable.filter((alias) => isExpired(alias.expiresAt));
+  const deleting = aliases.find((alias) => alias.id === isDeletingId);
+  const emailCount = deleting?.emailCount;
+
+  const table = (rows: Alias[]) => (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm text-left">
+        <thead className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
+          <tr>
+            <th className="px-6 py-3 font-medium">Address</th>
+            <th className="px-6 py-3 font-medium">Expires</th>
+            <th className="px-6 py-3 font-medium">Status</th>
+            <th className="px-6 py-3 font-medium text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {rows.map((alias) => (
+            <AliasRow
+              key={alias.id}
+              alias={alias}
+              graceHours={aliasGraceHours}
+              onOpen={() => navigate(`/inbox/${alias.id}`)}
+              onTogglePause={() => handleTogglePause(alias.id)}
+              onExtend={() => handleExtendAlias(alias.id)}
+              onDelete={() => setIsDeletingId(alias.id)}
+              onExpire={() => setExpired((count) => count + 1)}
+            />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -235,7 +268,7 @@ const Dashboard: React.FC = () => {
             </div>
           ) : loadError && aliases.length === 0 ? (
             <LoadError message={loadError} onRetry={handleReload} />
-          ) : aliases.length === 0 ? (
+          ) : active.length === 0 ? (
             <div className="p-12 text-center flex flex-col items-center text-slate-500">
               <div className="bg-slate-100 p-4 rounded-full mb-4">
                 <Clock className="h-8 w-8 opacity-50" />
@@ -246,99 +279,23 @@ const Dashboard: React.FC = () => {
               </Button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
-                  <tr>
-                    <th className="px-6 py-3 font-medium">Address</th>
-                    <th className="px-6 py-3 font-medium">Expires</th>
-                    <th className="px-6 py-3 font-medium">Status</th>
-                    <th className="px-6 py-3 font-medium text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {aliases.map((alias) => (
-                    <tr key={alias.id} className="bg-white hover:bg-slate-50/50 transition-colors">
-                      <td className="px-6 py-4 font-medium text-slate-900">
-                        <button
-                          onClick={() => navigate(`/inbox/${alias.id}`)}
-                          className="flex items-center hover:text-blue-600 group"
-                        >
-                          <span className="group-hover:underline">{alias.address}</span>
-                          {(alias.unreadCount ?? 0) > 0 && (
-                            <span className="ml-2 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-xs font-bold bg-blue-600 text-white">
-                              {alias.unreadCount}
-                            </span>
-                          )}
-                          <ExternalLink className="h-3 w-3 ml-2 opacity-50" />
-                        </button>
-                      </td>
-                      <td className="px-6 py-4">
-                        <Timer
-                          expiresAt={alias.expiresAt}
-                          showFull={true}
-                          variant="plain"
-                          className={`font-mono text-sm ${getTimerDisplayClass(alias.expiresAt)}`}
-                        />
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center space-x-2">
-                          {alias.isPaused ? (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
-                              <PauseCircle className="h-3 w-3 mr-1" />
-                              Paused
-                            </span>
-                          ) : alias.isActive ? (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                              Active
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                              Inactive
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-right space-x-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          title={alias.isPaused ? 'Resume' : 'Pause'}
-                          onClick={() => handleTogglePause(alias.id)}
-                          className={alias.isPaused ? 'text-green-600' : 'text-amber-600'}
-                        >
-                          {alias.isPaused ? (
-                            <PlayCircle className="h-4 w-4" />
-                          ) : (
-                            <PauseCircle className="h-4 w-4" />
-                          )}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          title="Extend 1 Hour"
-                          onClick={() => handleExtendAlias(alias.id)}
-                        >
-                          <Clock className="h-4 w-4 text-blue-600" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          title="Delete"
-                          className="hover:text-red-600"
-                          onClick={() => setIsDeletingId(alias.id)}
-                        >
-                          <Trash2 className="h-4 w-4 text-slate-400 hover:text-red-600" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            table(active)
           )}
         </CardContent>
       </Card>
+
+      {expired.length > 0 && (
+        <Card>
+          <CardHeader className="pb-4">
+            <CardTitle>Expired</CardTitle>
+            <p className="text-sm text-slate-500">
+              These receive no email. You can still read and restore them until they are deleted,{' '}
+              {aliasGraceHours} hours after they expired.
+            </p>
+          </CardHeader>
+          <CardContent className="p-0">{table(expired)}</CardContent>
+        </Card>
+      )}
 
       {/* Create Alias Modal */}
       <Modal
@@ -375,6 +332,7 @@ const Dashboard: React.FC = () => {
         <div className="space-y-4">
           <p className="text-slate-600">
             Create a new email address. This alias will be active for 1 hour by default and can be extended.
+            Its emails are kept until {aliasGraceHours} hours after it expired.
           </p>
 
           <div className="flex items-center space-x-2">
@@ -451,7 +409,10 @@ const Dashboard: React.FC = () => {
         }
       >
         <p className="text-slate-600">
-          Are you sure you want to delete this alias? You will stop receiving emails immediately, and this action cannot be undone.
+          {emailCount === undefined
+            ? 'All its emails will be deleted.'
+            : `${emailCount} ${emailCount === 1 ? 'email' : 'emails'} will be deleted.`}{' '}
+          The address cannot be used again.
         </p>
       </Modal>
     </div>

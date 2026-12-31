@@ -4,9 +4,10 @@ import { Mail, User as UserIcon, LogOut, Settings, Shield } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useConfig } from '../context/ConfigContext';
 import Button from './Button';
+import ExpiryWarnings from './ExpiryWarnings';
 
 const Layout: React.FC = () => {
-  const { registrationOpen } = useConfig();
+  const { registrationOpen, legal } = useConfig();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -67,6 +68,8 @@ const Layout: React.FC = () => {
         </div>
       </header>
 
+      {user && <ExpiryWarnings />}
+
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 overflow-auto min-h-0 flex flex-col">
         <Outlet />
       </main>
@@ -74,6 +77,12 @@ const Layout: React.FC = () => {
       <footer className="bg-slate-50 border-t border-slate-200 mt-auto">
         <div className="max-w-7xl mx-auto px-4 py-6 text-center text-slate-500 text-sm">
           &copy; {new Date().getFullYear()} 10-Min Mail Service. Secure, temporary, fast.
+          {legal.privacy && (
+            <Link to="/privacy" className="ml-4 underline">Privacy</Link>
+          )}
+          {legal.imprint && (
+            <Link to="/imprint" className="ml-4 underline">Imprint</Link>
+          )}
         </div>
       </footer>
     </div>

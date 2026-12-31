@@ -176,6 +176,7 @@ export function useInbox(aliasId: string) {
       setAlias(changed);
       setUnreadCount(changed.unreadCount ?? 0);
     },
+    onAliasRemoved: () => setIsMissing(true),
   });
 
   const openEmail = async (entry: Email) => {

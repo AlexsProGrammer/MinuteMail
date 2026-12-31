@@ -5,6 +5,7 @@ import Input from '../components/Input';
 import api from '../api/axios';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/Card';
 import Button from '../components/Button';
+import AccountData from '../components/AccountData';
 import LoadError from '../components/LoadError';
 import { errorMessage, retryAfter } from '../utils/errors';
 import { UserProfile } from '../types';
@@ -403,6 +404,8 @@ const Settings: React.FC = () => {
           </Button>
         </CardContent>
       </Card>
+
+      <AccountData />
     </div>
   );
 };

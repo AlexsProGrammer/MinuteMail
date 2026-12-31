@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import api from '../api/axios';
 import Button from '../components/Button';
+import { setServerTime } from '../utils/time';
 
 // Settings of this installation, read from the API so that one build works everywhere.
 export interface AppConfig {
@@ -8,9 +9,20 @@ export interface AppConfig {
   registrationOpen: boolean;
   /** Whether the server can send email. */
   mailEnabled: boolean;
+  serverTime?: string;
+  /** How long an expired address can still be read and restored. */
+  aliasGraceHours: number;
+  /** Which legal pages the operator provides. */
+  legal: { privacy: boolean; imprint: boolean };
 }
 
-const ConfigContext = createContext<AppConfig>({ mailDomain: '', registrationOpen: false, mailEnabled: false });
+const ConfigContext = createContext<AppConfig>({
+  mailDomain: '',
+  registrationOpen: false,
+  mailEnabled: false,
+  aliasGraceHours: 24,
+  legal: { privacy: false, imprint: false },
+});
 
 export const ConfigProvider = ({ children }: { children: ReactNode }) => {
   const [config, setConfig] = useState<AppConfig | null>(null);
@@ -20,6 +32,7 @@ export const ConfigProvider = ({ children }: { children: ReactNode }) => {
     setFailed(false);
     try {
       const response = await api.get<AppConfig>('/config');
+      if (response.data.serverTime) setServerTime(response.data.serverTime);
       setConfig(response.data);
     } catch (error) {
       console.error('Failed to load the configuration', error);

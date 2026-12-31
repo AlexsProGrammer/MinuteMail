@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Subject } from 'rxjs';
+import { aliasState, graceMs } from '../../common/alias-state';
 import { LIVE_EMAIL } from '../../common/emails';
 import { logFailure } from '../../common/log-failure';
 import { isMailboxFull } from '../../common/mailbox';
@@ -21,7 +22,7 @@ export interface NewEmail {
 
 export interface LiveEvent {
   room: string;
-  event: 'email_received' | 'emails_changed' | 'alias_changed';
+  event: 'email_received' | 'emails_changed' | 'alias_changed' | 'alias_removed';
   payload: unknown;
 }
 
@@ -50,6 +51,10 @@ export class LiveService {
     this.events.next({ room: `user:${userId}`, event: 'emails_changed', payload: { aliasId, ids, change } });
   }
 
+  aliasRemoved(userId: string, id: string) {
+    this.events.next({ room: `user:${userId}`, event: 'alias_removed', payload: { id } });
+  }
+
   /**
    * Sends the alias with its current state to its owner. Never throws: what caused
    * it has happened already.
@@ -65,15 +70,16 @@ export class LiveService {
   private async sendAlias(aliasId: string) {
     try {
       const alias = await this.prisma.alias.findUnique({ where: { id: aliasId } });
-      if (!alias) return;
-      const [unreadCount, isFull] = await Promise.all([
+      if (!alias || aliasState(alias, new Date(), graceMs(this.config)) === 'deleted') return;
+      const [unreadCount, emailCount, isFull] = await Promise.all([
         this.prisma.email.count({ where: { aliasId, isRead: false, ...LIVE_EMAIL } }),
+        this.prisma.email.count({ where: { aliasId, ...LIVE_EMAIL } }),
         isMailboxFull(this.prisma, aliasId, this.config),
       ]);
       this.events.next({
         room: `user:${alias.userId}`,
         event: 'alias_changed',
-        payload: { ...alias, unreadCount, isFull },
+        payload: { ...alias, unreadCount, emailCount, isFull },
       });
     } catch (error) {
       logFailure(this.logger, 'Could not announce a change of an alias', error);

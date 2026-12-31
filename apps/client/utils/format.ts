@@ -1,3 +1,5 @@
+import { now } from './time';
+
 /**
  * Formats milliseconds into human-readable time format
  * @param ms - Time in milliseconds
@@ -49,9 +51,9 @@ export function calculateTimerProgress(
   createdAt?: string,
   totalDurationMs?: number,
 ): number {
-  const now = Date.now();
+  const current = now();
   const expiryTime = new Date(expiresAt).getTime();
-  const remaining = expiryTime - now;
+  const remaining = expiryTime - current;
   
   if (remaining <= 0) return 0;
 

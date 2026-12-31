@@ -5,6 +5,7 @@ import Button from '../../components/Button';
 import { Card, CardContent } from '../../components/Card';
 import Input from '../../components/Input';
 import LoadError from '../../components/LoadError';
+import Modal from '../../components/Modal';
 import { useAuth } from '../../context/AuthContext';
 import { useConfig } from '../../context/ConfigContext';
 import { AdminUser, AdminUserPage } from '../../types';
@@ -22,6 +23,7 @@ const Users: React.FC = () => {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<AdminUser | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -77,6 +79,9 @@ const Users: React.FC = () => {
               }
             >
               {user.isMasterAdmin ? 'Remove admin' : 'Make admin'}
+            </Button>
+            <Button {...props} onClick={() => setDeleting(user)}>
+              Delete
             </Button>
           </>
         )}
@@ -175,6 +180,33 @@ const Users: React.FC = () => {
           </>
         )}
       </CardContent>
+      <Modal
+        isOpen={!!deleting}
+        onClose={() => setDeleting(null)}
+        title="Delete account"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDeleting(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                const user = deleting!;
+                setDeleting(null);
+                run(user, () => api.delete(`/admin/users/${user.id}`), 'Account deleted.');
+              }}
+            >
+              Delete account
+            </Button>
+          </>
+        }
+      >
+        <p className="text-slate-600 break-all">
+          Delete {deleting?.email} with all its addresses and emails? This cannot be undone. The addresses
+          cannot be used again.
+        </p>
+      </Modal>
     </Card>
   );
 };

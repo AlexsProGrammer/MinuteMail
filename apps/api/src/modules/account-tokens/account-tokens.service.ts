@@ -1,5 +1,4 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
 import { AccountToken, AccountTokenType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { createToken, hashToken, TOKEN_LIFETIME_MS } from './token-hash';
@@ -97,14 +96,6 @@ export class AccountTokensService {
     return this.prisma.accountToken.findFirst({
       where: { type, userId, usedAt: null, expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'desc' },
-    });
-  }
-
-  // Older tokens have expired and no longer count against any limit.
-  @Cron(CronExpression.EVERY_HOUR)
-  async deleteOld() {
-    await this.prisma.accountToken.deleteMany({
-      where: { createdAt: { lt: new Date(Date.now() - 2 * DAY) } },
     });
   }
 

@@ -12,6 +12,8 @@ export interface AliasRoomHandlers {
   onEmail: (email: Email) => void;
   onEmailsChanged: (event: EmailsChanged) => void;
   onAliasChanged: (alias: Alias) => void;
+  /** Deleted, here or elsewhere. */
+  onAliasRemoved: () => void;
   /** After every join: events may have been missed before it. */
   onJoined: () => void;
 }
@@ -41,11 +43,16 @@ export function useAliasRoom(aliasId: string, handlers: AliasRoomHandlers) {
       if (alias.id === aliasId) latest.current.onAliasChanged(alias);
     };
 
+    const aliasRemoved = ({ id }: { id: string }) => {
+      if (id === aliasId) latest.current.onAliasRemoved();
+    };
+
     // The server forgets the rooms of a lost connection, so every connection joins.
     socket.on('connect', join);
     socket.on('email_received', email);
     socket.on('emails_changed', emailsChanged);
     socket.on('alias_changed', aliasChanged);
+    socket.on('alias_removed', aliasRemoved);
     if (socket.connected) join();
 
     return () => {
@@ -53,6 +60,7 @@ export function useAliasRoom(aliasId: string, handlers: AliasRoomHandlers) {
       socket.off('email_received', email);
       socket.off('emails_changed', emailsChanged);
       socket.off('alias_changed', aliasChanged);
+      socket.off('alias_removed', aliasRemoved);
       if (socket.connected) socket.emit('leave_alias', { aliasId });
     };
   }, [socket, aliasId]);

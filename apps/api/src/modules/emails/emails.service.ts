@@ -1,4 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { graceMs, readableSince } from '../../common/alias-state';
 import { PassThrough, Readable } from 'stream';
 import { ZipFile } from 'yazl';
 import { logFailure } from '../../common/log-failure';
@@ -19,13 +21,19 @@ export class EmailsService {
     private prisma: PrismaService,
     private aliases: AliasesService,
     private live: LiveService,
+    private config: ConfigService,
   ) {}
+
+  /** The user's aliases whose emails can still be read. */
+  private readableAliases(userId: string) {
+    return { userId, expiresAt: { gt: readableSince(new Date(), graceMs(this.config)) } };
+  }
 
   /** The email with its alias, if the alias belongs to the user. */
   private async getOwned(id: string, userId: string) {
     const email = userId
       ? await this.prisma.email.findFirst({
-          where: { id, alias: { userId }, ...LIVE_EMAIL },
+          where: { id, alias: this.readableAliases(userId), ...LIVE_EMAIL },
           include: { alias: true },
         })
       : null;
@@ -106,7 +114,7 @@ export class EmailsService {
   async getZip(ids: string[], userId: string): Promise<Readable> {
     const emails = userId
       ? await this.prisma.email.findMany({
-          where: { id: { in: ids }, alias: { userId }, ...LIVE_EMAIL },
+          where: { id: { in: ids }, alias: this.readableAliases(userId), ...LIVE_EMAIL },
           orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
           select: { id: true, subject: true, receivedAt: true },
         })
@@ -177,6 +185,7 @@ export class EmailsService {
       UPDATE "Email" e SET "deletedAt" = ${deletedAt}::timestamp, "updatedAt" = ${new Date()}::timestamp
       FROM "Alias" a
       WHERE a."id" = e."aliasId" AND a."userId" = ${userId}
+        AND a."expiresAt" > ${readableSince(new Date(), graceMs(this.config))}::timestamp
         AND e."id" IN (${Prisma.join(ids)}) AND ${condition}
       RETURNING e."id", e."aliasId"`;
   }
