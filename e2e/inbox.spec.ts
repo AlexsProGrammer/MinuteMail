@@ -209,3 +209,15 @@ test('an email with only a PDF shows the PDF', async ({ page, baseURL }) => {
   expect((await download).suggestedFilename()).toBe('invoice.pdf');
   await expect(page.getByText('This email has no content')).toHaveCount(0);
 });
+
+test('details show the headers and the original', async ({ page, baseURL }) => {
+  const { send } = await openInbox(page, baseURL!);
+  await send('Headers');
+  await entry(page, 'Headers').click();
+  await expect(page.locator('[data-sender-check]')).toHaveText('Not checked');
+  await page.getByRole('button', { name: 'Details' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Subject:')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Show original' }).click();
+  await expect(dialog.getByLabel('Original email')).toContainText('Text of Headers');
+});
