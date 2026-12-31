@@ -20,6 +20,7 @@ SMTP_PORT=2525
 # Redis Configuration
 REDIS_HOST=localhost
 REDIS_PORT=6379
+REDIS_PASSWORD=change-me
 
 # JWT Configuration
 JWT_SECRET=super_secret_key
@@ -43,6 +44,12 @@ SMTP_FROM=noreply@example.com
    ```bash
    pnpm install
    ```
+
+   For local development, start Postgres and Redis with their ports published on `127.0.0.1`:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
+   ```
+   `REDIS_PASSWORD` in `.env` is used by both Redis and the API.
 
 2. **Set up database**
    ```bash
@@ -99,10 +106,9 @@ You can run the API, PostgreSQL, and Redis using Docker Compose:
    ```
 
 4. **Ports**
-   - API: `3010`
+   - API: `3010`, on `127.0.0.1` only (put a reverse proxy in front)
    - Incoming SMTP: `578` (as requested)
-   - PostgreSQL: `5432`
-   - Redis: `6379`
+   - PostgreSQL and Redis: not published. `docker-compose.dev.yml` publishes them on `127.0.0.1` for development.
 
 
 ### Prisma Commands

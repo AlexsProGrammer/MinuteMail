@@ -10,6 +10,7 @@ export const envSchema = Joi.object({
   POSTGRES_DB: Joi.string().required(),
   REDIS_HOST: Joi.string().required(),
   REDIS_PORT: Joi.number().default(6379),
+  REDIS_PASSWORD: Joi.string().allow('').optional(),
   JWT_SECRET: Joi.string().required(),
   REGISTER: Joi.boolean().default(false),
   CLIENT_URL: Joi.string().uri().required(),

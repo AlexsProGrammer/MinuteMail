@@ -16,6 +16,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     this.redisClient = new Redis({
       host,
       port,
+      password: this.configService.get<string>('REDIS_PASSWORD') || undefined,
       lazyConnect: true,
     });
 
