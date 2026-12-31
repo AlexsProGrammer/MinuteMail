@@ -21,7 +21,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "nodemailer": "^11.4.1",
     "otpauth": "^9.6.0",
     "typescript": "~5.8.3"
