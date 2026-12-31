@@ -5,6 +5,8 @@ import { PassThrough, Readable } from 'stream';
 import { ZipFile } from 'yazl';
 import { logFailure } from '../../common/log-failure';
 import { emlFileName, rebuildEml } from './eml';
+import { readAttachments, zipNames } from './attachments';
+import { ReadLimiter } from './read-limiter';
 import { decodeCursor, encodeCursor } from './cursor';
 import { ListEmailsDto } from './dto/emails.dto';
 import { EmailChange, LiveService } from '../live/live.service';
@@ -16,6 +18,7 @@ import { AliasesService } from '../aliases/aliases.service';
 @Injectable()
 export class EmailsService {
   private readonly logger = new Logger(EmailsService.name);
+  readonly reads = new ReadLimiter();
 
   constructor(
     private prisma: PrismaService,
@@ -79,10 +82,58 @@ export class EmailsService {
     return { items, nextCursor, unreadCount };
   }
 
-  /** The email, which counts as read from now on. */
-  async findOne(id: string, userId: string): Promise<Email> {
+  /** The email with its attachments, which counts as read from now on. */
+  async findOne(id: string, userId: string) {
     const { alias: _, ...email } = await this.getOwned(id, userId);
-    return email.isRead ? email : this.setRead(email, userId, true);
+    const attachments = await this.listAttachments(id);
+    return { ...(email.isRead ? email : await this.setRead(email, userId, true)), attachments };
+  }
+
+  /** The files of an email, without those that are shown inside its text. */
+  private listAttachments(emailId: string) {
+    return this.prisma.attachment.findMany({
+      where: { emailId, isInline: false },
+      orderBy: { position: 'asc' },
+      select: { id: true, position: true, filename: true, contentType: true, sizeBytes: true },
+    });
+  }
+
+  private async readSource(emailId: string): Promise<Buffer> {
+    const source = await this.prisma.emailSource.findUnique({ where: { emailId } });
+    if (!source) throw new NotFoundException('The original of this email was not kept');
+    return source.raw;
+  }
+
+  /** The email as it arrived, for reading. */
+  async getSource(id: string, userId: string): Promise<Buffer> {
+    await this.getOwned(id, userId);
+    return this.readSource(id);
+  }
+
+  async getAttachment(id: string, attachmentId: string, userId: string) {
+    await this.getOwned(id, userId);
+    const attachment = await this.prisma.attachment.findFirst({ where: { id: attachmentId, emailId: id } });
+    if (!attachment) throw new NotFoundException('Attachment not found');
+    const [content] = await readAttachments(await this.readSource(id), [attachment.position]);
+    if (!content) throw new NotFoundException('Attachment not found');
+    return { filename: attachment.filename, content };
+  }
+
+  async getAttachmentZip(id: string, userId: string) {
+    const email = await this.getOwned(id, userId);
+    const attachments = await this.listAttachments(id);
+    if (attachments.length === 0) throw new NotFoundException('Attachment not found');
+    const contents = await readAttachments(
+      await this.readSource(id),
+      attachments.map((attachment) => attachment.position),
+    );
+
+    const zip = new ZipFile();
+    zipNames(attachments.map((attachment) => attachment.filename)).forEach((name, index) => {
+      if (contents[index]) zip.addBuffer(contents[index], name, { mtime: email.receivedAt });
+    });
+    zip.end();
+    return zip.outputStream as PassThrough;
   }
 
   async markRead(id: string, userId: string, isRead: boolean): Promise<Email> {

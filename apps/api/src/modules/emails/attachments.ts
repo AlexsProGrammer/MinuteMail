@@ -59,3 +59,24 @@ export async function parseEmail(raw: Buffer): Promise<ParsedEmail> {
   // The second run puts embedded images into the HTML.
   return { parsed: await simpleParser(raw), attachments };
 }
+
+/** The content of the attachments at these positions, read from the original. */
+export async function readAttachments(raw: Buffer, positions: number[]): Promise<Buffer[]> {
+  const { attachments } = await simpleParser(raw, { keepCidLinks: true });
+  return positions.map((position) => attachments[position]?.content);
+}
+
+/** Entry names for a ZIP. A number tells apart files with the same name. */
+export function zipNames(names: string[]): string[] {
+  const taken = new Set<string>();
+  return names.map((original) => {
+    // yazl takes "c:" for a drive letter.
+    const name = original.replace(/:/g, '_');
+    const dot = name.lastIndexOf('.');
+    const [base, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+    let unique = name;
+    for (let number = 2; taken.has(unique.toLowerCase()); number++) unique = `${base} (${number})${extension}`;
+    taken.add(unique.toLowerCase());
+    return unique;
+  });
+}
