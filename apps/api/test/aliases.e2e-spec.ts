@@ -1,54 +1,59 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
-import * as request from 'supertest';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
-import { createApp, createUser } from './setup';
+import { call, createApp, createUser, TestUser } from './setup';
 
 const minutesUntil = (date: string) => (new Date(date).getTime() - Date.now()) / 1000 / 60;
 
 describe('Aliases System (E2E)', () => {
   let app: NestExpressApplication;
-  let authToken: string;
+  let user: TestUser;
 
   beforeAll(async () => {
     app = await createApp();
-    authToken = await createUser(app);
+    user = await createUser(app);
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  it('/aliases (POST) - Guest should create an alias for one hour', async () => {
-    const res = await request(app.getHttpServer()).post('/api/aliases').expect(201);
+  it('creates an alias for one hour', async () => {
+    const res = await call(app, 'post', '/api/aliases', user).expect(201);
 
     expect(res.body.address).toMatch(/@test\.local$/);
-    expect(res.body.userId).toBeNull();
+    expect(res.body.userId).toBe(user.id);
     expect(minutesUntil(res.body.expiresAt)).toBeGreaterThan(59);
     expect(minutesUntil(res.body.expiresAt)).toBeLessThan(61);
   });
 
-  it('/aliases (POST) - User should create an alias for one hour', async () => {
-    const res = await request(app.getHttpServer())
-      .post('/api/aliases')
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(201);
-
-    expect(res.body.userId).toBeDefined();
-    expect(minutesUntil(res.body.expiresAt)).toBeGreaterThan(59);
-    expect(minutesUntil(res.body.expiresAt)).toBeLessThan(61);
-  });
-
-  it('/aliases (GET) - Guest should not access list', () => {
-    return request(app.getHttpServer()).get('/api/aliases').expect(401);
-  });
-
-  it('/aliases (GET) - User should see their aliases', async () => {
-    const res = await request(app.getHttpServer())
-      .get('/api/aliases')
-      .set('Authorization', `Bearer ${authToken}`)
-      .expect(200);
-
+  it('lists the aliases of the user only', async () => {
+    const res = await call(app, 'get', '/api/aliases', user).expect(200);
     expect(res.body).toHaveLength(1);
-    expect(res.body[0].address).toBeDefined();
+
+    const other = await call(app, 'get', '/api/aliases', await createUser(app)).expect(200);
+    expect(other.body).toEqual([]);
+  });
+
+  it('validates the input', async () => {
+    const { body: alias } = await call(app, 'post', '/api/aliases', user).expect(201);
+
+    await call(app, 'post', '/api/aliases', user).send({ slug: 'ok', userId: 'x' }).expect(400);
+    await call(app, 'get', `/api/aliases/check/${'x'.repeat(21)}`, user).expect(400);
+    await call(app, 'delete', '/api/emails', user).send({ ids: [] }).expect(400);
+    await call(app, 'delete', '/api/emails', user).send({ ids: ['nonsense'] }).expect(400);
+    await call(app, 'delete', '/api/emails', user)
+      .send({ ids: Array(101).fill(alias.id) })
+      .expect(400);
+    await call(app, 'patch', `/api/emails/${alias.id}/read`, user).send({ isRead: 'yes' }).expect(400);
+    await call(app, 'get', '/api/invites/validate/nonsense').expect(400);
+    await call(app, 'get', '/api/auth/verify-email?token=nonsense').expect(400);
+  });
+
+  it('answers invalid JSON without internal details', async () => {
+    const res = await call(app, 'post', '/api/aliases', user)
+      .set('Content-Type', 'application/json')
+      .send('{"slug":')
+      .expect(400);
+    expect(JSON.stringify(res.body)).not.toContain('node_modules');
   });
 });

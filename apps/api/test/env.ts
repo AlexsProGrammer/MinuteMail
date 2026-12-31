@@ -15,7 +15,6 @@ Object.assign(process.env, {
   REDIS_HOST: '127.0.0.1',
   REDIS_PORT: process.env.TEST_REDIS_PORT || '56390',
   REDIS_PASSWORD: 'test',
-  JWT_SECRET: 'test-secret',
   REGISTER: 'true',
   PORT: '3310',
   SMTP_PORT: '2626',

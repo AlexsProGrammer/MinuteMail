@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailSenderService } from '../email-sender/email-sender.service';
+import { SessionsService } from '../sessions/sessions.service';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 
@@ -9,6 +10,7 @@ export class SettingsService {
   constructor(
     private prisma: PrismaService,
     private emailSender: EmailSenderService,
+    private sessions: SessionsService,
   ) {}
 
   async getProfile(userId: string) {
@@ -30,7 +32,7 @@ export class SettingsService {
     return user;
   }
 
-  async changePassword(userId: string, currentPassword: string, newPassword: string) {
+  async changePassword(userId: string, currentPassword: string, newPassword: string, sessionId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
     });
@@ -51,6 +53,8 @@ export class SettingsService {
       where: { id: userId },
       data: { password: hashedPassword },
     });
+    // Whoever else is logged in with the old password is logged out.
+    await this.sessions.revokeAll(userId, sessionId);
 
     return { message: 'Password updated successfully' };
   }
@@ -116,37 +120,5 @@ export class SettingsService {
     }
 
     return { message: 'Verification email sent' };
-  }
-
-  async verifyEmail(token: string) {
-    const verificationToken = await this.prisma.emailVerificationToken.findUnique({
-      where: { token },
-      include: { user: true },
-    });
-
-    if (!verificationToken) {
-      throw new BadRequestException('Invalid verification token');
-    }
-
-    if (new Date() > verificationToken.expiresAt) {
-      // Clean up expired token
-      await this.prisma.emailVerificationToken.delete({
-        where: { id: verificationToken.id },
-      });
-      throw new BadRequestException('Verification token has expired');
-    }
-
-    // Mark user as verified
-    await this.prisma.user.update({
-      where: { id: verificationToken.userId },
-      data: { emailVerified: true },
-    });
-
-    // Delete the used token
-    await this.prisma.emailVerificationToken.delete({
-      where: { id: verificationToken.id },
-    });
-
-    return { message: 'Email verified successfully' };
   }
 }

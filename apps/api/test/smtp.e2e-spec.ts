@@ -1,8 +1,7 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
-import * as request from 'supertest';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { PrismaService } from './../src/prisma/prisma.service';
-import { createApp, mailer } from './setup';
+import { call, createApp, createUser, mailer } from './setup';
 
 describe('SMTP Server (E2E)', () => {
   let app: NestExpressApplication;
@@ -18,7 +17,7 @@ describe('SMTP Server (E2E)', () => {
   });
 
   it('should receive and store email for active alias', async () => {
-    const { body: alias } = await request(app.getHttpServer()).post('/api/aliases').expect(201);
+    const { body: alias } = await call(app, 'post', '/api/aliases', await createUser(app)).expect(201);
 
     // The server answers only after the email is saved.
     const sent = await mailer().sendMail({

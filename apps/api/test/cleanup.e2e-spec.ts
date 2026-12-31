@@ -20,10 +20,14 @@ describe('Cleanup Service (E2E)', () => {
   });
 
   it('should soft-delete expired aliases', async () => {
+    const { id: userId } = await prisma.user.create({
+      data: { email: `cleanup_${Date.now()}@example.com`, password: 'unused' },
+    });
     const create = (name: string, expiresIn: number) =>
       prisma.alias.create({
         data: {
           address: `${name}_${Date.now()}@test.local`,
+          userId,
           isActive: true,
           expiresAt: new Date(Date.now() + expiresIn),
         },

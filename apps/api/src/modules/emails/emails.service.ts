@@ -1,28 +1,29 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Email } from '@prisma/client';
+import { Alias, Email } from '@prisma/client';
+import { AliasesService } from '../aliases/aliases.service';
 
 @Injectable()
 export class EmailsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private aliases: AliasesService,
+  ) {}
 
-  private requesterId(user: any): string | null {
-    return user?.userId ?? user?.id ?? null;
+  /** The email with its alias, if the alias belongs to the user. */
+  private async getOwned(id: string, userId: string) {
+    const email = userId
+      ? await this.prisma.email.findFirst({
+          where: { id, alias: { userId } },
+          include: { alias: true },
+        })
+      : null;
+    if (!email) throw new NotFoundException('Email not found');
+    return email;
   }
 
-  async findAllByAlias(aliasId: string, user: any) {
-    const alias = await this.prisma.alias.findUnique({
-      where: { id: aliasId },
-    });
-    if (!alias) throw new NotFoundException('Alias not found');
-
-    // Security Check:
-    // 1. If Alias belongs to a user, requester MUST be that user.
-    // 2. If Alias is anonymous (Guest), anyone with the ID can read (Standard Disposable Mail behavior).
-    const requester = this.requesterId(user);
-    if (alias.userId && (!requester || alias.userId !== requester)) {
-      throw new ForbiddenException('You do not own this alias');
-    }
+  async findAllByAlias(aliasId: string, userId: string) {
+    await this.aliases.getOwned(aliasId, userId);
 
     return this.prisma.email.findMany({
       where: { aliasId },
@@ -38,18 +39,8 @@ export class EmailsService {
     });
   }
 
-  async findOne(id: string, user: any): Promise<Email & { alias: any }> {
-    const email = await this.prisma.email.findUnique({
-      where: { id },
-      include: { alias: true },
-    });
-
-    if (!email) throw new NotFoundException('Email not found');
-
-    const requester = this.requesterId(user);
-    if (email.alias.userId && (!requester || email.alias.userId !== requester)) {
-      throw new ForbiddenException('Access denied');
-    }
+  async findOne(id: string, userId: string): Promise<Email & { alias: Alias }> {
+    const email = await this.getOwned(id, userId);
 
     // Auto-mark as read when viewing
     if (!email.isRead) {
@@ -62,18 +53,8 @@ export class EmailsService {
     return email;
   }
 
-  async markRead(id: string, user: any, isRead: boolean): Promise<Email> {
-    const email = await this.prisma.email.findUnique({
-      where: { id },
-      include: { alias: true },
-    });
-
-    if (!email) throw new NotFoundException('Email not found');
-
-    const requester = this.requesterId(user);
-    if (email.alias.userId && (!requester || email.alias.userId !== requester)) {
-      throw new ForbiddenException('Access denied');
-    }
+  async markRead(id: string, userId: string, isRead: boolean): Promise<Email> {
+    await this.getOwned(id, userId);
 
     return this.prisma.email.update({
       where: { id },
@@ -81,8 +62,8 @@ export class EmailsService {
     });
   }
 
-  async generateEmlContent(id: string, user: any): Promise<{ filename: string; content: string }> {
-    const email = await this.findOne(id, user);
+  async generateEmlContent(id: string, userId: string): Promise<{ filename: string; content: string }> {
+    const email = await this.findOne(id, userId);
     
     // Generate RFC 822 compliant .eml format
     const headers = [
@@ -106,21 +87,20 @@ export class EmailsService {
     return { filename, content: emlContent };
   }
 
-  async delete(id: string, user: any) {
-    await this.findOne(id, user); // Perform lookup & auth check
+  async delete(id: string, userId: string) {
+    await this.getOwned(id, userId);
     return this.prisma.email.delete({ where: { id } });
   }
 
-  async deleteMany(ids: string[], user: any): Promise<{ count: number }> {
-    // Verify ownership of all emails first
-    for (const id of ids) {
-      await this.findOne(id, user);
+  async deleteMany(ids: string[], userId: string): Promise<{ count: number }> {
+    // All or nothing: one foreign or unknown ID deletes nothing.
+    const unique = [...new Set(ids)];
+    const where = { id: { in: unique }, alias: { userId } };
+    if (!userId || (await this.prisma.email.count({ where })) !== unique.length) {
+      throw new NotFoundException('Email not found');
     }
 
-    const result = await this.prisma.email.deleteMany({
-      where: { id: { in: ids } },
-    });
-
+    const result = await this.prisma.email.deleteMany({ where });
     return { count: result.count };
   }
 }

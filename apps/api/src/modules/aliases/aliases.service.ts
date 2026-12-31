@@ -1,7 +1,7 @@
-import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
-import { Alias, User } from '@prisma/client';
+import { Alias } from '@prisma/client';
 import * as crypto from 'crypto';
 import { isReservedName } from './reserved-names';
 
@@ -25,11 +25,20 @@ export class AliasesService {
     return crypto.randomBytes(Math.ceil(length / 2)).toString('hex').slice(0, length);
   }
 
-  private requesterId(user: any) {
-    return user?.userId ?? user?.id ?? null;
+  /**
+   * The alias, if it belongs to the user. Anything else is "not found", so that
+   * nobody learns which aliases exist.
+   */
+  async getOwned(aliasId: string, userId: string): Promise<Alias> {
+    // Without an owner to compare with, Prisma would leave the condition out.
+    const alias = userId
+      ? await this.prisma.alias.findFirst({ where: { id: aliasId, userId } })
+      : null;
+    if (!alias) throw new NotFoundException('Alias not found');
+    return alias;
   }
 
-  async create(user: User | null, customSlug?: string): Promise<Alias> {
+  async create(userId: string, customSlug?: string): Promise<Alias> {
     const domain = this.configService.get<string>('DOMAIN');
     let address = '';
 
@@ -61,23 +70,14 @@ export class AliasesService {
       }
     }
 
-    const now = new Date();
-    let expiresAt: Date;
-
-    if (user) {
-      // Registered User: 1 Hour
-      expiresAt = new Date(now.getTime() + 60 * 60 * 1000);
-    } else {
-      // Guest: 1 Hour
-      expiresAt = new Date(now.getTime() + 60 * 60 * 1000);
-    }
+    const expiresAt = new Date(Date.now() + DURATIONS['1hour']);
 
     // Create alias and record in UsedAddress for historical tracking
     const alias = await this.prisma.alias.create({
       data: {
         address,
         expiresAt,
-        userId: this.requesterId(user),
+        userId,
         isActive: true,
         isPaused: false,
       },
@@ -115,24 +115,10 @@ export class AliasesService {
     return { available: true };
   }
 
-  async findAllForUser(user: User): Promise<Alias[]> {
-    const id = this.requesterId(user);
-    return this.prisma.alias.findMany({
-      where: {
-        userId: id,
-        isActive: true,
-      },
-      orderBy: {
-        expiresAt: 'desc',
-      },
-    });
-  }
-
-  async findAllWithUnreadCount(user: User): Promise<(Alias & { unreadCount: number })[]> {
-    const id = this.requesterId(user);
+  async findAllWithUnreadCount(userId: string): Promise<(Alias & { unreadCount: number })[]> {
     const aliases = await this.prisma.alias.findMany({
       where: {
-        userId: id,
+        userId,
         isActive: true,
       },
       include: {
@@ -156,14 +142,8 @@ export class AliasesService {
     })) as (Alias & { unreadCount: number })[];
   }
 
-  async getUnreadCount(id: string, user: any): Promise<{ unreadCount: number }> {
-    const alias = await this.prisma.alias.findUnique({ where: { id } });
-    if (!alias) throw new NotFoundException('Alias not found');
-
-    const requester = this.requesterId(user);
-    if (alias.userId && (!requester || alias.userId !== requester)) {
-      throw new ForbiddenException('You do not own this alias');
-    }
+  async getUnreadCount(id: string, userId: string): Promise<{ unreadCount: number }> {
+    await this.getOwned(id, userId);
 
     const count = await this.prisma.email.count({
       where: { aliasId: id, isRead: false },
@@ -172,15 +152,8 @@ export class AliasesService {
     return { unreadCount: count };
   }
 
-  async extend(id: string, user: any, duration: string = '1hour') {
-    const alias = await this.prisma.alias.findUnique({ where: { id } });
-    if (!alias) throw new NotFoundException('Alias not found');
-
-    // Ownership check
-    const requester = this.requesterId(user);
-    if (alias.userId && (!requester || alias.userId !== requester)) {
-      throw new ForbiddenException('You do not own this alias');
-    }
+  async extend(id: string, userId: string, duration: string = '1hour') {
+    const alias = await this.getOwned(id, userId);
 
     const now = new Date();
     const currentExpiry = alias.expiresAt > now ? alias.expiresAt : now;
@@ -188,43 +161,21 @@ export class AliasesService {
     // Get duration in ms, default to 1 hour
     const durationMs = DURATIONS[duration] || DURATIONS['1hour'];
 
-    // Apply limits based on user type
-    let newExpiresAt: Date;
-    if (user) {
-      // Registered users: add the selected duration
-      newExpiresAt = new Date(currentExpiry.getTime() + durationMs);
-
-      // Cap at 3 months max from now
-      const maxExpiry = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
-      if (newExpiresAt > maxExpiry) {
-        newExpiresAt = maxExpiry;
-      }
-    } else {
-      // Guests: limited to 10min extension, max 1 hour total
-      const maxGuestExpiry = new Date(now.getTime() + 60 * 60 * 1000);
-      newExpiresAt = new Date(currentExpiry.getTime() + 10 * 60 * 1000);
-      if (newExpiresAt > maxGuestExpiry) {
-        newExpiresAt = maxGuestExpiry;
-      }
-    }
+    // Cap at 3 months max from now
+    const maxExpiry = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
+    const extended = new Date(currentExpiry.getTime() + durationMs);
 
     return this.prisma.alias.update({
       where: { id },
       data: {
-        expiresAt: newExpiresAt,
+        expiresAt: extended > maxExpiry ? maxExpiry : extended,
         isActive: true,
       },
     });
   }
 
-  async togglePause(id: string, user: any): Promise<Alias> {
-    const alias = await this.prisma.alias.findUnique({ where: { id } });
-    if (!alias) throw new NotFoundException('Alias not found');
-
-    const requester = this.requesterId(user);
-    if (alias.userId && (!requester || alias.userId !== requester)) {
-      throw new ForbiddenException('You do not own this alias');
-    }
+  async togglePause(id: string, userId: string): Promise<Alias> {
+    const alias = await this.getOwned(id, userId);
 
     return this.prisma.alias.update({
       where: { id },
@@ -232,30 +183,12 @@ export class AliasesService {
     });
   }
 
-  async delete(id: string, user: any) {
-    const alias = await this.prisma.alias.findUnique({ where: { id } });
-    if (!alias) throw new NotFoundException('Alias not found');
-
-    const requester = this.requesterId(user);
-    if (alias.userId && (!requester || alias.userId !== requester)) {
-      throw new ForbiddenException('You do not own this alias');
-    }
+  async delete(id: string, userId: string) {
+    await this.getOwned(id, userId);
 
     return this.prisma.alias.update({
       where: { id },
       data: { isActive: false },
     });
-  }
-
-  async findOne(id: string, user: any) {
-    const alias = await this.prisma.alias.findUnique({ where: { id } });
-    if (!alias) throw new NotFoundException('Alias not found');
-
-    const requester = this.requesterId(user);
-    if (alias.userId && (!requester || alias.userId !== requester)) {
-      throw new ForbiddenException('You do not own this alias');
-    }
-
-    return alias;
   }
 }

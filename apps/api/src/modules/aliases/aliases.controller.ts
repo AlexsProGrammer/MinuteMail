@@ -1,65 +1,59 @@
-import { Controller, Post, Get, Patch, Delete, UseGuards, Request, Body, Param, ParseUUIDPipe } from '@nestjs/common';
+import { Controller, Post, Get, Patch, Delete, Request, Body, Param, ParseUUIDPipe } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { AliasesService } from './aliases.service';
-import { OptionalJwtAuthGuard } from '../auth/optional-jwt.guard';
-import { AuthGuard } from '@nestjs/passport';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { CheckSlugDto } from './dto/check-slug.dto';
 import { CreateAliasDto } from './dto/create-alias.dto';
 import { ExtendAliasDto } from './dto/extend-alias.dto';
+import { AuthenticatedRequest } from '../../common/request-user';
 
 @Controller('aliases')
 export class AliasesController {
   constructor(private readonly aliasesService: AliasesService) {}
 
-  @UseGuards(ThrottlerGuard, OptionalJwtAuthGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post()
-  async create(@Request() req, @Body() createAliasDto: CreateAliasDto) {
-    // req.user will be populated if token is valid, null otherwise
-    return this.aliasesService.create(req.user, createAliasDto.slug);
+  async create(@Request() req: AuthenticatedRequest, @Body() createAliasDto: CreateAliasDto) {
+    return this.aliasesService.create(req.user.id, createAliasDto.slug);
   }
 
-  @UseGuards(AuthGuard('jwt'))
   @Get()
-  async findAll(@Request() req) {
+  async findAll(@Request() req: AuthenticatedRequest) {
     // Returns aliases with unread count
-    return this.aliasesService.findAllWithUnreadCount(req.user);
+    return this.aliasesService.findAllWithUnreadCount(req.user.id);
   }
 
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Get('check/:slug')
-  async checkSlug(@Param('slug') slug: string) {
+  async checkSlug(@Param() { slug }: CheckSlugDto) {
     return this.aliasesService.checkSlugAvailability(slug);
   }
 
-  @UseGuards(OptionalJwtAuthGuard)
   @Patch(':id/extend')
   async extend(
-    @Request() req,
+    @Request() req: AuthenticatedRequest,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() extendDto: ExtendAliasDto,
   ) {
-    return this.aliasesService.extend(id, req.user, extendDto.duration);
+    return this.aliasesService.extend(id, req.user.id, extendDto.duration);
   }
 
-  @UseGuards(OptionalJwtAuthGuard)
   @Patch(':id/pause')
-  async togglePause(@Request() req, @Param('id', ParseUUIDPipe) id: string) {
-    return this.aliasesService.togglePause(id, req.user);
+  async togglePause(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.aliasesService.togglePause(id, req.user.id);
   }
 
-  @UseGuards(OptionalJwtAuthGuard)
   @Get(':id/unread-count')
-  async getUnreadCount(@Request() req, @Param('id', ParseUUIDPipe) id: string) {
-    return this.aliasesService.getUnreadCount(id, req.user);
+  async getUnreadCount(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.aliasesService.getUnreadCount(id, req.user.id);
   }
 
-  @UseGuards(OptionalJwtAuthGuard)
   @Get(':id')
-  async findOne(@Request() req, @Param('id', ParseUUIDPipe) id: string) {
-    return this.aliasesService.findOne(id, req.user);
+  async findOne(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.aliasesService.getOwned(id, req.user.id);
   }
 
-  @UseGuards(OptionalJwtAuthGuard)
   @Delete(':id')
-  async delete(@Request() req, @Param('id', ParseUUIDPipe) id: string) {
-    return this.aliasesService.delete(id, req.user);
+  async delete(@Request() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.aliasesService.delete(id, req.user.id);
   }
 }

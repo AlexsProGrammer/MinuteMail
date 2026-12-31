@@ -1,3 +1,4 @@
+import { Public } from '../../common/public.decorator';
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
@@ -21,6 +22,7 @@ async function check(probe: () => Promise<unknown>): Promise<'ok' | 'issue'> {
   }
 }
 
+@Public()
 @Controller('status')
 export class StatusController {
   constructor(

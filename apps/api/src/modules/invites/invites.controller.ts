@@ -1,5 +1,6 @@
-import { Controller, Get, Post, Delete, Body, Param, UseGuards, Request } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
+import { Controller, Get, Post, Delete, Body, Param, ParseUUIDPipe, Request } from '@nestjs/common';
+import { Public } from '../../common/public.decorator';
+import { TokenDto } from '../../common/token.dto';
 import { InvitesService } from './invites.service';
 import { CreateInviteDto } from './dto/create-invite.dto';
 
@@ -7,27 +8,25 @@ import { CreateInviteDto } from './dto/create-invite.dto';
 export class InvitesController {
   constructor(private invitesService: InvitesService) {}
 
-  @UseGuards(AuthGuard('jwt'))
   @Post()
   async createInvite(@Request() req, @Body() dto: CreateInviteDto) {
-    return this.invitesService.createInvite(req.user.userId, dto.email, dto.expiresInDays);
+    return this.invitesService.createInvite(req.user.id, dto.email, dto.expiresInDays);
   }
 
-  @UseGuards(AuthGuard('jwt'))
   @Get()
   async listInvites(@Request() req) {
-    return this.invitesService.listInvites(req.user.userId);
+    return this.invitesService.listInvites(req.user.id);
   }
 
-  @UseGuards(AuthGuard('jwt'))
   @Delete(':id')
-  async revokeInvite(@Request() req, @Param('id') id: string) {
-    return this.invitesService.revokeInvite(req.user.userId, id);
+  async revokeInvite(@Request() req, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invitesService.revokeInvite(req.user.id, id);
   }
 
   // Public endpoint to validate invite token
+  @Public()
   @Get('validate/:token')
-  async validateToken(@Param('token') token: string) {
+  async validateToken(@Param() { token }: TokenDto) {
     return this.invitesService.validateToken(token);
   }
 }

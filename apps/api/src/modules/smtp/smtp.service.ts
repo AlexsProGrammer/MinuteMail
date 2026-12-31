@@ -103,7 +103,11 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
               });
 
               this.logger.log(`Email saved for alias ${alias.address}`);
-              this.emailsGateway.server.to(`alias:${alias.id}`).emit('email_received', newEmail);
+              // Never the content: the client loads it with a checked request.
+              const { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead } = newEmail;
+              this.emailsGateway.server
+                .to(`alias:${alias.id}`)
+                .emit('email_received', { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead });
             });
 
             await Promise.all(savePromises);

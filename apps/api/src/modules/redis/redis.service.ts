@@ -9,7 +9,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
   constructor(private configService: ConfigService) {}
 
-  onModuleInit() {
+  async onModuleInit() {
     const host = this.configService.get<string>('REDIS_HOST');
     const port = this.configService.get<number>('REDIS_PORT');
 
@@ -23,6 +23,9 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     this.redisClient.on('error', (err) => {
       this.logger.error('Redis connection error', err);
     });
+
+    // The API starts without Redis; ioredis keeps trying to connect.
+    await this.redisClient.connect().catch(() => {});
   }
 
   async onModuleDestroy() {
@@ -35,6 +38,12 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   getClient(): Redis {
+    return this.redisClient;
+  }
+
+  /** Throws while disconnected, instead of queueing commands until Redis is back. */
+  getReadyClient(): Redis {
+    if (this.redisClient.status !== 'ready') throw new Error('Redis is not connected');
     return this.redisClient;
   }
 }

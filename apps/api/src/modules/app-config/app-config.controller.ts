@@ -1,7 +1,9 @@
+import { Public } from '../../common/public.decorator';
 import { Controller, Get } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 // Public settings the client needs before anyone is logged in.
+@Public()
 @Controller('config')
 export class AppConfigController {
   constructor(private configService: ConfigService) {}

@@ -8,7 +8,6 @@ const required = {
   REDIS_HOST: 'localhost',
   REDIS_PORT: '6379',
   REDIS_PASSWORD: 'secret',
-  JWT_SECRET: 'secret',
 };
 
 const validate = (env: Record<string, string>) => envSchema.validate(env, { allowUnknown: true });

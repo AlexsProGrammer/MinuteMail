@@ -11,10 +11,9 @@ export const envSchema = Joi.object({
   REDIS_HOST: Joi.string().required(),
   REDIS_PORT: Joi.number().port().required(),
   REDIS_PASSWORD: Joi.string().required(),
-  JWT_SECRET: Joi.string().required(),
   REGISTER: Joi.boolean().empty('').default(false),
   ADMIN_EMAIL: optional().email({ tlds: false }),
-  ADMIN_PASSWORD: optional().min(10),
+  ADMIN_PASSWORD: optional().min(10).max(72, 'utf8'), // bcrypt ignores the rest
   PORT: port(3010),
   SMTP_PORT: port(2525),
   SMTP_HOST: optional(),

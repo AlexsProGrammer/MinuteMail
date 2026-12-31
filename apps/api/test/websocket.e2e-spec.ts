@@ -1,35 +1,51 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { AddressInfo } from 'net';
-import { io, Socket } from 'socket.io-client';
-import * as request from 'supertest';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
-import { createApp, mailer } from './setup';
+import { Socket } from 'socket.io-client';
+import { call, connectSocket, createApp, createUser, mailer, outcome, TestUser } from './setup';
 
 describe('WebSocket Gateway (E2E)', () => {
   let app: NestExpressApplication;
-  let socket: Socket;
+  let owner: TestUser;
+  const sockets: Socket[] = [];
 
   beforeAll(async () => {
     app = await createApp();
+    owner = await createUser(app);
   });
 
   afterAll(async () => {
-    socket?.close();
+    sockets.forEach((socket) => socket.close());
     await app.close();
   });
 
-  it('should connect to websocket, join room, and receive email event', async () => {
-    const { body: alias } = await request(app.getHttpServer()).post('/api/aliases').expect(201);
-    const { port } = app.getHttpServer().address() as AddressInfo;
+  const connect = async (user: TestUser) => {
+    const socket = connectSocket(app, user.cookie);
+    sockets.push(socket);
+    expect(await outcome(socket)).toBe('connected');
+    return socket;
+  };
 
-    socket = io(`http://localhost:${port}`);
-    await new Promise<void>((resolve) => socket.on('connect', () => resolve()));
-    // The gateway answers with this event once the room is joined.
-    const joined = new Promise((resolve) => socket.once('joined_alias', resolve));
-    socket.emit('join_alias', { aliasId: alias.id });
-    await joined;
+  /** The answer to "join_alias": the event, or the error. */
+  const join = (socket: Socket, aliasId: unknown) =>
+    new Promise<string>((resolve) => {
+      socket.once('joined_alias', () => resolve('joined'));
+      socket.once('exception', (error) => resolve(error.message));
+      socket.emit('join_alias', { aliasId });
+    });
 
-    const received = new Promise<any>((resolve) => socket.on('email_received', resolve));
+  it('announces a new email to its owner, without the content', async () => {
+    const { body: alias } = await call(app, 'post', '/api/aliases', owner).expect(201);
+
+    const socket = await connect(owner);
+    expect(await join(socket, alias.id)).toBe('joined');
+
+    const stranger = await connect(await createUser(app));
+    expect(await join(stranger, alias.id)).toBe('Alias not found');
+    expect(await join(stranger, { not: 'a string' })).toBe('Alias not found');
+    const leaked: unknown[] = [];
+    stranger.on('email_received', (email) => leaked.push(email));
+
+    const received = new Promise<any>((resolve) => socket.once('email_received', resolve));
     await mailer().sendMail({
       from: 'sender@example.com',
       to: alias.address,
@@ -39,6 +55,20 @@ describe('WebSocket Gateway (E2E)', () => {
 
     const email = await received;
     expect(email.subject).toBe('WS Test Subject');
-    expect(email.sender).toContain('sender@example.com');
+    expect(Object.keys(email).sort()).toEqual(
+      ['aliasId', 'id', 'isRead', 'receivedAt', 'sender', 'sizeBytes', 'subject'],
+    );
+    expect(leaked).toEqual([]);
+
+    // After leaving, nothing arrives any more.
+    await new Promise((resolve) => {
+      socket.once('left_alias', resolve);
+      socket.emit('leave_alias', { aliasId: alias.id });
+    });
+    let after = 0;
+    socket.on('email_received', () => after++);
+    await mailer().sendMail({ from: 'sender@example.com', to: alias.address, subject: 'Again', text: 'x' });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(after).toBe(0);
   });
 });
