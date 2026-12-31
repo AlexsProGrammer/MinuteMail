@@ -49,3 +49,33 @@ export interface UserProfile {
 }
 
 export type ExtendDuration = '10min' | '1hour' | '1day' | '1week' | '1month';
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  isActive: boolean;
+  isMasterAdmin: boolean;
+  emailVerified: boolean;
+  createdAt: string;
+  aliasCount: number;
+  emailCount: number;
+  storageBytes: number;
+}
+
+export interface AdminUserPage {
+  items: AdminUser[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AdminOverview {
+  users: number;
+  lockedUsers: number;
+  admins: number;
+  aliases: number;
+  emails: number;
+  storageBytes: number;
+  openInvites: number;
+  services: { database: 'ok' | 'issue'; redis: 'ok' | 'issue'; outgoingMail: boolean };
+}

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Outlet, Link, useNavigate } from 'react-router-dom';
-import { Mail, User as UserIcon, LogOut, Settings } from 'lucide-react';
+import { Mail, User as UserIcon, LogOut, Settings, Shield } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useConfig } from '../context/ConfigContext';
 import Button from './Button';
@@ -36,6 +36,12 @@ const Layout: React.FC = () => {
                   <UserIcon className="h-4 w-4 mr-2" />
                   Dashboard
                 </Link>
+                {user.isMasterAdmin && (
+                  <Link to="/admin" className="flex items-center text-sm font-medium text-slate-600 hover:text-slate-900">
+                    <Shield className="h-4 w-4 mr-2" />
+                    Admin
+                  </Link>
+                )}
                 <Link to="/settings" className="flex items-center text-sm font-medium text-slate-600 hover:text-slate-900">
                   <Settings className="h-4 w-4 mr-2" />
                   Settings

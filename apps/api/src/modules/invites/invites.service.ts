@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailSenderService } from '../email-sender/email-sender.service';
@@ -15,16 +15,6 @@ export class InvitesService {
   ) {}
 
   async createInvite(creatorId: string, email?: string, expiresInDays = 7) {
-    // Verify creator is master admin
-    const creator = await this.prisma.user.findUnique({
-      where: { id: creatorId },
-      select: { isMasterAdmin: true },
-    });
-
-    if (!creator?.isMasterAdmin) {
-      throw new ForbiddenException('Only master admin can create invites');
-    }
-
     if (email) assertNotOwnAddress(email, this.config.get<string>('DOMAIN'));
 
     const token = crypto.randomBytes(32).toString('hex');
@@ -64,17 +54,7 @@ export class InvitesService {
     };
   }
 
-  async listInvites(userId: string) {
-    // Verify user is master admin
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { isMasterAdmin: true },
-    });
-
-    if (!user?.isMasterAdmin) {
-      throw new ForbiddenException('Only master admin can view invites');
-    }
-
+  async listInvites() {
     return this.prisma.inviteToken.findMany({
       orderBy: { createdAt: 'desc' },
       select: {
@@ -83,22 +63,13 @@ export class InvitesService {
         email: true,
         expiresAt: true,
         usedAt: true,
+        emailSent: true,
         createdAt: true,
       },
     });
   }
 
-  async revokeInvite(userId: string, inviteId: string) {
-    // Verify user is master admin
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { isMasterAdmin: true },
-    });
-
-    if (!user?.isMasterAdmin) {
-      throw new ForbiddenException('Only master admin can revoke invites');
-    }
-
+  async revokeInvite(inviteId: string) {
     const invite = await this.prisma.inviteToken.findUnique({
       where: { id: inviteId },
     });

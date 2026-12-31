@@ -15,10 +15,10 @@ export class MasterAdminGuard implements CanActivate {
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { isMasterAdmin: true },
+      select: { isMasterAdmin: true, isActive: true },
     });
 
-    if (!user?.isMasterAdmin) {
+    if (!user?.isMasterAdmin || !user.isActive) {
       throw new ForbiddenException('Master admin privileges required');
     }
 

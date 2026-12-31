@@ -5,14 +5,11 @@ import Input from '../components/Input';
 import api from '../api/axios';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/Card';
 import Button from '../components/Button';
-import CopyButton from '../components/CopyButton';
 import LoadError from '../components/LoadError';
-import toast from 'react-hot-toast';
 import { errorMessage, retryAfter } from '../utils/errors';
-import { UserProfile, Invite } from '../types';
-import { inviteUrl } from '../utils/invite';
+import { UserProfile } from '../types';
 import { MIN_PASSWORD_LENGTH } from '../utils/password';
-import { Settings as SettingsIcon, Key, Mail, Users, Trash2, Plus, Shield, Send, LogOut } from 'lucide-react';
+import { Settings as SettingsIcon, Key, Mail, Shield, Send, LogOut } from 'lucide-react';
 
 const Settings: React.FC = () => {
   const { user, logoutAll } = useAuth();
@@ -44,19 +41,8 @@ const Settings: React.FC = () => {
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
-  // Invites state (for master admin)
-  const [invites, setInvites] = useState<Invite[]>([]);
-  const [isLoadingInvites, setIsLoadingInvites] = useState(true);
-  const [invitesError, setInvitesError] = useState<string | null>(null);
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [isCreatingInvite, setIsCreatingInvite] = useState(false);
-  const [inviteLink, setInviteLink] = useState<string | null>(null);
-
   useEffect(() => {
     fetchProfile();
-    if (user?.isMasterAdmin) {
-      fetchInvites();
-    }
   }, [user]);
 
   // Counts down the waiting time that the server returned.
@@ -82,19 +68,6 @@ const Settings: React.FC = () => {
       setProfileError(errorMessage(error, 'Could not load your profile.'));
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const fetchInvites = async () => {
-    try {
-      const response = await api.get<Invite[]>('/invites');
-      setInvites(response.data);
-      setInvitesError(null);
-    } catch (error) {
-      console.error('Failed to fetch invites', error);
-      setInvitesError(errorMessage(error, 'Could not load the invites.'));
-    } finally {
-      setIsLoadingInvites(false);
     }
   };
 
@@ -194,37 +167,6 @@ const Settings: React.FC = () => {
       await logoutAll();
     } catch {
       setIsLoggingOut(false); // Reported by logoutAll.
-    }
-  };
-
-  const handleCreateInvite = async () => {
-    setIsCreatingInvite(true);
-    try {
-      const response = await api.post<Invite>('/invites', { 
-        email: inviteEmail || undefined,
-        expiresInDays: 7 
-      });
-      setInviteLink(inviteUrl(response.data.token));
-      if (response.data.emailSent === false) {
-        toast.error('The invite email could not be sent. Copy the link and send it yourself.');
-      }
-      setInviteEmail('');
-      fetchInvites();
-    } catch (error) {
-      console.error('Failed to create invite', error);
-      toast.error(errorMessage(error, 'Failed to create the invite.'));
-    } finally {
-      setIsCreatingInvite(false);
-    }
-  };
-
-  const handleRevokeInvite = async (id: string) => {
-    try {
-      await api.delete(`/invites/${id}`);
-      fetchInvites();
-    } catch (error) {
-      console.error('Failed to revoke invite', error);
-      toast.error(errorMessage(error, 'Failed to revoke the invite.'));
     }
   };
 
@@ -461,109 +403,6 @@ const Settings: React.FC = () => {
           </Button>
         </CardContent>
       </Card>
-
-      {/* Admin Section - Only visible to master admin */}
-      {user?.isMasterAdmin && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <Users className="mr-2 h-5 w-5" />
-              Invite Users
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <p className="text-slate-600 text-sm">
-                As master admin, you can invite users even when registration is disabled.
-              </p>
-              
-              <div className="flex space-x-2">
-                <input
-                  type="email"
-                  value={inviteEmail}
-                  onChange={(e) => setInviteEmail(e.target.value)}
-                  className="flex-1 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  placeholder="Optional: Restrict to email"
-                />
-                <Button onClick={handleCreateInvite} isLoading={isCreatingInvite}>
-                  <Plus className="h-4 w-4 mr-1" />
-                  Create Invite
-                </Button>
-              </div>
-
-              {inviteLink && (
-                <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
-                  <p className="text-sm text-green-800 font-medium mb-2">Invite link created:</p>
-                  <div className="flex items-center space-x-2">
-                    <code className="flex-1 text-xs bg-white px-2 py-1 rounded border overflow-hidden text-ellipsis">
-                      {inviteLink}
-                    </code>
-                    <CopyButton text={inviteLink} title="Copy link" />
-                  </div>
-                </div>
-              )}
-
-              {isLoadingInvites ? (
-                <div role="status" aria-label="Loading invites" className="p-4">
-                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600 mx-auto" />
-                </div>
-              ) : invitesError ? (
-                <LoadError message={invitesError} onRetry={fetchInvites} />
-              ) : invites.length === 0 ? (
-                <p className="text-sm text-slate-500">No invites yet.</p>
-              ) : (
-                <div className="border rounded-lg overflow-hidden">
-                  <table className="w-full text-sm">
-                    <thead className="bg-slate-50 border-b">
-                      <tr>
-                        <th className="px-4 py-2 text-left font-medium text-slate-600">Email</th>
-                        <th className="px-4 py-2 text-left font-medium text-slate-600">Status</th>
-                        <th className="px-4 py-2 text-left font-medium text-slate-600">Expires</th>
-                        <th className="px-4 py-2 text-right font-medium text-slate-600">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {invites.map((invite) => (
-                        <tr key={invite.id}>
-                          <td className="px-4 py-2">{invite.email || 'Any'}</td>
-                          <td className="px-4 py-2">
-                            {invite.usedAt ? (
-                              <span className="text-slate-400">Used</span>
-                            ) : new Date(invite.expiresAt) < new Date() ? (
-                              <span className="text-red-600">Expired</span>
-                            ) : (
-                              <span className="text-green-600">Active</span>
-                            )}
-                          </td>
-                          <td className="px-4 py-2 text-slate-600">
-                            {new Date(invite.expiresAt).toLocaleDateString()}
-                          </td>
-                          <td className="px-4 py-2 text-right space-x-1">
-                            {!invite.usedAt && new Date(invite.expiresAt) > new Date() && (
-                              <>
-                                <CopyButton text={inviteUrl(invite.token)} title="Copy link" />
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => handleRevokeInvite(invite.id)}
-                                  title="Revoke"
-                                  className="text-red-600"
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </Button>
-                              </>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 };
