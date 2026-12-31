@@ -26,15 +26,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleDestroy() {
-    await this.redisClient.quit();
-  }
-
-  async getStatus(): Promise<string> {
-    try {
-      await this.redisClient.ping();
-      return 'ok';
-    } catch (error) {
-      return 'issue';
+    // QUIT waits for a connection, which would hang the shutdown if Redis is down.
+    if (this.redisClient.status === 'ready') {
+      await this.redisClient.quit();
+    } else {
+      this.redisClient.disconnect();
     }
   }
 
