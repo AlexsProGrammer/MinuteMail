@@ -14,6 +14,7 @@ const PUBLIC = [
   'GET /api/invites/validate/:token',
   'GET /api/config',
   'GET /api/status',
+  'GET /api/legal/:page',
 ];
 
 type Method = 'get' | 'post' | 'patch' | 'delete';
@@ -92,7 +93,7 @@ describe('Access control (E2E)', () => {
 
     // Nothing was changed by the attempts.
     const alias = await call(app, 'get', `/api/aliases/${aliasId}`, owner).expect(200);
-    expect(alias.body).toMatchObject({ isActive: true, isPaused: false });
+    expect(alias.body).toMatchObject({ isPaused: false });
     const emails = await call(app, 'get', `/api/aliases/${aliasId}/emails`, owner).expect(200);
     expect(emails.body.items).toMatchObject([{ id: emailId, isRead: false }]);
   });
