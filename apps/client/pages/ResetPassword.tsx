@@ -6,11 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Input from '../components/Input';
 import { useAuth } from '../context/AuthContext';
 import { errorMessage } from '../utils/errors';
-import { MIN_PASSWORD_LENGTH, PASSWORD_RULE } from '../utils/password';
+import { MIN_PASSWORD_LENGTH, passwordRule } from '../utils/password';
 import { useTitle } from '../hooks/useTitle';
+import { useTranslation } from 'react-i18next';
 
 const ResetPassword: React.FC = () => {
-  useTitle('New password');
+  const { t } = useTranslation();
+  useTitle(t('reset.title'));
   const [searchParams] = useSearchParams();
   const { refreshUser } = useAuth();
   const token = searchParams.get('token');
@@ -24,11 +26,11 @@ const ResetPassword: React.FC = () => {
     e.preventDefault();
     setError(null);
     if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+      setError(t('common.passwordTooShort', { min: MIN_PASSWORD_LENGTH }));
       return;
     }
     if (password !== confirmation) {
-      setError('Passwords do not match');
+      setError(t('common.passwordsDiffer'));
       return;
     }
     setIsLoading(true);
@@ -38,7 +40,7 @@ const ResetPassword: React.FC = () => {
       // Every session has ended, also one of this browser.
       await refreshUser();
     } catch (err) {
-      setError(errorMessage(err, 'Could not set the password. Please try again.'));
+      setError(errorMessage(err, t('reset.failed')));
     } finally {
       setIsLoading(false);
     }
@@ -48,25 +50,25 @@ const ResetPassword: React.FC = () => {
     <div className="flex items-center justify-center min-h-[60vh]">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle as="h1" className="text-center">Set a New Password</CardTitle>
+          <CardTitle as="h1" className="text-center">{t('reset.heading')}</CardTitle>
         </CardHeader>
         <CardContent>
           {done ? (
             <div className="text-center space-y-3">
-              <p role="status" className="text-sm text-slate-600">
-                Your password is changed. You are logged out on all devices.
+              <p role="status" className="text-sm text-fg-muted">
+                {t('reset.done')}
               </p>
-              <Link to="/login" className="text-blue-600 font-medium underline">Log in</Link>
+              <Link to="/login" className="text-link font-medium underline">{t('common.logIn')}</Link>
             </div>
           ) : !token ? (
-            <p className="text-sm text-slate-600">This link is incomplete.</p>
+            <p className="text-sm text-fg-muted">{t('reset.incomplete')}</p>
           ) : (
             <form className="space-y-4" onSubmit={handleSubmit}>
               <Input
                 id="password"
                 type="password"
-                label="New Password"
-                hint={PASSWORD_RULE}
+                label={t('common.newPassword')}
+                hint={passwordRule()}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -75,14 +77,14 @@ const ResetPassword: React.FC = () => {
               <Input
                 id="confirm-password"
                 type="password"
-                label="Confirm New Password"
+                label={t('common.confirmNewPassword')}
                 autoComplete="new-password"
                 value={confirmation}
                 onChange={(e) => setConfirmation(e.target.value)}
                 required
               />
-              {error && <div role="alert" className="text-sm text-red-700 font-medium">{error}</div>}
-              <Button type="submit" className="w-full" isLoading={isLoading}>Set Password</Button>
+              {error && <div role="alert" className="text-sm text-danger-fg font-medium">{error}</div>}
+              <Button type="submit" className="w-full" isLoading={isLoading}>{t('reset.submit')}</Button>
             </form>
           )}
         </CardContent>

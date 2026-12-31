@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import api from '../api/axios';
 import Button from '../components/Button';
 import { setServerTime } from '../utils/time';
+import { useTranslation } from 'react-i18next';
 
 // Settings of this installation, read from the API so that one build works everywhere.
 export interface AppConfig {
@@ -28,6 +29,7 @@ const ConfigContext = createContext<AppConfig>({
 });
 
 export const ConfigProvider = ({ children }: { children: ReactNode }) => {
+  const { t } = useTranslation();
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -50,8 +52,8 @@ export const ConfigProvider = ({ children }: { children: ReactNode }) => {
   if (failed) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen space-y-4 px-4 text-center">
-        <p className="text-slate-600">The server cannot be reached.</p>
-        <Button onClick={loadConfig}>Try again</Button>
+        <p className="text-fg-muted">{t('common.serverUnreachable')}</p>
+        <Button onClick={loadConfig}>{t('common.tryAgain')}</Button>
       </div>
     );
   }

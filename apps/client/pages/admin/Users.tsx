@@ -12,10 +12,12 @@ import { AdminUser, AdminUserPage } from '../../types';
 import { errorMessage } from '../../utils/errors';
 import { formatBytes } from '../../utils/format';
 import Spinner from '../../components/Spinner';
+import { Trans, useTranslation } from 'react-i18next';
 
 const PAGE_SIZE = 25;
 
 const Users: React.FC = () => {
+  const { t } = useTranslation();
   const { user: me } = useAuth();
   const { mailEnabled } = useConfig();
   const [data, setData] = useState<AdminUserPage | null>(null);
@@ -33,9 +35,9 @@ const Users: React.FC = () => {
       setData(response.data);
       setError(null);
     } catch (err) {
-      setError(errorMessage(err, 'Could not load the users.'));
+      setError(errorMessage(err, t('users.loadFailed')));
     }
-  }, [search, page]);
+  }, [search, page, t]);
 
   useEffect(() => {
     load();
@@ -48,7 +50,7 @@ const Users: React.FC = () => {
       toast.success(done);
       await load();
     } catch (err) {
-      toast.error(errorMessage(err, 'That did not work.'));
+      toast.error(errorMessage(err, t('users.failed')));
     } finally {
       setBusy(null);
     }
@@ -67,36 +69,36 @@ const Users: React.FC = () => {
             <Button
               {...props}
               onClick={() =>
-                update(user, { isActive: !user.isActive }, user.isActive ? 'Account locked.' : 'Account unlocked.')
+                update(user, { isActive: !user.isActive }, user.isActive ? t('users.locked') : t('users.unlocked'))
               }
             >
-              {user.isActive ? 'Lock' : 'Unlock'}
+              {user.isActive ? t('users.lock') : t('users.unlock')}
             </Button>
             <Button
               {...props}
               onClick={() =>
-                update(user, { isMasterAdmin: !user.isMasterAdmin }, user.isMasterAdmin ? 'Admin removed.' : 'Admin added.')
+                update(user, { isMasterAdmin: !user.isMasterAdmin }, user.isMasterAdmin ? t('users.adminRemoved') : t('users.adminAdded'))
               }
             >
-              {user.isMasterAdmin ? 'Remove admin' : 'Make admin'}
+              {user.isMasterAdmin ? t('users.removeAdmin') : t('users.makeAdmin')}
             </Button>
             <Button {...props} onClick={() => setDeleting(user)}>
-              Delete
+              {t('common.delete')}
             </Button>
           </>
         )}
         <Button
           {...props}
-          onClick={() => run(user, () => api.post(`/admin/users/${user.id}/end-sessions`), 'Sessions ended.')}
+          onClick={() => run(user, () => api.post(`/admin/users/${user.id}/end-sessions`), t('users.sessionsEnded'))}
         >
-          End sessions
+          {t('users.endSessions')}
         </Button>
         {mailEnabled && user.isActive && (
           <Button
             {...props}
-            onClick={() => run(user, () => api.post(`/admin/users/${user.id}/reset-link`), 'Reset link sent.')}
+            onClick={() => run(user, () => api.post(`/admin/users/${user.id}/reset-link`), t('users.resetSent'))}
           >
-            Send reset link
+            {t('users.sendReset')}
           </Button>
         )}
       </div>
@@ -111,7 +113,7 @@ const Users: React.FC = () => {
         <Input
           id="user-search"
           type="search"
-          label="Search by email"
+          label={t('users.search')}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);
@@ -119,26 +121,25 @@ const Users: React.FC = () => {
           }}
         />
         {!mailEnabled && (
-          <p className="text-sm text-slate-600">
-            This server sends no email. To reset a password, run{' '}
-            <code className="break-all">pnpm --filter api admin:reset-link &lt;email&gt;</code> on the server.
+          <p className="text-sm text-fg-muted">
+            <Trans i18nKey="users.noMail" components={{ 1: <code className="break-all" /> }} />
           </p>
         )}
         {error ? (
           <LoadError message={error} onRetry={load} />
         ) : !data ? (
-          <Spinner label="Loading users" />
+          <Spinner label={t('users.loading')} />
         ) : (
           <>
             <div className="border rounded-lg overflow-x-auto">
               <table className="stacked w-full text-sm">
-                <thead className="bg-slate-50 border-b text-left text-slate-600">
+                <thead className="bg-page border-b text-left text-fg-muted">
                   <tr>
-                    <th className="px-4 py-2 font-medium">Account</th>
-                    <th className="px-4 py-2 font-medium">Aliases</th>
-                    <th className="px-4 py-2 font-medium">Emails</th>
-                    <th className="px-4 py-2 font-medium">Storage</th>
-                    <th className="px-4 py-2 font-medium text-right">Actions</th>
+                    <th className="px-4 py-2 font-medium">{t('users.account')}</th>
+                    <th className="px-4 py-2 font-medium">{t('users.aliases')}</th>
+                    <th className="px-4 py-2 font-medium">{t('users.emails')}</th>
+                    <th className="px-4 py-2 font-medium">{t('users.storage')}</th>
+                    <th className="px-4 py-2 font-medium text-right">{t('invites.actions')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -146,34 +147,34 @@ const Users: React.FC = () => {
                     <tr key={user.id}>
                       <td className="px-4 py-2">
                         <div className="font-medium break-all">{user.email}</div>
-                        <div className="text-xs text-slate-500">
+                        <div className="text-xs text-fg-muted">
                           {[
-                            user.isMasterAdmin && 'Admin',
-                            !user.isActive && 'Locked',
-                            user.emailVerified ? 'Verified' : 'Not verified',
+                            user.isMasterAdmin && t('users.admin'),
+                            !user.isActive && t('users.lockedBadge'),
+                            user.emailVerified ? t('users.verified') : t('users.notVerified'),
                           ]
                             .filter(Boolean)
                             .join(' · ')}
                         </div>
                       </td>
-                      <td data-label="Aliases" className="px-4 py-2">{user.aliasCount}</td>
-                      <td data-label="Emails" className="px-4 py-2">{user.emailCount}</td>
-                      <td data-label="Storage" className="px-4 py-2 whitespace-nowrap">{formatBytes(user.storageBytes)}</td>
+                      <td data-label={t('users.aliases')} className="px-4 py-2">{user.aliasCount}</td>
+                      <td data-label={t('users.emails')} className="px-4 py-2">{user.emailCount}</td>
+                      <td data-label={t('users.storage')} className="px-4 py-2 whitespace-nowrap">{formatBytes(user.storageBytes)}</td>
                       <td className="px-4 py-2">{actions(user)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-              <span>{data.total} accounts</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-fg-muted">
+              <span>{t('users.count', { count: data.total })}</span>
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="ghost" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                  Previous
+                  {t('users.previous')}
                 </Button>
-                <span>Page {page} of {pages}</span>
+                <span>{t('users.page', { page, pages })}</span>
                 <Button size="sm" variant="ghost" disabled={page >= pages} onClick={() => setPage(page + 1)}>
-                  Next
+                  {t('users.next')}
                 </Button>
               </div>
             </div>
@@ -183,28 +184,27 @@ const Users: React.FC = () => {
       <Modal
         isOpen={!!deleting}
         onClose={() => setDeleting(null)}
-        title="Delete account"
+        title={t('users.deleteTitle')}
         footer={
           <>
             <Button variant="ghost" onClick={() => setDeleting(null)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="danger"
               onClick={() => {
                 const user = deleting!;
                 setDeleting(null);
-                run(user, () => api.delete(`/admin/users/${user.id}`), 'Account deleted.');
+                run(user, () => api.delete(`/admin/users/${user.id}`), t('users.deleted'));
               }}
             >
-              Delete account
+              {t('users.deleteTitle')}
             </Button>
           </>
         }
       >
-        <p className="text-slate-600 break-all">
-          Delete {deleting?.email} with all its addresses and emails? This cannot be undone. The addresses
-          cannot be used again.
+        <p className="text-fg-muted break-all">
+          {t('users.deleteText', { email: deleting?.email })}
         </p>
       </Modal>
     </Card>

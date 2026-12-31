@@ -4,6 +4,7 @@ import { Copy } from 'lucide-react';
 import Button from './Button';
 import { copyText } from '../utils/clipboard';
 import { cn } from '../utils/cn';
+import { Trans, useTranslation } from 'react-i18next';
 
 interface CopyCodeButtonProps {
   code: string;
@@ -13,14 +14,15 @@ interface CopyCodeButtonProps {
 
 /** One click copies the code of a verification email. */
 const CopyCodeButton: React.FC<CopyCodeButtonProps> = ({ code, onCopied, className }) => {
+  const { t } = useTranslation();
   const copy = async () => {
     try {
       await copyText(code);
     } catch {
-      toast.error('Failed to copy');
+      toast.error(t('copy.failed'));
       return;
     }
-    toast.success('Code copied');
+    toast.success(t('copy.codeDone'));
     onCopied?.();
   };
 
@@ -33,7 +35,7 @@ const CopyCodeButton: React.FC<CopyCodeButtonProps> = ({ code, onCopied, classNa
     >
       <Copy className="h-4 w-4 mr-1.5 shrink-0" aria-hidden />
       <span>
-        Copy <span className="font-mono tracking-wide">{code}</span>
+        <Trans i18nKey="copy.code" values={{ code }} components={{ 1: <span className="font-mono tracking-wide" /> }} />
       </span>
     </Button>
   );

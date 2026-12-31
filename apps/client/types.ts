@@ -3,6 +3,8 @@ export interface User {
   email: string;
   isMasterAdmin?: boolean;
   emailVerified?: boolean;
+  /** Chosen in the settings; null follows the browser. */
+  language?: 'en' | 'de' | null;
 }
 
 export interface Alias {

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { SHORTCUT_KEYS } from '../hooks/useShortcuts';
+import { useTranslation } from 'react-i18next';
 
 // Never add "allow-scripts": together with "allow-same-origin", an email could
 // remove its own sandbox and act as the logged-in user.
@@ -20,6 +21,7 @@ interface EmailFrameProps {
 }
 
 const EmailFrame: React.FC<EmailFrameProps> = ({ srcDoc, onLink }) => {
+  const { t } = useTranslation();
   const stopListening = useRef<() => void>(() => {});
   const onLinkRef = useRef(onLink);
   useEffect(() => {
@@ -68,11 +70,13 @@ const EmailFrame: React.FC<EmailFrameProps> = ({ srcDoc, onLink }) => {
     <iframe
       // A new frame for a new document: changing "srcDoc" would add to the history.
       key={srcDoc}
-      title="Email content"
+      title={t('viewer.frame')}
       sandbox={EMAIL_SANDBOX}
       referrerPolicy="no-referrer"
       srcDoc={srcDoc}
       onLoad={handleLoad}
+      // Stays white in dark mode: the colours of an email are its sender's.
+      style={{ colorScheme: 'light' }}
       className="block h-full w-full border-0 bg-white"
     />
   );

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Pencil } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 export const NOTE_MAX = 60;
 
@@ -10,6 +11,7 @@ interface NoteEditorProps {
 
 /** The note above an address, edited where it stands. */
 const NoteEditor: React.FC<NoteEditorProps> = ({ note, onSave }) => {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState<string | null>(null);
   // Enter and Escape close the field, which may also report that it lost the focus.
   const open = useRef(false);
@@ -25,8 +27,8 @@ const NoteEditor: React.FC<NoteEditorProps> = ({ note, onSave }) => {
     return (
       <input
         autoFocus
-        aria-label="Note"
-        placeholder="What is this for?"
+        aria-label={t('common.note')}
+        placeholder={t('common.notePlaceholder')}
         maxLength={NOTE_MAX}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
@@ -35,7 +37,7 @@ const NoteEditor: React.FC<NoteEditorProps> = ({ note, onSave }) => {
           if (e.key === 'Enter') finish(true);
           if (e.key === 'Escape') finish(false);
         }}
-        className="block w-full max-w-xs rounded border border-slate-400 px-2 py-0.5 text-xs font-normal"
+        className="block w-full max-w-xs rounded border border-field px-2 py-0.5 text-xs font-normal"
       />
     );
   }
@@ -43,14 +45,14 @@ const NoteEditor: React.FC<NoteEditorProps> = ({ note, onSave }) => {
   return (
     <button
       type="button"
-      title={note ? 'Edit note' : 'Add note'}
+      title={note ? t('alias.editNote') : t('alias.addNote')}
       onClick={() => {
         open.current = true;
         setDraft(note ?? '');
       }}
-      className="flex items-center gap-1 text-xs font-normal text-slate-500 hover:text-blue-600 text-left break-all"
+      className="flex items-center gap-1 text-xs font-normal text-fg-muted hover:text-link text-left break-all"
     >
-      {note || <span className="text-slate-500">Add note</span>}
+      {note || <span className="text-fg-muted">{t('alias.addNote')}</span>}
       <Pencil className="h-3 w-3 shrink-0" aria-hidden />
     </button>
   );

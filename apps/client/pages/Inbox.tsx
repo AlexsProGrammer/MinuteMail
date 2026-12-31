@@ -24,6 +24,7 @@ import { useShortcuts } from '../hooks/useShortcuts';
 import ShortcutsDialog from '../components/ShortcutsDialog';
 import { useTitle } from '../hooks/useTitle';
 import { cn } from '../utils/cn';
+import { useTranslation } from 'react-i18next';
 
 /** From this many emails on, deleting asks first. */
 const CONFIRM_FROM = 10;
@@ -31,6 +32,7 @@ const UNDO_TOAST_MS = 8000;
 const CODE_TOAST_MS = 20_000;
 
 const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, emailId }) => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const listUrl = `/inbox/${aliasId}`;
@@ -51,7 +53,7 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
     toast(
       (shown) => (
         <span className="flex items-center gap-3">
-          <span className="min-w-0 break-words">New code from {senderName(email.sender)}</span>
+          <span className="min-w-0 break-words">{t('inbox.newCode', { name: senderName(email.sender) })}</span>
           <CopyCodeButton
             code={email.code!}
             onCopied={() => {
@@ -98,7 +100,7 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
       : (find(`[data-email-id="${from}"] [data-open]`) ?? find('[data-email-id] [data-open]'));
     target?.focus({ preventScroll: true });
   }, [emailId, open?.email]);
-  useTitle(inbox.isMissing ? 'Address not found' : alias?.address.split('@')[0]);
+  useTitle(inbox.isMissing ? t('inbox.notFound') : alias?.address.split('@')[0]);
 
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   // "requestDelete" is declared below; the keys act only after the render.
@@ -113,10 +115,10 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
   if (inbox.isMissing) {
     return (
       <div className="flex flex-col items-center space-y-4 py-16 text-center">
-        <h1 className="text-2xl font-bold text-slate-900">This address does not exist</h1>
-        <p className="text-slate-600">It may have been removed, or it belongs to another account.</p>
-        <Link to="/dashboard" className="font-medium text-blue-600 underline">
-          Go to the dashboard
+        <h1 className="text-2xl font-bold text-fg">{t('inbox.missing')}</h1>
+        <p className="text-fg-muted">{t('inbox.missingText')}</p>
+        <Link to="/dashboard" className="font-medium text-link underline">
+          {t('inbox.toDashboard')}
         </Link>
       </div>
     );
@@ -128,7 +130,7 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
     toast(
       (shown) => (
         <span className="flex items-center gap-3">
-          {deleted.length === 1 ? 'Email deleted' : `${deleted.length} emails deleted`}
+          {t('inbox.deleted', { count: deleted.length })}
           <Button
             variant="outline"
             size="sm"
@@ -137,7 +139,7 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
               inbox.undoDelete(deleted);
             }}
           >
-            Undo
+            {t('inbox.undo')}
           </Button>
         </span>
       ),
@@ -156,7 +158,7 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
       const { data } = await api.post<Alias>('/aliases', {});
       navigate(`/inbox/${data.id}`);
     } catch (error) {
-      toast.error(errorMessage(error, 'Failed to create alias'));
+      toast.error(errorMessage(error, t('alias.createFailed')));
       setIsCreating(false);
     }
   };
@@ -164,7 +166,7 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
   const downloadSelected = async () => {
     const ids = [...inbox.selectedIds];
     if (ids.length > MAX_BULK) {
-      toast.error(`Select at most ${MAX_BULK} emails to download.`);
+      toast.error(t('inbox.downloadMax', { max: MAX_BULK }));
       return;
     }
     setIsDownloading(true);
@@ -172,7 +174,7 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
       const { data } = await api.post<Blob>('/emails/download', { ids }, { responseType: 'blob' });
       saveFile(data, 'emails.zip');
     } catch (error) {
-      toast.error(errorMessage(error, 'Could not download the emails.'));
+      toast.error(errorMessage(error, t('inbox.downloadFailed')));
     } finally {
       setIsDownloading(false);
     }
@@ -180,7 +182,7 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
 
   if (!alias && inbox.isLoading) {
     return (
-      <Spinner label="Loading inbox" className="items-center h-64" />
+      <Spinner label={t('inbox.loading')} className="items-center h-64" />
     );
   }
 
@@ -284,11 +286,11 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
       <Modal
         isOpen={!!confirmIds}
         onClose={() => setConfirmIds(null)}
-        title="Delete Emails"
+        title={t('inbox.deleteTitle')}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirmIds(null)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button
               variant="danger"
@@ -297,12 +299,12 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
                 setConfirmIds(null);
               }}
             >
-              Delete {confirmIds?.length} emails
+              {t('inbox.deleteButton', { count: confirmIds?.length })}
             </Button>
           </>
         }
       >
-        <p className="text-slate-600">Do you want to delete {confirmIds?.length} emails?</p>
+        <p className="text-fg-muted">{t('inbox.deleteQuestion', { count: confirmIds?.length })}</p>
       </Modal>
     </div>
   );

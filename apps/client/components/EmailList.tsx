@@ -10,9 +10,7 @@ import EmptyState from './EmptyState';
 import Spinner from './Spinner';
 import { parseSender } from '../utils/sender';
 import dayjs from 'dayjs';
-import relativeTime from 'dayjs/plugin/relativeTime';
-
-dayjs.extend(relativeTime);
+import { useTranslation } from 'react-i18next';
 
 interface EmailListProps {
   emails: Email[];
@@ -70,11 +68,14 @@ const Checkbox: React.FC<{
   );
 };
 
-const Header = () => (
-  <div className="p-4 border-b bg-slate-50/50">
-    <h2 className="font-semibold text-sm uppercase tracking-wider text-slate-600">Messages</h2>
-  </div>
-);
+const Header = () => {
+  const { t } = useTranslation();
+  return (
+    <div className="p-4 border-b bg-page/50">
+      <h2 className="font-semibold text-sm uppercase tracking-wider text-fg-muted">{t('list.messages')}</h2>
+    </div>
+  );
+};
 
 /** New entries on top must not move what a scrolled list shows. */
 function useStableScroll(emails: Email[]) {
@@ -113,6 +114,7 @@ const EmailList: React.FC<EmailListProps> = ({
   error,
   onRetry,
 }) => {
+  const { t } = useTranslation();
   const allSelected = emails.length > 0 && selectedIds.size === emails.length;
   const someSelected = selectedIds.size > 0 && selectedIds.size < emails.length;
   const scrollRef = useStableScroll(emails);
@@ -122,7 +124,7 @@ const EmailList: React.FC<EmailListProps> = ({
     return (
       <div className="flex flex-col h-full min-h-0">
         <Header />
-        <Spinner label="Loading messages" className="flex-1 items-center p-8" />
+        <Spinner label={t('list.loading')} className="flex-1 items-center p-8" />
       </div>
     );
   }
@@ -142,8 +144,8 @@ const EmailList: React.FC<EmailListProps> = ({
     return (
       <div className="flex flex-col h-full min-h-0">
         <Header />
-        <EmptyState icon={Mail} title="No matching emails" className="flex-1 justify-center">
-          <p className="text-xs mt-1">Change the search or the filters</p>
+        <EmptyState icon={Mail} title={t('list.noMatch')} className="flex-1 justify-center">
+          <p className="text-xs mt-1">{t('list.changeSearch')}</p>
         </EmptyState>
       </div>
     );
@@ -153,8 +155,8 @@ const EmailList: React.FC<EmailListProps> = ({
     return (
       <div className="flex flex-col h-full min-h-0">
         <Header />
-        <EmptyState icon={Mail} title="Waiting for emails..." className="flex-1 justify-center">
-          <p className="text-xs mt-1">New emails will appear here</p>
+        <EmptyState icon={Mail} title={t('list.waiting')} className="flex-1 justify-center">
+          <p className="text-xs mt-1">{t('list.willAppear')}</p>
         </EmptyState>
       </div>
     );
@@ -163,41 +165,41 @@ const EmailList: React.FC<EmailListProps> = ({
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Header with select all */}
-      <div className="p-2 border-b bg-slate-50/50 flex items-center gap-2">
+      <div className="p-2 border-b bg-page/50 flex items-center gap-2">
         <Checkbox
-          label={hasMore ? 'Select all loaded messages' : 'Select all messages'}
+          label={hasMore ? t('list.selectAllLoaded') : t('list.selectAll')}
           checked={allSelected}
           indeterminate={someSelected}
           onChange={() => onSelectAll(!allSelected)}
         />
-        <h2 className="sr-only">Messages</h2>
-        <span className="text-sm text-slate-600">
+        <h2 className="sr-only">{t('list.messages')}</h2>
+        <span className="text-sm text-fg-muted">
           {selectedIds.size === 0
-            ? `${emails.length}${hasMore ? '+' : ''} messages`
+            ? t(hasMore ? 'list.countMore' : 'list.count', { count: emails.length })
             : allSelected && hasMore
-              ? `All ${selectedIds.size} loaded selected`
-              : `${selectedIds.size} selected`}
+              ? t('list.allSelected', { count: selectedIds.size })
+              : t('list.selected', { count: selectedIds.size })}
         </span>
       </div>
 
       {/* The list is from before the failed refresh */}
       {error && (
-        <div role="alert" className="flex items-center justify-between px-3 py-2 text-xs bg-red-50 text-red-700">
+        <div role="alert" className="flex items-center justify-between px-3 py-2 text-xs bg-red-50 text-danger-fg">
           <span>{error}</span>
-          <button onClick={onRetry} className="font-medium underline ml-2">Try again</button>
+          <button onClick={onRetry} className="font-medium underline ml-2">{t('common.tryAgain')}</button>
         </div>
       )}
 
       {/* Email list */}
       <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto [overflow-anchor:none]">
-        <ul aria-label="Messages" className="divide-y divide-slate-100">
+        <ul aria-label={t('list.messages')} className="divide-y divide-line-soft">
           {emails.map((email) => {
             const isSelected = selectedIds.has(email.id);
             const isActive = activeEmailId === email.id;
             const isUnread = !email.isRead;
             const sender = parseSender(email.sender);
             const from = sender.name || sender.address;
-            const subject = email.subject || '(no subject)';
+            const subject = email.subject || t('common.noSubject');
 
             return (
               <li
@@ -205,14 +207,14 @@ const EmailList: React.FC<EmailListProps> = ({
                 data-email-id={email.id}
                 className={cn(
                   'group flex items-start gap-1 px-2 transition-colors',
-                  isActive ? 'bg-blue-50' : 'hover:bg-slate-50',
+                  isActive ? 'bg-blue-50' : 'hover:bg-page',
                   isUnread && 'bg-blue-50/30',
                   freshIds?.has(email.id) && 'animate-in fade-in duration-700',
                 )}
               >
                 <div className="pt-2">
                   <Checkbox
-                    label={`Select message from ${from}: ${subject}`}
+                    label={t('list.select', { from, subject })}
                     checked={isSelected}
                     onChange={(checked) => onSelect(email.id, checked)}
                   />
@@ -228,35 +230,35 @@ const EmailList: React.FC<EmailListProps> = ({
                 >
                   <span className="shrink-0 mt-0.5">
                     {isUnread ? (
-                      <Mail className="h-4 w-4 text-blue-600" role="img" aria-label="Unread" />
+                      <Mail className="h-4 w-4 text-link" role="img" aria-label={t('common.unread')} />
                     ) : (
-                      <MailOpen className="h-4 w-4 text-slate-500" aria-hidden />
+                      <MailOpen className="h-4 w-4 text-fg-muted" aria-hidden />
                     )}
                   </span>
                   <span className="block flex-1 min-w-0">
                     <span className="flex items-baseline justify-between mb-0.5 max-sm:flex-col max-sm:items-stretch">
                       <span
-                        className={cn('text-sm truncate', isUnread ? 'font-semibold text-slate-900' : 'text-slate-700')}
+                        className={cn('text-sm truncate', isUnread ? 'font-semibold text-fg' : 'text-fg-soft')}
                       >
                         {from}
                       </span>
-                      <span className="text-xs text-slate-600 sm:ml-2 shrink-0">
+                      <span className="text-xs text-fg-muted sm:ml-2 shrink-0">
                         {dayjs(email.receivedAt).fromNow()}
                       </span>
                     </span>
                     <span
                       data-subject
-                      className={cn('block text-sm truncate', isUnread ? 'text-slate-800' : 'text-slate-600')}
+                      className={cn('block text-sm truncate', isUnread ? 'text-fg' : 'text-fg-muted')}
                     >
                       {subject}
                     </span>
-                    <span className="flex items-center gap-2 text-xs text-slate-600">
+                    <span className="flex items-center gap-2 text-xs text-fg-muted">
                       {(email.sizeBytes ?? 0) > 0 && <span>{formatBytes(email.sizeBytes!)}</span>}
                       {!!email.attachmentCount && (
                         <span className="flex items-center gap-0.5">
                           <Paperclip className="h-3 w-3" aria-hidden />
                           {email.attachmentCount}
-                          <span className="sr-only">{email.attachmentCount === 1 ? 'attachment' : 'attachments'}</span>
+                          <span className="sr-only">{t('list.attachment', { count: email.attachmentCount })}</span>
                         </span>
                       )}
                     </span>
@@ -272,18 +274,18 @@ const EmailList: React.FC<EmailListProps> = ({
                   <a
                     href={`/api/emails/${email.id}/download`}
                     download
-                    className="p-1.5 rounded hover:bg-slate-200 text-slate-500 hover:text-slate-700 flex items-center justify-center max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                    title="Download"
-                    aria-label={`Download: ${subject}`}
+                    className="p-1.5 rounded hover:bg-strong text-fg-muted hover:text-fg-soft flex items-center justify-center max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                    title={t('common.download')}
+                    aria-label={t('list.downloadOf', { subject })}
                   >
                     <Download className="h-4 w-4" aria-hidden />
                   </a>
                   <button
                     type="button"
                     onClick={() => onDelete(email.id)}
-                    className="p-1.5 rounded hover:bg-red-100 text-slate-500 hover:text-red-700 flex items-center justify-center"
-                    title="Delete"
-                    aria-label={`Delete: ${subject}`}
+                    className="p-1.5 rounded hover:bg-red-100 text-fg-muted hover:text-danger-fg flex items-center justify-center"
+                    title={t('common.delete')}
+                    aria-label={t('list.deleteOf', { subject })}
                   >
                     <Trash2 className="h-4 w-4" aria-hidden />
                   </button>
@@ -295,7 +297,7 @@ const EmailList: React.FC<EmailListProps> = ({
         {hasMore && (
           <div className="p-3 text-center">
             <Button variant="outline" size="sm" onClick={onLoadMore} isLoading={isLoadingMore}>
-              Load more
+              {t('common.loadMore')}
             </Button>
           </div>
         )}

@@ -27,17 +27,19 @@ import { useLiveFallback } from '../hooks/useLiveFallback';
 import AliasRow from '../components/AliasRow';
 import { isExpired, now } from '../utils/time';
 import { useTitle } from '../hooks/useTitle';
+import i18n from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 const createdAt = (alias: Alias) => (alias.createdAt ? new Date(alias.createdAt).getTime() : 0);
 const newestFirst = (a: Alias, b: Alias) => createdAt(b) - createdAt(a);
 const SORTS = {
-  newest: { label: 'Newest', compare: newestFirst },
+  newest: { label: 'dashboard.sortNewest', compare: newestFirst },
   expiring: {
-    label: 'Expiring soon',
+    label: 'dashboard.sortExpiring',
     compare: (a: Alias, b: Alias) => new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime(),
   },
   unread: {
-    label: 'Unread',
+    label: 'common.unread',
     compare: (a: Alias, b: Alias) => (b.unreadCount ?? 0) - (a.unreadCount ?? 0) || newestFirst(a, b),
   },
 };
@@ -49,7 +51,8 @@ const storedSort = (): Sort => {
 };
 
 const Dashboard: React.FC = () => {
-  useTitle('Dashboard');
+  const { t } = useTranslation();
+  useTitle(t('common.dashboard'));
   const isPhone = useMediaQuery('(max-width: 639px)');
   const { aliasGraceHours, maxAliases } = useConfig();
   // Renders again when a timer runs out.
@@ -101,7 +104,7 @@ const Dashboard: React.FC = () => {
       setLoadError(null);
     } catch (error) {
       console.error('Failed to fetch aliases', error);
-      const message = errorMessage(error, 'Could not load your aliases.');
+      const message = errorMessage(error, i18n.t('dashboard.loadFailed'));
       // A list that is already shown stays; otherwise the error takes its place.
       setLoadError(message);
       if (showRefresh) toast.error(message);
@@ -175,7 +178,7 @@ const Dashboard: React.FC = () => {
 
   const list = (rows: Alias[]) =>
     isPhone ? (
-      <ul className="divide-y divide-slate-200 border-t border-slate-200">
+      <ul className="divide-y divide-line border-t border-line">
         {rows.map((alias) => (
           <AliasCard key={alias.id} {...item(alias)} />
         ))}
@@ -183,15 +186,15 @@ const Dashboard: React.FC = () => {
     ) : (
       <div className="overflow-x-auto">
         <table className="w-full text-sm text-left">
-          <thead className="text-xs text-slate-600 uppercase bg-slate-50 border-b border-slate-200">
+          <thead className="text-xs text-fg-muted uppercase bg-page border-b border-line">
             <tr>
-              <th className="px-3 lg:px-6 py-3 font-medium">Address</th>
-              <th className="px-3 lg:px-6 py-3 font-medium">Expires</th>
-              <th className="px-3 lg:px-6 py-3 font-medium">Status</th>
-              <th className="px-3 lg:px-6 py-3 font-medium text-right">Actions</th>
+              <th className="px-3 lg:px-6 py-3 font-medium">{t('dashboard.address')}</th>
+              <th className="px-3 lg:px-6 py-3 font-medium">{t('dashboard.expires')}</th>
+              <th className="px-3 lg:px-6 py-3 font-medium">{t('dashboard.status')}</th>
+              <th className="px-3 lg:px-6 py-3 font-medium text-right">{t('dashboard.actions')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line-soft">
             {rows.map((alias) => (
               <AliasRow key={alias.id} {...item(alias)} />
             ))}
@@ -204,16 +207,16 @@ const Dashboard: React.FC = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Dashboard</h1>
-          <p className="text-slate-500">Manage your active email aliases.</p>
+          <h1 className="text-3xl font-bold tracking-tight text-fg">{t('common.dashboard')}</h1>
+          <p className="text-fg-muted">{t('dashboard.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={handleReload} disabled={isRefreshing}>
             <RefreshCw aria-hidden className={`mr-2 h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-            Reload
+            {t('dashboard.reload')}
           </Button>
           <Button onClick={() => setIsCreateModalOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" aria-hidden /> New Alias
+            <Plus className="mr-2 h-4 w-4" aria-hidden /> {t('dashboard.newAlias')}
           </Button>
         </div>
       </div>
@@ -223,17 +226,17 @@ const Dashboard: React.FC = () => {
       <Card>
         <CardHeader className="pb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle>Your Aliases</CardTitle>
-            <label className="text-sm text-slate-500 flex items-center gap-2">
-              Sort by
+            <CardTitle>{t('dashboard.yourAliases')}</CardTitle>
+            <label className="text-sm text-fg-muted flex items-center gap-2">
+              {t('dashboard.sortBy')}
               <select
                 value={sort}
                 onChange={(e) => changeSort(e.target.value as Sort)}
-                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-slate-700"
+                className="rounded-md border border-line-strong bg-surface px-2 py-1 text-fg-soft"
               >
                 {Object.entries(SORTS).map(([value, option]) => (
                   <option key={value} value={value}>
-                    {option.label}
+                    {t(option.label)}
                   </option>
                 ))}
               </select>
@@ -242,35 +245,35 @@ const Dashboard: React.FC = () => {
           {readable.length > 0 && (
             <Input
               type="search"
-              aria-label="Filter by address or note"
-              placeholder="Filter by address or note"
+              aria-label={t('dashboard.filter')}
+              placeholder={t('dashboard.filter')}
               value={filter}
               // Every key would be an entry of the history.
               onChange={(e) => changeParam('filter', e.target.value, true)}
             />
           )}
           {!isLoading && !loadError && (
-            <p className="text-sm text-slate-500">
-              {readable.length} of {maxAliases} addresses
+            <p className="text-sm text-fg-muted">
+              {t('dashboard.count', { used: readable.length, max: maxAliases })}
             </p>
           )}
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
-            <Spinner label="Loading aliases" className="p-8" />
+            <Spinner label={t('dashboard.loading')} className="p-8" />
           ) : loadError && aliases.length === 0 ? (
             <LoadError message={loadError} onRetry={handleReload} />
           ) : needle && active.length === 0 ? (
-            <p className="px-6 pb-6 text-sm text-slate-600">
-              {expired.length > 0 ? 'No active address matches.' : 'No address matches.'}
+            <p className="px-6 pb-6 text-sm text-fg-muted">
+              {expired.length > 0 ? t('dashboard.noActiveMatch') : t('dashboard.noMatch')}
             </p>
           ) : active.length === 0 ? (
-            <EmptyState icon={Clock} title="You don't have any active aliases yet." className="sm:p-12">
+            <EmptyState icon={Clock} title={t('dashboard.empty')} className="sm:p-12">
               <p className="mt-1 mb-6 max-w-md">
-                Create an address, paste it where you would give your own, and read what arrives here.
+                {t('dashboard.emptyText')}
               </p>
               <Button size="lg" onClick={() => setIsCreateModalOpen(true)}>
-                <Plus className="mr-2 h-5 w-5" aria-hidden /> Create your first address
+                <Plus className="mr-2 h-5 w-5" aria-hidden /> {t('dashboard.createFirst')}
               </Button>
             </EmptyState>
           ) : (
@@ -282,10 +285,9 @@ const Dashboard: React.FC = () => {
       {expired.length > 0 && (
         <Card>
           <CardHeader className="pb-4">
-            <CardTitle>Expired</CardTitle>
-            <p className="text-sm text-slate-500">
-              These receive no email. You can still read and restore them until they are deleted,{' '}
-              {aliasGraceHours} hours after they expired.
+            <CardTitle>{t('common.expired')}</CardTitle>
+            <p className="text-sm text-fg-muted">
+              {t('dashboard.expiredText', { hours: aliasGraceHours })}
             </p>
           </CardHeader>
           <CardContent className="p-0">{list(expired)}</CardContent>
@@ -305,23 +307,23 @@ const Dashboard: React.FC = () => {
         isOpen={!!isDeletingId}
         onClose={() => setIsDeletingId(null)}
         keepOpen={actionLoading}
-        title="Delete Alias"
+        title={t('dashboard.deleteTitle')}
         footer={
           <>
             <Button variant="ghost" onClick={() => setIsDeletingId(null)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <Button variant="danger" onClick={handleDeleteAlias} isLoading={actionLoading}>
-              Delete Forever
+              {t('dashboard.deleteForever')}
             </Button>
           </>
         }
       >
-        <p className="text-slate-600">
+        <p className="text-fg-muted">
           {emailCount === undefined
-            ? 'All its emails will be deleted.'
-            : `${emailCount} ${emailCount === 1 ? 'email' : 'emails'} will be deleted.`}{' '}
-          The address cannot be used again.
+            ? t('dashboard.deleteAll')
+            : t('dashboard.deleteCount', { count: emailCount })}{' '}
+          {t('dashboard.noReuse')}
         </p>
       </Modal>
     </div>

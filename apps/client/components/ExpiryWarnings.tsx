@@ -6,6 +6,7 @@ import { Alias } from '../types';
 import { errorMessage } from '../utils/errors';
 import { now, roughly } from '../utils/time';
 import Button from './Button';
+import i18n from '../i18n';
 
 const MINUTE = 60_000;
 /** How long before the end to warn. Addresses of 10 minutes get a shorter notice. */
@@ -35,7 +36,7 @@ const ExpiryWarnings: React.FC = () => {
         aliases.current.set(id, data);
         withdraw(id);
       } catch (error) {
-        toast.error(errorMessage(error, 'Failed to extend time'));
+        toast.error(errorMessage(error, i18n.t('extend.failed')));
       }
     },
     [withdraw],
@@ -54,12 +55,12 @@ const ExpiryWarnings: React.FC = () => {
         (shown) => (
           <span className="flex items-center gap-3">
             <span className="break-all">
-              {alias.address} expires in {roughly(left)}
+              {i18n.t('warnings.expires', { address: alias.address, time: roughly(left) })}
             </span>
             <Button size="sm" variant="outline" onClick={() => extend(alias.id)}>
-              +1 hour
+              {i18n.t('extend.1hour')}
             </Button>
-            <button aria-label="Dismiss warning" onClick={() => toast.dismiss(shown.id)}>
+            <button aria-label={i18n.t('common.dismiss')} onClick={() => toast.dismiss(shown.id)}>
               ×
             </button>
           </span>

@@ -6,15 +6,16 @@ import { useConfig } from '../context/ConfigContext';
 import { ExtendDuration } from '../types';
 import { now } from '../utils/time';
 import Button from './Button';
+import { useTranslation } from 'react-i18next';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
-const OPTIONS: { value: ExtendDuration; label: string; ms: number }[] = [
-  { value: '10min', label: '+10 min', ms: 10 * MINUTE },
-  { value: '1hour', label: '+1 hour', ms: 60 * MINUTE },
-  { value: '1day', label: '+1 day', ms: DAY },
-  { value: '1week', label: '+1 week', ms: 7 * DAY },
-  { value: '1month', label: '+1 month', ms: 30 * DAY },
+const OPTIONS: { value: ExtendDuration; ms: number }[] = [
+  { value: '10min', ms: 10 * MINUTE },
+  { value: '1hour', ms: 60 * MINUTE },
+  { value: '1day', ms: DAY },
+  { value: '1week', ms: 7 * DAY },
+  { value: '1month', ms: 30 * DAY },
 ];
 const WIDTH = 224;
 const HEIGHT = 300;
@@ -30,7 +31,8 @@ interface ExtendMenuProps {
 }
 
 /** The ways to give an address more time, for the dashboard and the inbox. */
-const ExtendMenu: React.FC<ExtendMenuProps> = ({ expiresAt, onExtend, title = 'Extend time', ariaLabel, label }) => {
+const ExtendMenu: React.FC<ExtendMenuProps> = ({ expiresAt, onExtend, title, ariaLabel, label }) => {
+  const { t } = useTranslation();
   // Set while open: where to show the menu. Fixed, so that no table cuts it off.
   const [position, setPosition] = useState<React.CSSProperties | null>(null);
   const { user } = useAuth();
@@ -93,11 +95,11 @@ const ExtendMenu: React.FC<ExtendMenuProps> = ({ expiresAt, onExtend, title = 'E
         variant="ghost"
         size="sm"
         onClick={toggle}
-        title={title}
-        aria-label={ariaLabel ?? (label ? undefined : title)}
+        title={title ?? t('alias.extend')}
+        aria-label={ariaLabel ?? (label ? undefined : (title ?? t('alias.extend')))}
         aria-expanded={!!position}
       >
-        <Clock aria-hidden className={`h-4 w-4 ${label ? 'mr-1.5' : 'text-blue-600'}`} />
+        <Clock aria-hidden className={`h-4 w-4 ${label ? 'mr-1.5' : 'text-link'}`} />
         {label}
         <ChevronDown className="h-3 w-3 ml-1" aria-hidden />
       </Button>
@@ -111,17 +113,17 @@ const ExtendMenu: React.FC<ExtendMenuProps> = ({ expiresAt, onExtend, title = 'E
               if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) setPosition(null);
             }}
             style={{ ...position, width: WIDTH }}
-            className="fixed block text-left bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-20"
+            className="fixed block text-left bg-surface border border-line rounded-lg shadow-lg py-1 z-20"
           >
             {limited ? (
-              <span className="block px-4 py-2 text-xs text-amber-800 border-b border-slate-100">
-                Until your email address is verified, an address lasts 24 hours at most.{' '}
-                <Link to="/settings" className="font-medium underline">Verify now</Link>
+              <span className="block px-4 py-2 text-xs text-warn-fg border-b border-line-soft">
+                {t('common.unverifiedLimit')}{' '}
+                <Link to="/settings" className="font-medium underline">{t('common.verifyNow')}</Link>
               </span>
             ) : (
               OPTIONS.some((option) => tooLong(option.ms)) && (
-                <span className="block px-4 py-2 text-xs text-slate-600 border-b border-slate-100">
-                  An address lasts 90 days from now at most.
+                <span className="block px-4 py-2 text-xs text-fg-muted border-b border-line-soft">
+                  {t('extend.max')}
                 </span>
               )
             )}
@@ -134,9 +136,9 @@ const ExtendMenu: React.FC<ExtendMenuProps> = ({ expiresAt, onExtend, title = 'E
                   onExtend(option.value);
                   closeAndReturn();
                 }}
-                className="block w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 disabled:text-slate-500 disabled:hover:bg-transparent transition-colors"
+                className="block w-full px-4 py-2 text-left text-sm text-fg-soft hover:bg-muted disabled:text-fg-muted disabled:hover:bg-transparent transition-colors"
               >
-                {option.label}
+                {t(`extend.${option.value}`)}
               </button>
             ))}
           </span>

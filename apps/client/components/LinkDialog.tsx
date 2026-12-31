@@ -5,6 +5,7 @@ import CopyButton from './CopyButton';
 import Modal from './Modal';
 import { EmailLink } from './EmailFrame';
 import { describeLink } from '../utils/link-info';
+import { Trans, useTranslation } from 'react-i18next';
 
 interface LinkDialogProps {
   link: EmailLink | null;
@@ -12,13 +13,14 @@ interface LinkDialogProps {
 }
 
 const Warning: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div role="alert" className="flex items-start gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+  <div role="alert" className="flex items-start gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-warn-fg">
     <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
     <p className="min-w-0">{children}</p>
   </div>
 );
 
 const LinkDialog: React.FC<LinkDialogProps> = ({ link, onClose }) => {
+  const { t } = useTranslation();
   const open = () => {
     if (!link) return;
     window.open(link.href, '_blank', 'noopener,noreferrer');
@@ -30,44 +32,49 @@ const LinkDialog: React.FC<LinkDialogProps> = ({ link, onClose }) => {
     <Modal
       isOpen={!!link}
       onClose={onClose}
-      title="Open External Link"
+      title={t('link.title')}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button onClick={open}>
             <ExternalLink className="h-4 w-4 mr-1.5" />
-            Open Link
+            {t('link.open')}
           </Button>
         </>
       }
     >
       {link && info && (
         <div className="space-y-3">
-          <p className="text-slate-700">
-            You are about to open an external link. Be cautious as this could be a phishing attempt.
+          <p className="text-fg-soft">
+            {t('link.intro')}
           </p>
           <div>
-            <p className="break-all font-bold text-slate-900">{info.domain}</p>
-            <div className="mt-1 flex items-start gap-1 rounded bg-slate-100 p-3">
-              <span className="min-w-0 flex-1 max-h-40 overflow-auto break-all font-mono text-sm text-slate-600">
+            <p className="break-all font-bold text-fg">{info.domain}</p>
+            <div className="mt-1 flex items-start gap-1 rounded bg-muted p-3">
+              <span className="min-w-0 flex-1 max-h-40 overflow-auto break-all font-mono text-sm text-fg-muted">
                 {info.address}
               </span>
-              <CopyButton text={info.address} title="Copy link" />
+              <CopyButton text={info.address} title={t('common.copyLink')} />
             </div>
           </div>
           {info.shownDomain && (
             <Warning>
-              The email shows <strong className="break-all">{info.shownDomain}</strong>, but the link leads to{' '}
-              <strong className="break-all">{info.domain}</strong>.
+              <Trans
+                i18nKey="link.mismatch"
+                values={{ shown: info.shownDomain, domain: info.domain }}
+                components={{ 1: <strong className="break-all" />, 3: <strong className="break-all" /> }}
+              />
             </Warning>
           )}
           {info.international && (
             <Warning>
-              This domain uses international characters, which can look like other letters. Its technical spelling is{' '}
-              <strong className="break-all">{info.domain}</strong>; the email writes the address as{' '}
-              <span className="break-all">{link.href}</span>.
+              <Trans
+                i18nKey="link.international"
+                values={{ domain: info.domain, href: link.href }}
+                components={{ 1: <strong className="break-all" />, 3: <span className="break-all" /> }}
+              />
             </Warning>
           )}
         </div>

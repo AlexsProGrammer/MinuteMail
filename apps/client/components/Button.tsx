@@ -16,9 +16,9 @@ export function buttonClasses(
 ) {
   const variants = {
     primary: 'bg-blue-600 text-white hover:bg-blue-700',
-    secondary: 'bg-slate-100 text-slate-900 hover:bg-slate-200',
-    outline: 'border border-slate-300 bg-transparent hover:bg-slate-100 text-slate-700',
-    ghost: 'bg-transparent hover:bg-slate-100 text-slate-700',
+    secondary: 'bg-muted text-fg hover:bg-strong',
+    outline: 'border border-line-strong bg-transparent hover:bg-muted text-fg-soft',
+    ghost: 'bg-transparent hover:bg-muted text-fg-soft',
     danger: 'bg-red-600 text-white hover:bg-red-700',
   };
 

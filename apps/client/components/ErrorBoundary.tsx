@@ -1,5 +1,6 @@
 import React from 'react';
 import Button from './Button';
+import i18n from '../i18n';
 
 interface State {
   failed: boolean;
@@ -18,9 +19,9 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State
 
     return (
       <div role="alert" className="flex flex-col items-center justify-center min-h-screen space-y-4 px-4 text-center">
-        <h1 className="text-2xl font-bold text-slate-900">Something went wrong</h1>
-        <p className="text-slate-600">Reload the page to continue.</p>
-        <Button onClick={() => window.location.reload()}>Reload</Button>
+        <h1 className="text-2xl font-bold text-fg">{i18n.t('boundary.title')}</h1>
+        <p className="text-fg-muted">{i18n.t('boundary.text')}</p>
+        <Button onClick={() => window.location.reload()}>{i18n.t('boundary.reload')}</Button>
       </div>
     );
   }

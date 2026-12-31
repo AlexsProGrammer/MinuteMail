@@ -8,14 +8,17 @@ import { CheckCircle, XCircle } from 'lucide-react';
 import { errorMessage } from '../utils/errors';
 import { useAuth } from '../context/AuthContext';
 import { useTitle } from '../hooks/useTitle';
+import { useTranslation } from 'react-i18next';
 
 const VerifyEmail: React.FC = () => {
-  useTitle('Verify address');
+  const { t } = useTranslation();
+  useTitle(t('verify.title'));
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
-  const [message, setMessage] = useState('');
+  /** Why it failed. */
+  const [message, setMessage] = useState<{ error?: unknown; noToken?: boolean }>({});
 
   const token = searchParams.get('token');
 
@@ -25,7 +28,7 @@ const VerifyEmail: React.FC = () => {
   useEffect(() => {
     if (!token) {
       setStatus('error');
-      setMessage('No verification token provided');
+      setMessage({ noToken: true });
       return;
     }
     if (sent.current === token) return;
@@ -37,11 +40,10 @@ const VerifyEmail: React.FC = () => {
     try {
       await api.post('/auth/verify-email', { token });
       setStatus('success');
-      setMessage('Your email address is confirmed.');
       await refreshUser();
     } catch (error) {
       setStatus('error');
-      setMessage(errorMessage(error, 'Failed to verify email'));
+      setMessage({ error });
     }
   };
 
@@ -51,19 +53,19 @@ const VerifyEmail: React.FC = () => {
         <CardContent className="pt-6 text-center">
           {status === 'loading' && (
             <>
-              <Spinner label="Verifying" className="mb-4" />
-              <h1 className="text-xl font-bold text-slate-800">Verifying your email...</h1>
-              <p className="text-slate-500 mt-2">Please wait while we verify your email address.</p>
+              <Spinner label={t('verify.spinner')} className="mb-4" />
+              <h1 className="text-xl font-bold text-fg">{t('verify.working')}</h1>
+              <p className="text-fg-muted mt-2">{t('verify.wait')}</p>
             </>
           )}
 
           {status === 'success' && (
             <>
               <CheckCircle className="h-12 w-12 text-green-600 mx-auto mb-4" />
-              <h1 className="text-xl font-bold text-slate-800">Email Verified!</h1>
-              <p className="text-slate-500 mt-2">{message}</p>
+              <h1 className="text-xl font-bold text-fg">{t('verify.success')}</h1>
+              <p className="text-fg-muted mt-2">{t('verify.confirmed')}</p>
               <Button className="mt-4" onClick={() => navigate('/dashboard')}>
-                Go to Dashboard
+                {t('verify.toDashboard')}
               </Button>
             </>
           )}
@@ -71,10 +73,10 @@ const VerifyEmail: React.FC = () => {
           {status === 'error' && (
             <>
               <XCircle className="h-12 w-12 text-red-600 mx-auto mb-4" />
-              <h1 className="text-xl font-bold text-slate-800">Verification Failed</h1>
-              <p className="text-slate-500 mt-2">{message}</p>
+              <h1 className="text-xl font-bold text-fg">{t('verify.failedTitle')}</h1>
+              <p className="text-fg-muted mt-2">{message.noToken ? t('verify.noToken') : errorMessage(message.error, t('verify.failed'))}</p>
               <Button variant="outline" className="mt-4" onClick={() => navigate('/')}>
-                Return Home
+                {t('common.returnHome')}
               </Button>
             </>
           )}

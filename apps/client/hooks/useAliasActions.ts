@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { Alias, ExtendDuration } from '../types';
 import { errorMessage } from '../utils/errors';
+import i18n from '../i18n';
 
 /**
  * What can be done with an address in a list. The table and the cards of the
@@ -22,9 +23,9 @@ export function useAliasActions(setAliases: Dispatch<SetStateAction<Alias[]>>) {
 
   return {
     extend: (id: string, duration: ExtendDuration) =>
-      change(id, '/extend', { duration }, 'Failed to extend duration.'),
-    setPaused: (id: string, paused: boolean) => change(id, '/pause', { paused }, 'Failed to toggle pause.'),
-    saveNote: (id: string, note: string) => change(id, '', { note }, 'Could not save the note.'),
+      change(id, '/extend', { duration }, i18n.t('alias.extendFailed')),
+    setPaused: (id: string, paused: boolean) => change(id, '/pause', { paused }, i18n.t('alias.pauseFailed')),
+    saveNote: (id: string, note: string) => change(id, '', { note }, i18n.t('alias.noteFailed')),
     /** Whether it is gone. */
     remove: async (id: string) => {
       try {
@@ -33,7 +34,7 @@ export function useAliasActions(setAliases: Dispatch<SetStateAction<Alias[]>>) {
         return true;
       } catch (error) {
         console.error('Failed to delete alias', error);
-        toast.error(errorMessage(error, 'Failed to delete alias.'));
+        toast.error(errorMessage(error, i18n.t('alias.deleteFailed')));
         return false;
       }
     },

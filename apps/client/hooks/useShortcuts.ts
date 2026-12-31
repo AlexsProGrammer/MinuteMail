@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 const OFF_KEY = 'inbox_shortcuts_off';
 
 export const SHORTCUTS = [
-  { key: 'j', label: 'Next email' },
-  { key: 'k', label: 'Previous email' },
-  { key: 'Enter', label: 'Open the email' },
-  { key: 'u', label: 'Mark as unread' },
-  { key: '#', label: 'Delete' },
-  { key: '?', label: 'This overview' },
+  { key: 'j', label: 'shortcuts.next' },
+  { key: 'k', label: 'shortcuts.previous' },
+  { key: 'Enter', label: 'shortcuts.open' },
+  { key: 'u', label: 'shortcuts.unread' },
+  { key: '#', label: 'shortcuts.delete' },
+  { key: '?', label: 'shortcuts.help' },
 ];
 /** Also forwarded from the frame of an email. */
 export const SHORTCUT_KEYS = ['j', 'k', 'u', '#', '?'];

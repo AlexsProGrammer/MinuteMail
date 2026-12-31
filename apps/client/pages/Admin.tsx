@@ -7,16 +7,18 @@ import Invites from './admin/Invites';
 import Overview from './admin/Overview';
 import Users from './admin/Users';
 import { useTitle } from '../hooks/useTitle';
+import { useTranslation } from 'react-i18next';
 
 const TABS = [
-  { id: 'users', label: 'Users', Content: Users },
-  { id: 'invites', label: 'Invites', Content: Invites },
-  { id: 'overview', label: 'Overview', Content: Overview },
+  { id: 'users', Content: Users },
+  { id: 'invites', Content: Invites },
+  { id: 'overview', Content: Overview },
 ];
 
 const Admin: React.FC = () => {
+  const { t } = useTranslation();
   const { user } = useAuth();
-  useTitle('Admin');
+  useTitle(t('common.admin'));
   const [params, setParams] = useSearchParams();
   // The API refuses others anyway.
   if (!user?.isMasterAdmin) return <NotFound />;
@@ -25,8 +27,8 @@ const Admin: React.FC = () => {
 
   return (
     <div className="space-y-6 w-full max-w-5xl mx-auto">
-      <h1 className="text-3xl font-bold tracking-tight text-slate-900">Admin</h1>
-      <nav className="flex flex-wrap gap-2" aria-label="Admin sections">
+      <h1 className="text-3xl font-bold tracking-tight text-fg">{t('common.admin')}</h1>
+      <nav className="flex flex-wrap gap-2" aria-label={t('admin.sections')}>
         {TABS.map((tab) => (
           <Button
             key={tab.id}
@@ -34,7 +36,7 @@ const Admin: React.FC = () => {
             aria-current={tab === active ? 'page' : undefined}
             onClick={() => setParams({ tab: tab.id })}
           >
-            {tab.label}
+            {t(`admin.${tab.id}`)}
           </Button>
         ))}
       </nav>

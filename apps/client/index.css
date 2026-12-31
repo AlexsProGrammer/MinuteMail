@@ -7,15 +7,99 @@
   --color-danger: #ef4444;
 }
 
+/* Colours by what they are for. Their values follow the colour mode, see below. */
+@theme inline {
+  --color-surface: var(--surface);
+  --color-page: var(--page);
+  --color-muted: var(--muted);
+  --color-strong: var(--strong);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-line-strong: var(--line-strong);
+  --color-field: var(--field);
+  --color-fg: var(--fg);
+  --color-fg-soft: var(--fg-soft);
+  --color-fg-muted: var(--fg-muted);
+  --color-link: var(--link);
+  --color-link-strong: var(--link-strong);
+  --color-danger-fg: var(--danger-fg);
+  --color-warn-fg: var(--warn-fg);
+  --color-ok-fg: var(--ok-fg);
+  --color-info-fg: var(--info-fg);
+  --color-purple-fg: var(--purple-fg);
+}
+
+/* ".light" keeps a part light in dark mode, as the text of an email. */
+:root,
+.light {
+  color-scheme: light;
+  --surface: #ffffff;
+  --page: #f8fafc;
+  --muted: #f1f5f9;
+  --strong: #e2e8f0;
+  --line: #e2e8f0;
+  --line-soft: #f1f5f9;
+  --line-strong: #cbd5e1;
+  --field: #90a1b9;
+  --fg: #0f172a;
+  --fg-soft: #334155;
+  --fg-muted: #475569;
+  --link: #155dfc;
+  --link-strong: #1447e6;
+  --danger-fg: #c10007;
+  --warn-fg: #973c00;
+  --ok-fg: #016630;
+  --info-fg: #193cb8;
+  --purple-fg: #6e11b0;
+}
+
+/* Set on <html> by utils/theme.ts. */
+.dark {
+  color-scheme: dark;
+  --surface: #1e293b;
+  --page: #0f172a;
+  --muted: #334155;
+  --strong: #475569;
+  --line: #334155;
+  --line-soft: #2b3a52;
+  --line-strong: #475569;
+  --field: #7c8ba1;
+  --fg: #f1f5f9;
+  --fg-soft: #e2e8f0;
+  --fg-muted: #b6c2d2;
+  --link: #8ec5ff;
+  --link-strong: #bedbff;
+  --danger-fg: #ffa2a2;
+  --warn-fg: #ffd230;
+  --ok-fg: #7bf1a8;
+  --info-fg: #bedbff;
+  --purple-fg: #e9d4ff;
+
+  /* The light shades are only used as backgrounds and borders: tints of the dark surface. */
+  --color-red-50: #3b1d27;
+  --color-red-100: #4c1d24;
+  --color-red-200: #7f2a30;
+  --color-amber-50: #36290f;
+  --color-amber-100: #45330c;
+  --color-amber-200: #6b4d0e;
+  --color-amber-300: #8a6410;
+  --color-green-50: #10321f;
+  --color-green-100: #123d26;
+  --color-green-200: #1c5c38;
+  --color-blue-50: #1c3055;
+  --color-blue-100: #1e3a6b;
+  --color-purple-100: #3b2159;
+}
+
 @layer base {
   /* Keep the version 3 look: grey default borders, pointer on buttons */
-  *, ::before, ::after { border-color: var(--color-gray-200, currentcolor); }
+  *, ::before, ::after { border-color: var(--line); }
   button:not(:disabled) { cursor: pointer; }
 }
 
 /* Unlayered, so that no utility takes the focus ring away. */
 :focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--link);
   outline-offset: 2px;
 }
 /* Only the target of the skip link, not a control. */
@@ -72,7 +156,7 @@ main:focus {
   }
   table.stacked td[data-label]::before {
     content: attr(data-label) ': ';
-    color: #475569;
+    color: var(--fg-muted);
   }
   table.stacked td > div {
     justify-content: flex-start;

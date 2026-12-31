@@ -13,12 +13,16 @@ import NotificationSettings from '../components/NotificationSettings';
 import Spinner from '../components/Spinner';
 import { errorMessage, retryAfter } from '../utils/errors';
 import { UserProfile } from '../types';
-import { MIN_PASSWORD_LENGTH, PASSWORD_RULE } from '../utils/password';
+import { MIN_PASSWORD_LENGTH, passwordRule } from '../utils/password';
 import { Settings as SettingsIcon, Key, Mail, Shield, Send, LogOut } from 'lucide-react';
 import { useTitle } from '../hooks/useTitle';
+import AppearanceSettings from '../components/AppearanceSettings';
+import dayjs from 'dayjs';
+import { Trans, useTranslation } from 'react-i18next';
 
 const Settings: React.FC = () => {
-  useTitle('Settings');
+  const { t } = useTranslation();
+  useTitle(t('common.settings'));
   const { user, logoutAll } = useAuth();
   const { mailEnabled } = useConfig();
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -43,7 +47,7 @@ const Settings: React.FC = () => {
 
   // Email verification state
   const [isSendingVerification, setIsSendingVerification] = useState(false);
-  const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
+  const [verificationMessage, setVerificationMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [verificationCooldown, setVerificationCooldown] = useState(0);
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -72,7 +76,7 @@ const Settings: React.FC = () => {
       setProfileError(null);
     } catch (error) {
       console.error('Failed to fetch profile', error);
-      setProfileError(errorMessage(error, 'Could not load your profile.'));
+      setProfileError(errorMessage(error, t('settings.profileFailed')));
     } finally {
       setIsLoading(false);
     }
@@ -86,10 +90,10 @@ const Settings: React.FC = () => {
     try {
       const response = await api.post<{ retryAfter: number }>('/settings/send-verification');
       setVerificationCooldown(response.data.retryAfter);
-      setVerificationMessage('Verification email sent! Check your inbox.');
+      setVerificationMessage({ text: t('settings.verificationSent'), ok: true });
     } catch (error) {
       setVerificationCooldown(retryAfter(error));
-      setVerificationMessage(errorMessage(error, 'Failed to send verification email'));
+      setVerificationMessage({ text: errorMessage(error, t('settings.verificationFailed')), ok: false });
     } finally {
       setIsSendingVerification(false);
     }
@@ -101,12 +105,12 @@ const Settings: React.FC = () => {
     setPasswordSuccess(false);
 
     if (newPassword !== confirmPassword) {
-      setPasswordError('Passwords do not match');
+      setPasswordError(t('common.passwordsDiffer'));
       return;
     }
 
     if (newPassword.length < MIN_PASSWORD_LENGTH) {
-      setPasswordError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+      setPasswordError(t('common.passwordTooShort', { min: MIN_PASSWORD_LENGTH }));
       return;
     }
 
@@ -118,7 +122,7 @@ const Settings: React.FC = () => {
       setNewPassword('');
       setConfirmPassword('');
     } catch (error) {
-      setPasswordError(errorMessage(error, 'Failed to change password'));
+      setPasswordError(errorMessage(error, t('settings.passwordFailed')));
     } finally {
       setIsChangingPassword(false);
     }
@@ -140,7 +144,7 @@ const Settings: React.FC = () => {
       await fetchProfile();
     } catch (error) {
       setEmailCooldown(retryAfter(error));
-      setEmailError(errorMessage(error, 'Failed to change email'));
+      setEmailError(errorMessage(error, t('settings.emailFailed')));
     } finally {
       setIsChangingEmail(false);
     }
@@ -151,7 +155,7 @@ const Settings: React.FC = () => {
     // Without a new address, the pending one is sent again.
     const address = newEmail || profile?.pendingEmail;
     if (!address) {
-      setEmailError('Please enter a new email');
+      setEmailError(t('settings.enterEmail'));
       return;
     }
     sendEmailChange(address);
@@ -164,7 +168,7 @@ const Settings: React.FC = () => {
       await api.delete('/settings/email');
       await fetchProfile();
     } catch (error) {
-      setEmailError(errorMessage(error, 'Could not cancel the change'));
+      setEmailError(errorMessage(error, t('settings.cancelFailed')));
     }
   };
 
@@ -178,7 +182,7 @@ const Settings: React.FC = () => {
   };
 
   if (isLoading) {
-    return <Spinner label="Loading settings" className="items-center min-h-[400px]" />;
+    return <Spinner label={t('settings.loading')} className="items-center min-h-[400px]" />;
   }
 
   if (profileError && !profile) {
@@ -196,8 +200,8 @@ const Settings: React.FC = () => {
   return (
     <div className="space-y-6 w-full min-w-0 max-w-2xl mx-auto">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900">Settings</h1>
-        <p className="text-slate-500">Manage your account settings and preferences.</p>
+        <h1 className="text-3xl font-bold tracking-tight text-fg">{t('common.settings')}</h1>
+        <p className="text-fg-muted">{t('settings.subtitle')}</p>
       </div>
 
       {/* Profile Card */}
@@ -205,32 +209,32 @@ const Settings: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center">
             <SettingsIcon className="mr-2 h-5 w-5 shrink-0" aria-hidden />
-            Profile
+            {t('settings.profile')}
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 border-b">
-              <span className="text-slate-600">Email</span>
+              <span className="text-fg-muted">{t('common.email')}</span>
               <span className="font-medium min-w-0 break-all">{profile?.email}</span>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 border-b">
-              <span className="text-slate-600">Account Type</span>
+              <span className="text-fg-muted">{t('settings.accountType')}</span>
               <span className="font-medium flex items-center">
                 {profile?.isMasterAdmin && (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 mr-2">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-fg mr-2">
                     <Shield className="h-3 w-3 mr-1" />
-                    Master Admin
+                    {t('settings.masterAdmin')}
                   </span>
                 )}
-                User
+                {t('settings.user')}
               </span>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 border-b">
-              <span className="text-slate-600">Email Verified</span>
+              <span className="text-fg-muted">{t('settings.verifiedLabel')}</span>
               <div className="flex items-center gap-2">
-                <span className={`font-medium ${profile?.emailVerified ? 'text-green-700' : 'text-amber-700'}`}>
-                  {profile?.emailVerified ? 'Verified' : 'Not Verified'}
+                <span className={`font-medium ${profile?.emailVerified ? 'text-ok-fg' : 'text-warn-fg'}`}>
+                  {profile?.emailVerified ? t('settings.verified') : t('settings.notVerified')}
                 </span>
                 {!profile?.emailVerified && mailEnabled && (
                   <Button
@@ -239,26 +243,30 @@ const Settings: React.FC = () => {
                     onClick={handleSendVerification}
                     isLoading={isSendingVerification}
                     disabled={verificationCooldown > 0}
-                    title={verificationCooldown > 0 ? `Wait ${verificationCooldown}s` : 'Send verification email'}
+                    title={
+                      verificationCooldown > 0
+                        ? t('settings.waitSeconds', { seconds: verificationCooldown })
+                        : t('settings.sendVerification')
+                    }
                   >
                     {verificationCooldown > 0 ? (
                       `${verificationCooldown}s`
                     ) : (
-                      <><Send className="h-3 w-3 mr-1" /> Verify</>   
+                      <><Send className="h-3 w-3 mr-1" /> {t('settings.verify')}</>
                     )}
                   </Button>
                 )}
               </div>
             </div>
             {verificationMessage && (
-              <div className={`text-sm p-2 rounded ${verificationMessage.includes('sent') ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
-                {verificationMessage}
+              <div className={`text-sm p-2 rounded ${verificationMessage.ok ? 'bg-green-50 text-ok-fg' : 'bg-red-50 text-danger-fg'}`}>
+                {verificationMessage.text}
               </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
-              <span className="text-slate-600">Member Since</span>
+              <span className="text-fg-muted">{t('settings.memberSince')}</span>
               <span className="font-medium">
-                {profile?.createdAt && new Date(profile.createdAt).toLocaleDateString()}
+                {profile?.createdAt && dayjs(profile.createdAt).format('LL')}
               </span>
             </div>
           </div>
@@ -270,7 +278,7 @@ const Settings: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center">
             <Key className="mr-2 h-5 w-5 shrink-0" aria-hidden />
-            Change Password
+            {t('settings.changePassword')}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -280,7 +288,7 @@ const Settings: React.FC = () => {
             <Input
               id="current-password"
               type="password"
-              label="Current Password"
+              label={t('settings.currentPassword')}
               autoComplete="current-password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
@@ -289,8 +297,8 @@ const Settings: React.FC = () => {
             <Input
               id="new-password"
               type="password"
-              label="New Password"
-              hint={PASSWORD_RULE}
+              label={t('common.newPassword')}
+              hint={passwordRule()}
               autoComplete="new-password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -300,20 +308,20 @@ const Settings: React.FC = () => {
             <Input
               id="confirm-new-password"
               type="password"
-              label="Confirm New Password"
+              label={t('common.confirmNewPassword')}
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
             />
             {passwordError && (
-              <p role="alert" className="text-red-700 text-sm">{passwordError}</p>
+              <p role="alert" className="text-danger-fg text-sm">{passwordError}</p>
             )}
             {passwordSuccess && (
-              <p role="status" className="text-green-700 text-sm">Password changed successfully!</p>
+              <p role="status" className="text-ok-fg text-sm">{t('settings.passwordChanged')}</p>
             )}
             <Button type="submit" isLoading={isChangingPassword}>
-              Change Password
+              {t('settings.changePassword')}
             </Button>
           </form>
         </CardContent>
@@ -324,64 +332,69 @@ const Settings: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center">
             <Mail className="mr-2 h-5 w-5 shrink-0" aria-hidden />
-            Change Email
+            {t('settings.changeEmail')}
           </CardTitle>
         </CardHeader>
         <CardContent>
           {!mailEnabled ? (
-            <p className="text-slate-600 text-sm">
-              The address cannot be changed, because this server sends no email to confirm a new one.
+            <p className="text-fg-muted text-sm">
+              {t('settings.noMail')}
             </p>
           ) : (
           <form onSubmit={handleEmailChange} className="space-y-4">
             {profile?.pendingEmail && (
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
-                <p className="text-sm text-amber-800">
-                  Waiting for confirmation of <strong className="break-all">{profile.pendingEmail}</strong>. To send the link
-                  again, enter your password and choose "Send again".
+                <p className="text-sm text-warn-fg">
+                  <Trans
+                    i18nKey="settings.pending"
+                    values={{ email: profile.pendingEmail }}
+                    components={{ 1: <strong className="break-all" /> }}
+                  />
                 </p>
                 <Button type="button" size="sm" variant="outline" onClick={handleCancelEmailChange}>
-                  Cancel
+                  {t('common.cancel')}
                 </Button>
               </div>
             )}
             <Input
               id="new-email"
               type="email"
-              label="New Email Address"
+              label={t('settings.newEmail')}
               value={newEmail}
               onChange={(e) => setNewEmail(e.target.value)}
-              placeholder="newemail@example.com"
+              placeholder={t('settings.newEmailPlaceholder')}
               required={!profile?.pendingEmail}
             />
             <Input
               id="email-password"
               type="password"
-              label="Password to confirm"
+              label={t('settings.passwordToConfirm')}
               autoComplete="current-password"
               value={emailPassword}
               onChange={(e) => setEmailPassword(e.target.value)}
               required
             />
             {emailError && (
-              <p role="alert" className="text-red-700 text-sm">{emailError}</p>
+              <p role="alert" className="text-danger-fg text-sm">{emailError}</p>
             )}
             {emailSuccess && (
-              <p role="status" className="text-green-700 text-sm">
-                We sent a link to the new address. Your current address stays until you open it.
+              <p role="status" className="text-ok-fg text-sm">
+                {t('settings.emailSent')}
               </p>
             )}
             <Button type="submit" isLoading={isChangingEmail} disabled={emailCooldown > 0}>
               {emailCooldown > 0
-                ? `Wait ${emailCooldown}s`
+                ? t('settings.waitSeconds', { seconds: emailCooldown })
                 : profile?.pendingEmail && !newEmail
-                  ? 'Send again'
-                  : 'Change Email'}
+                  ? t('settings.sendAgain')
+                  : t('settings.changeEmail')}
             </Button>
           </form>
           )}
         </CardContent>
       </Card>
+
+      <AppearanceSettings />
 
       <NotificationSettings />
 
@@ -390,23 +403,23 @@ const Settings: React.FC = () => {
         <CardHeader>
           <CardTitle className="flex items-center">
             <LogOut className="mr-2 h-5 w-5 shrink-0" aria-hidden />
-            Sessions
+            {t('settings.sessions')}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-slate-600 text-sm mb-4">
-            Ends every login of this account, including this one.
+          <p className="text-fg-muted text-sm mb-4">
+            {t('settings.sessionsText')}
           </p>
           <Button variant="outline" onClick={handleLogoutAll} isLoading={isLoggingOut}>
-            Log out on all devices
+            {t('settings.logoutAll')}
           </Button>
         </CardContent>
       </Card>
 
       <AccountData />
 
-      <p className="flex flex-wrap gap-x-4 text-sm text-slate-600">
-        <Link to="/about" className="underline inline-flex items-center max-sm:min-h-11">About</Link>
+      <p className="flex flex-wrap gap-x-4 text-sm text-fg-muted">
+        <Link to="/about" className="underline inline-flex items-center max-sm:min-h-11">{t('common.about')}</Link>
         <LegalLinks />
       </p>
     </div>
