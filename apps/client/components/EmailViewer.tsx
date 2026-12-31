@@ -83,8 +83,23 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
       <div className="border-b border-slate-200 p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           {back}
+        {formatted && email.bodyText && (
+          <div className="order-2 flex gap-1" role="group" aria-label="View">
+            {[false, true].map((text) => (
+              <Button
+                key={String(text)}
+                variant={preferText === text ? 'secondary' : 'ghost'}
+                size="sm"
+                aria-pressed={preferText === text}
+                onClick={() => setPreferText(text)}
+              >
+                {text ? 'Plain text' : 'Formatted'}
+              </Button>
+            ))}
+          </div>
+        )}
           {/* Actions */}
-          <div className="order-last ml-auto flex items-center space-x-1">
+          <div className="order-3 ml-auto flex items-center sm:space-x-1">
             <Button
               variant="ghost"
               size="sm"
@@ -114,7 +129,7 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
               <Trash2 className="h-4 w-4" aria-hidden />
             </Button>
           </div>
-          <h2 className="order-1 min-w-0 flex-1 max-lg:basis-full max-lg:order-last text-lg font-semibold text-slate-900 break-words max-sm:line-clamp-2">
+          <h2 className="order-1 min-w-0 flex-1 max-lg:basis-full max-lg:order-4 text-lg font-semibold text-slate-900 break-words max-sm:line-clamp-1">
             {email.subject || '(no subject)'}
           </h2>
         </div>
@@ -131,7 +146,7 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
             <Clock className="h-4 w-4 mr-1.5 text-slate-500" aria-hidden />
             <span>{dayjs(email.receivedAt).format('MMM D, YYYY h:mm A')}</span>
           </div>
-          {(email.sizeBytes ?? 0) > 0 && <span>{formatBytes(email.sizeBytes!)}</span>}
+          {(email.sizeBytes ?? 0) > 0 && <span className="max-sm:hidden">{formatBytes(email.sizeBytes!)}</span>}
         </div>
 
         {otherAddress && (
@@ -143,25 +158,10 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
           </p>
         )}
 
-        {formatted && email.bodyText && (
-          <div className="flex gap-1 mt-3" role="group" aria-label="View">
-            {[false, true].map((text) => (
-              <Button
-                key={String(text)}
-                variant={preferText === text ? 'secondary' : 'ghost'}
-                size="sm"
-                aria-pressed={preferText === text}
-                onClick={() => setPreferText(text)}
-              >
-                {text ? 'Plain text' : 'Formatted'}
-              </Button>
-            ))}
-          </div>
-        )}
       </div>
 
       {showBar && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-200 bg-amber-50 px-3 sm:px-4 py-1 sm:py-2 text-xs sm:text-sm text-amber-800">
           <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
           <span className="font-medium">
             {blockedImages && blockedLinks ? 'Images and links are' : blockedImages ? 'Images are' : 'Links are'} blocked
@@ -190,7 +190,7 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
           ))}
         </div>
       ) : showFrame ? (
-        <div className="flex-1 min-h-48 shrink-0 basis-48">
+        <div className="grow shrink-0 basis-40 min-h-40">
           <EmailFrame srcDoc={formatted.srcDoc} onLink={setPendingLink} />
         </div>
       ) : (

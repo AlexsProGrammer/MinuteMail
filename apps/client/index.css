@@ -18,8 +18,9 @@
   outline: 2px solid #2563eb;
   outline-offset: 2px;
 }
-main:focus-visible {
-  outline-offset: -2px;
+/* Only the target of the skip link, not a control. */
+main:focus {
+  outline: none;
 }
 
 /* Touch targets of 44 x 44 px. Buttons inside running text are exempt. */

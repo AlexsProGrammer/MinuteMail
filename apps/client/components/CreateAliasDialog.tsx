@@ -142,8 +142,8 @@ const CreateAliasDialog: React.FC<CreateAliasDialogProps> = ({ onClose, onCreate
               className={`rounded-r-none ${check.status === 'unavailable' ? 'border-red-500' : ''}`}
               maxLength={SLUG_MAX}
             />
-            <span className="h-10 max-sm:h-11 flex min-w-0 max-w-[50%] items-center px-3 bg-slate-100 border border-l-0 border-slate-400 rounded-r-md text-sm text-slate-600 truncate">
-              @{mailDomain}
+            <span className="h-10 max-sm:h-11 flex shrink-0 max-w-[55%] items-center px-3 bg-slate-100 border border-l-0 border-slate-400 rounded-r-md text-sm text-slate-600">
+              <span className="truncate" title={`@${mailDomain}`}>@{mailDomain}</span>
             </span>
           </div>
           <div role="status" className="text-sm min-h-5">

@@ -50,14 +50,21 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
 
   // Where only one of both is shown, the focus moves along with the view.
   const shown = useRef(emailId);
+  /** The email that was left, while the focus still has to move. */
+  const moving = useRef<{ from?: string } | null>(null);
   useEffect(() => {
-    const before = shown.current;
+    if (shown.current !== emailId) moving.current = { from: shown.current };
     shown.current = emailId;
-    if (before === emailId || !window.matchMedia?.('(max-width: 1023px)').matches) return;
+    // The header of the email, with its back button, is there once the list knows it or it has loaded.
+    if (!moving.current || (emailId && !open?.email)) return;
+    const { from } = moving.current;
+    moving.current = null;
+    if (!window.matchMedia?.('(max-width: 1023px)').matches) return;
+    const find = (selector: string) => document.querySelector<HTMLElement>(selector);
     const target = emailId
-      ? '[data-back]'
-      : `[data-email-id="${before}"] [data-open], [data-email-id] [data-open]`;
-    document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+      ? find('[data-back]')
+      : (find(`[data-email-id="${from}"] [data-open]`) ?? find('[data-email-id] [data-open]'));
+    target?.focus({ preventScroll: true });
   }, [emailId, open?.email]);
   useTitle(inbox.isMissing ? 'Address not found' : alias?.address.split('@')[0]);
 
@@ -218,9 +225,9 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
         >
           <EmailViewer
             // Permissions for links and images end with the email.
-            key={open?.id}
-            email={open?.email ?? null}
-            isLoading={open ? open.isLoading : !!emailId}
+            key={emailId}
+            email={open && open.id === emailId ? open.email : null}
+            isLoading={open && open.id === emailId ? open.isLoading : !!emailId}
             onMarkRead={inbox.markRead}
             onDelete={(id) => requestDelete([id])}
             onBack={showList}

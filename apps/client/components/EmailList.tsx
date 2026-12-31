@@ -215,13 +215,13 @@ const EmailList: React.FC<EmailListProps> = ({
                     )}
                   </span>
                   <span className="block flex-1 min-w-0">
-                    <span className="flex items-baseline justify-between mb-0.5">
+                    <span className="flex items-baseline justify-between mb-0.5 max-sm:flex-col max-sm:items-stretch">
                       <span
                         className={cn('text-sm truncate', isUnread ? 'font-semibold text-slate-900' : 'text-slate-700')}
                       >
                         {from}
                       </span>
-                      <span className="text-xs text-slate-600 ml-2 shrink-0">
+                      <span className="text-xs text-slate-600 sm:ml-2 shrink-0">
                         {dayjs(email.receivedAt).fromNow()}
                       </span>
                     </span>
