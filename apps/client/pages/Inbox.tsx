@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import Button from '../components/Button';
@@ -8,6 +8,7 @@ import InboxToolbar from '../components/InboxToolbar';
 import EmailList from '../components/EmailList';
 import EmailViewer from '../components/EmailViewer';
 import Modal from '../components/Modal';
+import Spinner from '../components/Spinner';
 import ExpiryBanner from '../components/ExpiryBanner';
 import { Alias } from '../types';
 import { isExpired } from '../utils/time';
@@ -16,21 +17,46 @@ import { MAX_BULK, useInbox } from '../hooks/useInbox';
 import { errorMessage } from '../utils/errors';
 import { saveFile } from '../utils/saveFile';
 import { useTitle } from '../hooks/useTitle';
+import { cn } from '../utils/cn';
 
 /** From this many emails on, deleting asks first. */
 const CONFIRM_FROM = 10;
 const UNDO_TOAST_MS = 8000;
 
-const InboxView: React.FC<{ aliasId: string }> = ({ aliasId }) => {
-  const inbox = useInbox(aliasId);
+const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, emailId }) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const listUrl = `/inbox/${aliasId}`;
+  const fromList = !!(location.state as { fromList?: boolean } | null)?.fromList;
+  /** Back in the history if the list is there, so that "back" never returns to the email. */
+  const showList = () => {
+    if (!emailId) return;
+    if (fromList) navigate(-1);
+    else navigate(listUrl, { replace: true });
+  };
+  const inbox = useInbox(aliasId, emailId, showList);
   const { connected } = useSocket();
   const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   // The timer reports the end; this renders it.
   const [, setExpiredAt] = useState<string | null>(null);
-  const navigate = useNavigate();
   const { alias, open } = inbox;
+  const showEmail = (id: string) =>
+    // From one email to the next, the history does not grow.
+    navigate(`${listUrl}/${id}`, { replace: !!emailId, state: { fromList: emailId ? fromList : true } });
+
+  // Where only one of both is shown, the focus moves along with the view.
+  const shown = useRef(emailId);
+  useEffect(() => {
+    const before = shown.current;
+    shown.current = emailId;
+    if (before === emailId || !window.matchMedia?.('(max-width: 1023px)').matches) return;
+    const target = emailId
+      ? '[data-back]'
+      : `[data-email-id="${before}"] [data-open], [data-email-id] [data-open]`;
+    document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+  }, [emailId, open?.email]);
   useTitle(inbox.isMissing ? 'Address not found' : alias?.address.split('@')[0]);
 
   if (inbox.isMissing) {
@@ -103,14 +129,12 @@ const InboxView: React.FC<{ aliasId: string }> = ({ aliasId }) => {
 
   if (!alias && inbox.isLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
+      <Spinner label="Loading inbox" className="items-center h-64" />
     );
   }
 
   return (
-    <div className="space-y-4 flex-1 h-full flex flex-col">
+    <div className="space-y-4 flex-1 min-h-0 flex flex-col">
       {alias && isExpired(alias.expiresAt) && (
         <ExpiryBanner
           expiresAt={alias.expiresAt}
@@ -128,7 +152,7 @@ const InboxView: React.FC<{ aliasId: string }> = ({ aliasId }) => {
           note={alias.note}
           onSaveNote={inbox.saveNote}
           expiresAt={alias.expiresAt}
-          createdAt={alias.createdAt}
+          lifetimeStartedAt={alias.lifetimeStartedAt ?? alias.createdAt}
           isPaused={alias.isPaused}
           isFull={alias.isFull}
           isLive={connected}
@@ -145,19 +169,24 @@ const InboxView: React.FC<{ aliasId: string }> = ({ aliasId }) => {
         />
       )}
 
-      {/* Main content */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 flex-1 h-full min-h-[500px]">
+      {/* Below 1024 px both lie on top of each other: hidden, not removed, the list keeps its scroll position. */}
+      <div className="grid grid-cols-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-3 gap-4 flex-1 min-h-80">
         {/* Email list */}
-        <Card className="lg:col-span-1 flex flex-col overflow-hidden">
+        <Card
+          className={cn(
+            'max-lg:[grid-area:1/1] lg:col-span-1 min-h-0 min-w-0 flex flex-col overflow-hidden',
+            emailId && 'max-lg:invisible',
+          )}
+        >
           <EmailList
             emails={inbox.emails}
             selectedIds={inbox.selectedIds}
             freshIds={inbox.freshIds}
             onSelect={inbox.select}
             onSelectAll={inbox.selectAll}
-            onEmailClick={inbox.openEmail}
+            onEmailClick={(email) => showEmail(email.id)}
             onDelete={(id) => requestDelete([id])}
-            activeEmailId={open?.email.id}
+            activeEmailId={emailId}
             isLoading={inbox.isLoading && !inbox.hasLoaded}
             error={inbox.error}
             onRetry={inbox.loadEmails}
@@ -168,17 +197,25 @@ const InboxView: React.FC<{ aliasId: string }> = ({ aliasId }) => {
         </Card>
 
         {/* Email viewer */}
-        <Card className="lg:col-span-2 overflow-hidden min-h-[600px] lg:min-h-0">
+        <Card
+          className={cn(
+            'max-lg:[grid-area:1/1] lg:col-span-2 min-h-0 min-w-0 overflow-hidden',
+            !emailId && 'max-lg:invisible',
+          )}
+        >
           <EmailViewer
             // Permissions for links and images end with the email.
-            key={open?.email.id}
+            key={open?.id}
             email={open?.email ?? null}
-            isLoading={open?.isLoading}
+            isLoading={open ? open.isLoading : !!emailId}
             onMarkRead={inbox.markRead}
             onDelete={(id) => requestDelete([id])}
+            onBack={showList}
           />
         </Card>
       </div>
+
+      <p role="status" aria-live="polite" className="sr-only">{inbox.announcement}</p>
 
       <Modal
         isOpen={!!confirmIds}
@@ -208,9 +245,9 @@ const InboxView: React.FC<{ aliasId: string }> = ({ aliasId }) => {
 };
 
 const Inbox: React.FC = () => {
-  const { aliasId } = useParams<{ aliasId: string }>();
+  const { aliasId, emailId } = useParams<{ aliasId: string; emailId?: string }>();
   // A new state for every alias.
-  return <InboxView key={aliasId} aliasId={aliasId!} />;
+  return <InboxView key={aliasId} aliasId={aliasId!} emailId={emailId} />;
 };
 
 export default Inbox;

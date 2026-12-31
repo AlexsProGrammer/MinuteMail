@@ -6,12 +6,15 @@ import {
   MailOpen, 
   ShieldAlert, 
   Clock,
-  User
+  User,
+  ArrowLeft,
 } from 'lucide-react';
 import Button, { buttonClasses } from './Button';
 import { addressInName, parseSender } from '../utils/sender';
 import EmailFrame, { EmailLink } from './EmailFrame';
 import LinkDialog from './LinkDialog';
+import EmptyState from './EmptyState';
+import Spinner from './Spinner';
 import { Email } from '../types';
 import { formatBytes } from '../utils/format';
 import { buildEmailDocument } from '../utils/email-document';
@@ -22,6 +25,8 @@ interface EmailViewerProps {
   email: Email | null;
   onMarkRead: (id: string, isRead: boolean) => void;
   onDelete: (id: string) => void;
+  /** To the list, where only one of both is shown. */
+  onBack?: () => void;
   /** The content is still on its way. */
   isLoading?: boolean;
 }
@@ -30,6 +35,7 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
   email,
   onMarkRead,
   onDelete,
+  onBack,
   isLoading = false,
 }) => {
   // Permissions hold for one email only: the app renders this with key={email.id}.
@@ -45,15 +51,23 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
   );
   const textParts = useMemo(() => splitAtAddresses(email?.bodyText ?? ''), [email?.bodyText]);
 
+  const back = onBack && (
+    <Button variant="ghost" size="sm" onClick={onBack} data-back className="lg:hidden -ml-2 self-start">
+      <ArrowLeft className="h-4 w-4 mr-1" aria-hidden />
+      Back
+    </Button>
+  );
+
   if (!email) {
-    return (
-      <div className="h-full flex items-center justify-center bg-slate-50">
-        <div className="text-slate-400 flex flex-col items-center">
-          <Mail className="h-12 w-12 mb-2 opacity-20" />
-          <p>Select an email to view</p>
+    if (isLoading) {
+      return (
+        <div className="h-full flex flex-col p-4 gap-3">
+          {back}
+          <Spinner label="Loading email" />
         </div>
-      </div>
-    );
+      );
+    }
+    return <EmptyState icon={Mail} title="Select an email to view" className="h-full justify-center bg-slate-50" />;
   }
 
   const sender = parseSender(email.sender);
@@ -64,65 +78,60 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
   const showBar = blockedImages || blockedLinks;
 
   return (
-    <div className="h-full flex flex-col bg-white">
+    <div className="h-full flex flex-col bg-white overflow-y-auto">
       {/* Header */}
-      <div className="border-b border-slate-200 p-4">
-        <div className="flex items-start justify-between mb-3">
-          <div className="flex-1 min-w-0">
-            <h2 className="text-lg font-semibold text-slate-900 mb-1 truncate">
-              {email.subject || '(no subject)'}
-            </h2>
-            <div className="flex items-center space-x-4 text-sm text-slate-600">
-              <div className="flex items-center">
-                <User className="h-4 w-4 mr-1.5 text-slate-400" />
-                <span className="truncate">
-                  {sender.name}
-                  {sender.name && sender.address ? ' ' : ''}
-                  {sender.address && (sender.name ? `<${sender.address}>` : sender.address)}
-                </span>
-              </div>
-              <div className="flex items-center">
-                <Clock className="h-4 w-4 mr-1.5 text-slate-400" />
-                <span>{dayjs(email.receivedAt).format('MMM D, YYYY h:mm A')}</span>
-              </div>
-              {(email.sizeBytes ?? 0) > 0 && (
-                <span className="text-slate-400">{formatBytes(email.sizeBytes!)}</span>
-              )}
-            </div>
-          </div>
-
+      <div className="border-b border-slate-200 p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          {back}
           {/* Actions */}
-          <div className="flex items-center space-x-1 ml-4">
+          <div className="order-last ml-auto flex items-center space-x-1">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => onMarkRead(email.id, !email.isRead)}
               title={email.isRead ? 'Mark as unread' : 'Mark as read'}
+              aria-label={email.isRead ? 'Mark as unread' : 'Mark as read'}
             >
-              {email.isRead ? (
-                <Mail className="h-4 w-4" />
-              ) : (
-                <MailOpen className="h-4 w-4" />
-              )}
+              {email.isRead ? <Mail className="h-4 w-4" aria-hidden /> : <MailOpen className="h-4 w-4" aria-hidden />}
             </Button>
             <a
               href={`/api/emails/${email.id}/download`}
               download
               title="Download email"
-              className={buttonClasses('ghost', 'sm')}
+              aria-label="Download email"
+              className={buttonClasses('ghost', 'sm', 'max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11')}
             >
-              <Download className="h-4 w-4" />
+              <Download className="h-4 w-4" aria-hidden />
             </a>
             <Button
               variant="ghost"
               size="sm"
               onClick={() => onDelete(email.id)}
               title="Delete email"
+              aria-label="Delete email"
               className="text-red-600 hover:text-red-700 hover:bg-red-50"
             >
-              <Trash2 className="h-4 w-4" />
+              <Trash2 className="h-4 w-4" aria-hidden />
             </Button>
           </div>
+          <h2 className="order-1 min-w-0 flex-1 max-lg:basis-full max-lg:order-last text-lg font-semibold text-slate-900 break-words max-sm:line-clamp-2">
+            {email.subject || '(no subject)'}
+          </h2>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 text-sm text-slate-600">
+          <div className="flex items-center min-w-0">
+            <User className="h-4 w-4 mr-1.5 shrink-0 text-slate-500" aria-hidden />
+            <span className="truncate">
+              {sender.name}
+              {sender.name && sender.address ? ' ' : ''}
+              {sender.address && (sender.name ? `<${sender.address}>` : sender.address)}
+            </span>
+          </div>
+          <div className="flex items-center">
+            <Clock className="h-4 w-4 mr-1.5 text-slate-500" aria-hidden />
+            <span>{dayjs(email.receivedAt).format('MMM D, YYYY h:mm A')}</span>
+          </div>
+          {(email.sizeBytes ?? 0) > 0 && <span>{formatBytes(email.sizeBytes!)}</span>}
         </div>
 
         {otherAddress && (
@@ -181,7 +190,7 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
           ))}
         </div>
       ) : showFrame ? (
-        <div className="flex-1 min-h-0">
+        <div className="flex-1 min-h-48 shrink-0 basis-48">
           <EmailFrame srcDoc={formatted.srcDoc} onLink={setPendingLink} />
         </div>
       ) : (
@@ -204,7 +213,7 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
               )}
             </pre>
           ) : (
-            <p className="text-slate-400 italic">This email has no content</p>
+            <p className="text-slate-600 italic">This email has no content</p>
           )}
         </div>
       )}
