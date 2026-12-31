@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '../utils/cn';
 import { formatTimeRemaining, calculateTimerProgress } from '../utils/format';
-import { now } from '../utils/time';
+import { expiryLevel, now } from '../utils/time';
 
 interface CircularProgressTimerProps {
   expiresAt: string;
@@ -72,14 +72,9 @@ const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (progress / 100) * circumference;
 
-  const isUrgent = timeLeft < 60 * 60 * 1000; // Less than 1 hour
-  const isCritical = timeLeft < 10 * 60 * 1000; // Less than 10 minutes
-
-  const progressColor = isCritical
-    ? 'stroke-red-500'
-    : isUrgent
-    ? 'stroke-amber-500'
-    : 'stroke-blue-500';
+  const level = expiryLevel(timeLeft);
+  const isCritical = level === 'red';
+  const progressColor = { red: 'stroke-red-500', amber: 'stroke-amber-500', neutral: 'stroke-blue-500' }[level];
 
   return (
     <div className={cn('relative inline-flex items-center justify-center', className)}>
@@ -119,7 +114,7 @@ const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
         className={cn(
           'absolute inset-0 flex items-center justify-center font-mono font-medium',
           fontSize,
-          isCritical ? 'text-red-600' : isUrgent ? 'text-amber-600' : 'text-slate-700'
+          { red: 'text-red-600', amber: 'text-amber-600', neutral: 'text-slate-700' }[level]
         )}
       >
         {formatTimeRemaining(timeLeft, true)}

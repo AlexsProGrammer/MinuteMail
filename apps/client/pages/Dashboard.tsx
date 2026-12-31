@@ -13,7 +13,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import api from '../api/axios';
-import { Alias } from '../types';
+import { Alias, ExtendDuration } from '../types';
 import { useConfig } from '../context/ConfigContext';
 import { useSocket } from '../context/SocketContext';
 import { useLiveFallback } from '../hooks/useLiveFallback';
@@ -22,6 +22,23 @@ import { isExpired, now } from '../utils/time';
 
 const createdAt = (alias: Alias) => (alias.createdAt ? new Date(alias.createdAt).getTime() : 0);
 const newestFirst = (a: Alias, b: Alias) => createdAt(b) - createdAt(a);
+const SORTS = {
+  newest: { label: 'Newest', compare: newestFirst },
+  expiring: {
+    label: 'Expiring soon',
+    compare: (a: Alias, b: Alias) => new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime(),
+  },
+  unread: {
+    label: 'Unread',
+    compare: (a: Alias, b: Alias) => (b.unreadCount ?? 0) - (a.unreadCount ?? 0) || newestFirst(a, b),
+  },
+};
+type Sort = keyof typeof SORTS;
+const SORT_KEY = 'alias_sort';
+const storedSort = (): Sort => {
+  const stored = localStorage.getItem(SORT_KEY);
+  return stored && stored in SORTS ? (stored as Sort) : 'newest';
+};
 
 const Dashboard: React.FC = () => {
   const { aliasGraceHours, maxAliases } = useConfig();
@@ -36,11 +53,26 @@ const Dashboard: React.FC = () => {
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   
+  const [sort, setSort] = useState(storedSort);
+  const changeSort = (next: Sort) => {
+    localStorage.setItem(SORT_KEY, next);
+    setSort(next);
+  };
+
+  /** Answers may leave out fields, so they never replace what is known. */
+  const merge = useCallback((changed: Alias) => {
+    setAliases((current) =>
+      current.some((alias) => alias.id === changed.id)
+        ? current.map((alias) => (alias.id === changed.id ? { ...alias, ...changed } : alias))
+        : [changed, ...current],
+    );
+  }, []);
+
   const fetchAliases = useCallback(async (showRefresh = false) => {
     if (showRefresh) setIsRefreshing(true);
     try {
       const response = await api.get<Alias[]>('/aliases');
-      setAliases([...response.data].sort(newestFirst));
+      setAliases(response.data);
       setLoadError(null);
     } catch (error) {
       console.error('Failed to fetch aliases', error);
@@ -62,10 +94,7 @@ const Dashboard: React.FC = () => {
   const { socket } = useSocket();
   useEffect(() => {
     if (!socket) return;
-    const onChanged = (changed: Alias) =>
-      setAliases((current) =>
-        [...current.filter((alias) => alias.id !== changed.id), changed].sort(newestFirst),
-      );
+    const onChanged = (changed: Alias) => merge(changed);
     const onRemoved = ({ id }: { id: string }) =>
       setAliases((current) => current.filter((alias) => alias.id !== id));
     // Events may have been missed before.
@@ -78,7 +107,7 @@ const Dashboard: React.FC = () => {
       socket.off('alias_removed', onRemoved);
       socket.off('connect', onConnect);
     };
-  }, [socket, fetchAliases]);
+  }, [socket, fetchAliases, merge]);
   useLiveFallback(() => fetchAliases());
 
   const handleDeleteAlias = async () => {
@@ -96,10 +125,10 @@ const Dashboard: React.FC = () => {
     }
   };
 
-  const handleExtendAlias = async (id: string) => {
+  const handleExtendAlias = async (id: string, duration: ExtendDuration) => {
     try {
-      await api.patch(`/aliases/${id}/extend`, { duration: '1hour' });
-      await fetchAliases();
+      const response = await api.patch<Alias>(`/aliases/${id}/extend`, { duration });
+      setAliases((prev) => prev.map((a) => (a.id === id ? { ...a, ...response.data } : a)));
     } catch (error) {
       console.error('Failed to extend alias', error);
       toast.error(errorMessage(error, 'Failed to extend duration.'));
@@ -109,9 +138,7 @@ const Dashboard: React.FC = () => {
   const handleTogglePause = async (id: string, paused: boolean) => {
     try {
       const response = await api.patch<Alias>(`/aliases/${id}/pause`, { paused });
-      setAliases((prev) =>
-        prev.map((a) => (a.id === id ? { ...a, ...response.data } : a))
-      );
+      setAliases((prev) => prev.map((a) => (a.id === id ? { ...a, ...response.data } : a)));
     } catch (error) {
       console.error('Failed to toggle pause', error);
       toast.error(errorMessage(error, 'Failed to toggle pause.'));
@@ -124,9 +151,9 @@ const Dashboard: React.FC = () => {
   };
 
   // Gone for good once the grace period is over, also before the server says so.
-  const readable = aliases.filter(
-    (alias) => new Date(alias.expiresAt).getTime() + aliasGraceHours * 3_600_000 > now(),
-  );
+  const readable = aliases
+    .filter((alias) => new Date(alias.expiresAt).getTime() + aliasGraceHours * 3_600_000 > now())
+    .sort(SORTS[sort].compare);
   const active = readable.filter((alias) => !isExpired(alias.expiresAt));
   const expired = readable.filter((alias) => isExpired(alias.expiresAt));
   const deleting = aliases.find((alias) => alias.id === isDeletingId);
@@ -151,7 +178,7 @@ const Dashboard: React.FC = () => {
               graceHours={aliasGraceHours}
               onOpen={() => navigate(`/inbox/${alias.id}`)}
               onTogglePause={() => handleTogglePause(alias.id, !alias.isPaused)}
-              onExtend={() => handleExtendAlias(alias.id)}
+              onExtend={(duration) => handleExtendAlias(alias.id, duration)}
               onDelete={() => setIsDeletingId(alias.id)}
               onExpire={() => setExpired((count) => count + 1)}
             />
@@ -181,7 +208,23 @@ const Dashboard: React.FC = () => {
 
       <Card>
         <CardHeader className="pb-4">
-          <CardTitle>Your Aliases</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle>Your Aliases</CardTitle>
+            <label className="text-sm text-slate-500 flex items-center gap-2">
+              Sort by
+              <select
+                value={sort}
+                onChange={(e) => changeSort(e.target.value as Sort)}
+                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-slate-700"
+              >
+                {Object.entries(SORTS).map(([value, option]) => (
+                  <option key={value} value={value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
           {!isLoading && !loadError && (
             <p className="text-sm text-slate-500">
               {readable.length} of {maxAliases} addresses
@@ -200,9 +243,12 @@ const Dashboard: React.FC = () => {
               <div className="bg-slate-100 p-4 rounded-full mb-4">
                 <Clock className="h-8 w-8 opacity-50" />
               </div>
-              <p className="mb-4">You don't have any active aliases yet.</p>
-              <Button variant="outline" onClick={() => setIsCreateModalOpen(true)}>
-                Create one now
+              <p className="mb-1 font-medium text-slate-700">You don't have any active aliases yet.</p>
+              <p className="mb-6 max-w-md">
+                Create an address, paste it where you would give your own, and read what arrives here.
+              </p>
+              <Button size="lg" onClick={() => setIsCreateModalOpen(true)}>
+                <Plus className="mr-2 h-5 w-5" /> Create your first address
               </Button>
             </div>
           ) : (
@@ -227,9 +273,7 @@ const Dashboard: React.FC = () => {
       {isCreateModalOpen && (
         <CreateAliasDialog
           onClose={() => setIsCreateModalOpen(false)}
-          onCreated={(created) =>
-            setAliases((current) => [created, ...current.filter((alias) => alias.id !== created.id)].sort(newestFirst))
-          }
+          onCreated={merge}
           onDone={(created) => navigate(`/inbox/${created.id}`)}
         />
       )}

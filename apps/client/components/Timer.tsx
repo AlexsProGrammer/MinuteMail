@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { formatTimeRemaining } from '../utils/format';
-import { now } from '../utils/time';
+import { expiryLevel, now } from '../utils/time';
+
+const levelColor = { red: 'text-red-600', amber: 'text-amber-600', neutral: 'text-slate-600' };
 
 interface TimerProps {
   expiresAt: string;
@@ -10,6 +12,8 @@ interface TimerProps {
   className?: string;
   showFull?: boolean;
   variant?: 'default' | 'plain';
+  /** Colours the plain variant by how soon it ends. */
+  byLevel?: boolean;
 }
 
 const Timer: React.FC<TimerProps> = ({ 
@@ -17,7 +21,8 @@ const Timer: React.FC<TimerProps> = ({
   onExpire, 
   className,
   showFull = false,
-  variant = 'default'
+  variant = 'default',
+  byLevel = false
 }) => {
   const calculateTimeLeft = () => {
     const difference = new Date(expiresAt).getTime() - now();
@@ -58,7 +63,7 @@ const Timer: React.FC<TimerProps> = ({
 
   if (variant === 'plain') {
     return (
-      <span className={className}>
+      <span className={cn(className, byLevel && levelColor[expiryLevel(timeLeft)])}>
         {formatTimeRemaining(timeLeft, showFull)}
       </span>
     );

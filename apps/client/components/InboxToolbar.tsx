@@ -1,18 +1,14 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { useConfig } from '../context/ConfigContext';
 import { 
   Trash2, 
   Download, 
   RefreshCw, 
-  Clock, 
   PauseCircle, 
-  PlayCircle,
-  ChevronDown 
+  PlayCircle
 } from 'lucide-react';
 import Button from './Button';
 import CopyButton from './CopyButton';
+import ExtendMenu from './ExtendMenu';
 import CircularProgressTimer from './CircularProgressTimer';
 import { ExtendDuration } from '../types';
 
@@ -35,14 +31,6 @@ interface InboxToolbarProps {
   isLoading?: boolean;
 }
 
-const extendOptions: { value: ExtendDuration; label: string }[] = [
-  { value: '10min', label: '+10 min' },
-  { value: '1hour', label: '+1 hour' },
-  { value: '1day', label: '+1 day' },
-  { value: '1week', label: '+1 week' },
-  { value: '1month', label: '+1 month' },
-];
-
 const InboxToolbar: React.FC<InboxToolbarProps> = ({
   aliasAddress,
   expiresAt,
@@ -61,12 +49,6 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
   onExpire,
   isLoading = false,
 }) => {
-  const [showExtendMenu, setShowExtendMenu] = React.useState(false);
-  const { user } = useAuth();
-  const { mailEnabled } = useConfig();
-  // The server applies the limit; this only explains it.
-  const isLimited = mailEnabled && !!user && !user.emailVerified;
-
   return (
     <div className="bg-white border border-slate-200 rounded-lg shadow-xs">
       {/* Top row: Email address and timer */}
@@ -181,50 +163,7 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
           )}
         </Button>
 
-        {/* Extend time dropdown */}
-        <div className="relative">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowExtendMenu(!showExtendMenu)}
-            title="Extend time"
-          >
-            <Clock className="h-4 w-4 mr-1.5" />
-            Extend
-            <ChevronDown className="h-3 w-3 ml-1" />
-          </Button>
-          
-          {showExtendMenu && (
-            <>
-              {/* Backdrop */}
-              <div 
-                className="fixed inset-0 z-10" 
-                onClick={() => setShowExtendMenu(false)} 
-              />
-              {/* Menu */}
-              <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg py-1 z-20 min-w-[120px]">
-                {isLimited && (
-                  <p className="px-4 py-2 w-56 text-xs text-amber-700 border-b border-slate-100">
-                    Until your email address is verified, an address lasts 24 hours at most.{' '}
-                    <Link to="/settings" className="font-medium underline">Verify now</Link>
-                  </p>
-                )}
-                {extendOptions.map((option) => (
-                  <button
-                    key={option.value}
-                    onClick={() => {
-                      onExtend(option.value);
-                      setShowExtendMenu(false);
-                    }}
-                    className="w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 transition-colors"
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
+        <ExtendMenu expiresAt={expiresAt} onExtend={onExtend} label="Extend" />
       </div>
     </div>
   );
