@@ -69,7 +69,7 @@
     "@types/express": "^5.0.6",
     "@types/jest": "^29.5.14",
     "@types/mailparser": "^3.9.0",
-    "@types/node": "^24.19.5",
+    "@types/node": "^26.6.12",
     "@types/smtp-server": "^3.5.13",
     "@types/supertest": "^2.0.16",
     "@types/yazl": "^3.3.1",
