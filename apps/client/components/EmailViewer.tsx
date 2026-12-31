@@ -214,7 +214,7 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
       >
         <div className="space-y-4">
           <div className="flex items-start">
-            <AlertTriangle className="h-6 w-6 text-amber-500 mr-3 mt-0.5 flex-shrink-0" />
+            <AlertTriangle className="h-6 w-6 text-amber-500 mr-3 mt-0.5 shrink-0" />
             <div>
               <p className="text-slate-700 mb-2">
                 You are about to open an external link. Be cautious as this could be a phishing attempt.

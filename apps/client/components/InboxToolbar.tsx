@@ -58,7 +58,7 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
   };
 
   return (
-    <div className="bg-white border border-slate-200 rounded-lg shadow-sm">
+    <div className="bg-white border border-slate-200 rounded-lg shadow-xs">
       {/* Top row: Email address and timer */}
       <div className="flex flex-col md:flex-row md:items-center justify-between p-4 border-b border-slate-100">
         <div className="flex flex-col space-y-1 mb-3 md:mb-0">

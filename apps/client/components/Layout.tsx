@@ -17,7 +17,7 @@ const Layout: React.FC = () => {
 
   return (
     <div className="h-screen flex flex-col overflow-hidden">
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50 flex-shrink-0">
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-50 shrink-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center space-x-2 text-primary hover:text-blue-700 transition-colors">
             <Mail className="h-6 w-6" />

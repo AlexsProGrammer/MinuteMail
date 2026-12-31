@@ -1,6 +1,10 @@
 import path from 'path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+
+// The browser tests run their own API on another port.
+const api = process.env.API_PROXY_TARGET || 'http://localhost:3010';
 
 export default defineConfig({
   server: {
@@ -8,11 +12,12 @@ export default defineConfig({
     host: '0.0.0.0',
     // The same paths nginx forwards in production.
     proxy: {
-      '/api': 'http://localhost:3010',
-      '/socket.io': { target: 'http://localhost:3010', ws: true },
+      // Not the client's own source files in api/, which Vite serves itself.
+      '^/api/(?!axios\\.)': api,
+      '/socket.io': { target: api, ws: true },
     },
   },
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),

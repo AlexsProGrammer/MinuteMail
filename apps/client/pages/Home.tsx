@@ -53,21 +53,21 @@ const Home: React.FC = () => {
       </section>
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-8 w-full max-w-5xl">
-        <div className="flex flex-col items-center text-center p-6 rounded-xl bg-white shadow-sm border border-slate-100">
+        <div className="flex flex-col items-center text-center p-6 rounded-xl bg-white shadow-xs border border-slate-100">
           <div className="h-12 w-12 rounded-full bg-blue-100 flex items-center justify-center mb-4">
             <Zap className="h-6 w-6 text-blue-600" />
           </div>
           <h3 className="text-xl font-bold mb-2">Real-Time Sync</h3>
           <p className="text-slate-500">Emails arrive instantly via WebSocket connection. No page refreshes needed.</p>
         </div>
-        <div className="flex flex-col items-center text-center p-6 rounded-xl bg-white shadow-sm border border-slate-100">
+        <div className="flex flex-col items-center text-center p-6 rounded-xl bg-white shadow-xs border border-slate-100">
           <div className="h-12 w-12 rounded-full bg-green-100 flex items-center justify-center mb-4">
             <ShieldCheck className="h-6 w-6 text-green-600" />
           </div>
           <h3 className="text-xl font-bold mb-2">Spam Protection</h3>
           <p className="text-slate-500">Keep your primary email safe. Use our aliases for signups and untrusted sites.</p>
         </div>
-        <div className="flex flex-col items-center text-center p-6 rounded-xl bg-white shadow-sm border border-slate-100">
+        <div className="flex flex-col items-center text-center p-6 rounded-xl bg-white shadow-xs border border-slate-100">
           <div className="h-12 w-12 rounded-full bg-purple-100 flex items-center justify-center mb-4">
             <Clock className="h-6 w-6 text-purple-600" />
           </div>
