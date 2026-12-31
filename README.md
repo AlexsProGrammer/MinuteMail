@@ -90,6 +90,20 @@ docker compose exec api node dist/prisma/admin-reset-link.js user@example.com
 
 In local development: `pnpm --filter api admin:reset-link user@example.com`.
 
+### Two-factor login
+
+Users can require a code from an authenticator app (TOTP) after the password. It needs `ENCRYPTION_KEY` in `.env` (`openssl rand -hex 32`), which encrypts the secrets in the database. Without the key, the feature is not offered. Keep the key with your backups: if it is lost or changed, the codes of the apps stop working, while recovery codes and `admin:reset-2fa` still do.
+
+Setting it up shows 10 recovery codes, each valid once. Resetting a password does not switch two-factor login off. `ADMIN_REQUIRE_2FA=true` closes the admin area to admins until they have set it up.
+
+For a user who lost both the app and the recovery codes (make sure it is really them):
+
+```bash
+docker compose exec api node dist/prisma/admin-reset-2fa.js user@example.com
+```
+
+In local development: `pnpm --filter api admin:reset-2fa user@example.com`. This also logs the account out everywhere.
+
 ### Addresses
 
 One account has at most 50 addresses at once, active and expired together (`MAX_ALIASES_PER_USER`). New ones last 10 minutes, 1 hour, 1 day or 1 week.

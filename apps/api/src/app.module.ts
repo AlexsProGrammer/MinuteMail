@@ -27,6 +27,7 @@ import { AccountTokensModule } from './modules/account-tokens/account-tokens.mod
 import { AdminModule } from './modules/admin/admin.module';
 import { AppConfigModule } from './modules/app-config/app-config.module';
 import { AccountModule } from './modules/account/account.module';
+import { TwoFactorModule } from './modules/two-factor/two-factor.module';
 
 @Module({
   imports: [
@@ -65,6 +66,7 @@ import { AccountModule } from './modules/account/account.module';
     AccountTokensModule,
     AdminModule,
     AccountModule,
+    TwoFactorModule,
   ],
   controllers: [],
   providers: [

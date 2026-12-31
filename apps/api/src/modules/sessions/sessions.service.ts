@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { Prisma } from '@prisma/client';
 import { createHash, randomBytes } from 'crypto';
 import { Subject } from 'rxjs';
 import { RequestUser } from '../../common/request-user';
@@ -25,9 +26,9 @@ export class SessionsService {
   constructor(private prisma: PrismaService) {}
 
   /** Starts a session and returns its token. Only the hash of the token is stored. */
-  async create(userId: string, userAgent?: string): Promise<string> {
+  async create(userId: string, userAgent?: string, db: Prisma.TransactionClient = this.prisma): Promise<string> {
     const token = randomBytes(32).toString('base64url');
-    await this.prisma.session.create({
+    await db.session.create({
       data: {
         tokenHash: hash(token),
         userId,
@@ -83,7 +84,11 @@ export class SessionsService {
     if (ids.length) this.ended$.next(ids);
   }
 
+  /** Also ends logins that still wait for their second factor. */
   async revokeAll(userId: string, exceptId?: string) {
+    // First: a login that is being completed holds its row, so this waits for it
+    // and the session it creates is ended below.
+    await this.prisma.loginChallenge.deleteMany({ where: { userId } });
     await this.end({ userId, id: exceptId ? { not: exceptId } : undefined });
   }
 
@@ -96,6 +101,7 @@ export class SessionsService {
   @Cron(CronExpression.EVERY_HOUR)
   async deleteExpired() {
     const now = Date.now();
+    await this.prisma.loginChallenge.deleteMany({ where: { expiresAt: { lte: new Date(now) } } });
     await this.end({
       OR: [{ expiresAt: { lte: new Date(now) } }, { lastSeenAt: { lte: new Date(now - IDLE_LIMIT_MS) } }],
     });

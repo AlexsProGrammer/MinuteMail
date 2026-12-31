@@ -1,7 +1,7 @@
 {
   "name": "minutemail",
   "private": true,
-  "version": "0.17.0",
+  "version": "0.18.0",
   "license": "GPL-3.0-only",
   "type": "module",
   "packageManager": "pnpm@12.14.0",
@@ -23,6 +23,7 @@
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "nodemailer": "^11.4.1",
+    "otpauth": "^9.6.0",
     "typescript": "~5.8.3"
   }
 }

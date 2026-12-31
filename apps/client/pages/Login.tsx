@@ -4,9 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Input from '../components/Input';
 import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
+import TwoFactorForm from '../components/TwoFactorForm';
 import { useConfig } from '../context/ConfigContext';
 import { errorMessage } from '../utils/errors';
-import { afterLogin } from '../utils/redirect';
+import { afterLogin, LoginState } from '../utils/redirect';
 import { useTitle } from '../hooks/useTitle';
 import { useTranslation } from 'react-i18next';
 
@@ -19,6 +20,7 @@ const Login: React.FC = () => {
   const location = useLocation();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsCode, setNeedsCode] = useState(!!(location.state as LoginState | null)?.twoFactor);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -36,7 +38,7 @@ const Login: React.FC = () => {
     }
 
     try {
-      await login(email, password);
+      if (await login(email, password)) setNeedsCode(true);
     } catch (err) {
       setError(errorMessage(err, t('login.invalid')));
     } finally {
@@ -54,9 +56,18 @@ const Login: React.FC = () => {
     <div className="flex items-center justify-center min-h-[60vh]">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle as="h1" className="text-center">{t('login.heading')}</CardTitle>
+          <CardTitle as="h1" className="text-center">{needsCode ? t('login.codeHeading') : t('login.heading')}</CardTitle>
         </CardHeader>
         <CardContent>
+          {needsCode ? (
+            <TwoFactorForm
+              onRestart={(message) => {
+                setError(message);
+                setNeedsCode(false);
+              }}
+            />
+          ) : (
+          <>
           <form className="space-y-4" onSubmit={handleSubmit}>
             <Input id="email" name="email" type="email" label={t('common.emailAddress')} placeholder={t('common.emailPlaceholder')} autoComplete="username" />
             <Input id="password" name="password" type="password" label={t('common.password')} placeholder="••••••••" autoComplete="current-password" />
@@ -75,6 +86,8 @@ const Login: React.FC = () => {
                 {t('common.signUp')}
               </button>
             </div>
+          )}
+          </>
           )}
         </CardContent>
       </Card>

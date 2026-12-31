@@ -28,6 +28,8 @@ export class SettingsService {
         emailVerified: true,
         language: true,
         createdAt: true,
+        totpEnabledAt: true,
+        _count: { select: { recoveryCodes: { where: { usedAt: null } } } },
       },
     });
 
@@ -36,7 +38,15 @@ export class SettingsService {
     }
 
     const pending = await this.tokens.findPending('change_email', userId);
-    return { ...user, pendingEmail: pending?.email ?? null };
+    const { totpEnabledAt, _count, ...profile } = user;
+    return {
+      ...profile,
+      pendingEmail: pending?.email ?? null,
+      twoFactorEnabled: !!totpEnabledAt,
+      twoFactorAvailable: !!this.config.get<string>('ENCRYPTION_KEY'),
+      twoFactorRequired: user.isMasterAdmin && !!this.config.get<boolean>('ADMIN_REQUIRE_2FA'),
+      recoveryCodesLeft: _count.recoveryCodes,
+    };
   }
 
   async setLanguage(userId: string, language: Language | null) {

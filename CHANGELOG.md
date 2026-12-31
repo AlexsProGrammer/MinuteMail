@@ -2,6 +2,22 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.18.0] - 2026-12-31
+
+Two-factor login.
+
+### Added
+- Two-factor login with an authenticator app (TOTP), set up in the settings with a QR code that is made in the browser, and 10 recovery codes for one use each. Each code works once.
+- Logging in then takes two steps. After the password, only a preliminary session exists, which opens nothing: at most 5 attempts in 5 minutes, and at most 10 wrong codes per account and hour.
+- `ADMIN_REQUIRE_2FA` closes the admin area to admins without it.
+- `admin:reset-2fa <email>` for users who are locked out. A password reset does not switch two-factor login off.
+- API: `POST /api/auth/login/2fa`, `POST /api/settings/2fa/setup`, `/enable` and `/disable`. `POST /api/auth/login` answers `{ "twoFactorRequired": true }` for such an account. The profile adds `twoFactorEnabled`, `twoFactorAvailable`, `twoFactorRequired` and `recoveryCodesLeft`.
+
+### Upgrading
+- Nothing changes without a new setting. To offer two-factor login, add `ENCRYPTION_KEY` (`openssl rand -hex 32`) to `.env` and keep a copy with your backups.
+- A migration adds the tables. It runs on start like the others.
+- If you use your own privacy page, add the new data to it (see `legal/privacy.example.md`).
+
 ## [0.17.0] - 2026-12-31
 
 German and dark mode. **The API's error answers changed.**

@@ -7,6 +7,7 @@ import api from '../api/axios';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/Card';
 import Button from '../components/Button';
 import AccountData from '../components/AccountData';
+import TwoFactorSettings from '../components/TwoFactorSettings';
 import LegalLinks from '../components/LegalLinks';
 import LoadError from '../components/LoadError';
 import NotificationSettings from '../components/NotificationSettings';
@@ -393,6 +394,8 @@ const Settings: React.FC = () => {
           )}
         </CardContent>
       </Card>
+
+      {profile && <TwoFactorSettings profile={profile} onChange={fetchProfile} />}
 
       <AppearanceSettings />
 

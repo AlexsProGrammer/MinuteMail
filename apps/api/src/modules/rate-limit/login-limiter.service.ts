@@ -5,6 +5,10 @@ import { RedisService } from '../redis/redis.service';
 const WINDOW_SECONDS = 15 * 60;
 const PER_ACCOUNT = 10;
 const PER_ADDRESS = 50;
+// Wrong second factors of one account, whatever the address. Whoever knows the
+// password can start as many preliminary sessions as they like.
+const CODES_PER_ACCOUNT = 10;
+const CODE_WINDOW_SECONDS = 60 * 60;
 
 /**
  * Limits failed logins. An attempt is counted before the password is checked, so
@@ -37,30 +41,41 @@ export class LoginLimiter {
     await this.add(keys.address, -1);
   }
 
-  private async add(key: string, amount: number): Promise<number> {
+  /** Counted before the code is checked, like a login. */
+  async attemptCode(userId: string) {
+    if ((await this.add(`login:code:${userId}`, 1, CODE_WINDOW_SECONDS)) > CODES_PER_ACCOUNT) {
+      throw new HttpException({ code: 'too_many_codes' }, HttpStatus.TOO_MANY_REQUESTS);
+    }
+  }
+
+  async codeSucceeded(userId: string) {
+    await this.add(`login:code:${userId}`, -1, CODE_WINDOW_SECONDS);
+  }
+
+  private async add(key: string, amount: number, window = WINDOW_SECONDS): Promise<number> {
     try {
       const results = await this.redis
         .getReadyClient()
         .multi()
         // Creates the key with its lifetime if it does not exist yet.
-        .set(key, 0, 'EX', WINDOW_SECONDS, 'NX')
+        .set(key, 0, 'EX', window, 'NX')
         .incrby(key, amount)
         .exec();
       return results[1][1] as number;
     } catch (error) {
       this.logger.warn(`Counting logins in memory: ${(error as Error).message}`);
-      return this.addInMemory(key, amount);
+      return this.addInMemory(key, amount, window);
     }
   }
 
-  private addInMemory(key: string, amount: number): number {
+  private addInMemory(key: string, amount: number, window: number): number {
     const now = Date.now();
     if (this.memory.size > 10_000) {
       for (const [k, entry] of this.memory) if (entry.expiresAt <= now) this.memory.delete(k);
     }
     let entry = this.memory.get(key);
     if (!entry || entry.expiresAt <= now) {
-      entry = { count: 0, expiresAt: now + WINDOW_SECONDS * 1000 };
+      entry = { count: 0, expiresAt: now + window * 1000 };
       this.memory.set(key, entry);
     }
     entry.count += amount;

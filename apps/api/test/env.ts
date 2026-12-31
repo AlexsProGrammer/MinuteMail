@@ -36,6 +36,9 @@ Object.assign(process.env, {
   MAIL_TLS_KEY: '',
   LOG_LEVEL: '',
   CLEANUP_ENABLED: 'true',
+  // A key of the tests only.
+  ENCRYPTION_KEY: '0123456789abcdef'.repeat(4),
+  ADMIN_REQUIRE_2FA: '',
   ALIAS_GRACE_HOURS: '',
   MAX_ALIASES_PER_USER: '',
   // No DNS requests leave the machine; the tests of the check give their own answers.

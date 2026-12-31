@@ -10,8 +10,11 @@ import { useTranslation } from 'react-i18next';
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, inviteToken?: string) => Promise<void>;
+  /** True if the account needs a code too: then call "verifyCode". */
+  login: (email: string, password: string) => Promise<boolean>;
+  verifyCode: (code: string) => Promise<void>;
+  /** Like "login", as the new account is logged in right away. */
+  register: (email: string, password: string, inviteToken?: string) => Promise<boolean>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
   deleteAccount: (password: string) => Promise<void>;
@@ -73,15 +76,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [user]);
 
   const login = async (email: string, password: string) => {
-    const response = await api.post<{ user: User }>('/auth/login', { email, password });
-    setUser(response.data.user);
+    const { data } = await api.post<{ user?: User; twoFactorRequired?: boolean }>('/auth/login', { email, password });
+    if (data.twoFactorRequired) return true;
+    setUser(data.user!);
+    return false;
+  };
+
+  const verifyCode = async (code: string) => {
+    const { data } = await api.post<{ user: User }>('/auth/login/2fa', { code });
+    setUser(data.user);
   };
 
   const register = async (email: string, password: string, inviteToken?: string) => {
     const url = inviteToken ? `/auth/register?invite=${inviteToken}` : '/auth/register';
     await api.post(url, { email, password });
     // Auto-login after registration
-    await login(email, password);
+    return login(email, password);
   };
 
   const endSession = async (path: '/auth/logout' | '/auth/logout-all') => {
@@ -105,7 +115,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout, logoutAll, deleteAccount, refreshUser }}>
+    <AuthContext.Provider value={{ user, isLoading, login, verifyCode, register, logout, logoutAll, deleteAccount, refreshUser }}>
       {isUnreachable ? (
         <div className="flex flex-col items-center justify-center min-h-screen space-y-4 px-4 text-center">
           <p className="text-fg-muted">{t('common.serverUnreachable')}</p>

@@ -83,7 +83,10 @@ const Register: React.FC = () => {
     }
 
     try {
-      await register(email, password, inviteToken || undefined);
+      // Only if the address was taken by an account with two-factor login, and the password is its one.
+      if (await register(email, password, inviteToken || undefined)) {
+        navigate('/login', { state: { ...location.state, twoFactor: true } });
+      }
     } catch (err) {
       // 401: the registration was accepted, but the login failed. The address was taken.
       setError(

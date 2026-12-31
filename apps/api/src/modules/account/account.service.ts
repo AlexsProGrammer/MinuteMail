@@ -90,6 +90,8 @@ export class AccountService {
         language: true,
         createdAt: true,
         updatedAt: true,
+        // Since when two-factor login is on. Never the secret or the codes.
+        totpEnabledAt: true,
         sessions: { select: { createdAt: true, lastSeenAt: true, expiresAt: true, userAgent: true } },
         accountTokens: { select: { type: true, email: true, createdAt: true, expiresAt: true, usedAt: true } },
       },

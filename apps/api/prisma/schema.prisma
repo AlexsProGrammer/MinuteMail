@@ -22,11 +22,45 @@ model User {
   updatedAt     DateTime   @updatedAt
   isActive      Boolean    @default(true)  // false: locked, cannot log in
   language      String?    @db.VarChar(2)  // Chosen in the settings. Empty: that of the browser
+  // Two-factor login. The secrets are encrypted with ENCRYPTION_KEY.
+  totpSecret        String?   // Set together with totpEnabledAt
+  totpEnabledAt     DateTime? // Set: logging in needs a code
+  totpLastStep      Int?      // Time step of the last accepted code, so that none works twice
+  totpPendingSecret String?   // Being set up, not confirmed with a code yet
+  totpPendingAt     DateTime?
 
   // Relations
   sessions             Session[]
   aliases              Alias[]
   accountTokens        AccountToken[]
+  recoveryCodes        RecoveryCode[]
+  loginChallenges      LoginChallenge[]
+}
+
+// A one-time code for when the authenticator app is lost. Only the hash is stored.
+model RecoveryCode {
+  id       String    @id @default(uuid())
+  userId   String
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash String    @db.Char(64)
+  usedAt   DateTime?
+
+  @@unique([userId, codeHash])
+}
+
+// The preliminary session between the password and the second factor. It is not a
+// Session, so that no route or socket can mistake it for one.
+model LoginChallenge {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique @db.Char(64)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 // A login. Only the SHA-256 hash of the token in the cookie is stored.
