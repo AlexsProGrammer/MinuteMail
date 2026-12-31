@@ -26,6 +26,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
       authOptional: true,
       banner: '10-Min Mail Service',
       size: 10 * 1024 * 1024, // 10 MB limit
+      closeTimeout: 5000, // ms open connections get to finish on shutdown
       disabledCommands: ['AUTH'],
 
       onConnect: (session, cb) => {
@@ -115,7 +116,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
       },
     });
 
-    const port = this.configService.get<number>('SMTP_INCOMING_PORT') || this.configService.get<number>('SMTP_PORT') || 578;
+    const port = this.configService.get<number>('SMTP_PORT');
     this.server.listen(port, () => {
       this.logger.log(`SMTP Server listening on port ${port}`);
     });
@@ -127,10 +128,12 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleDestroy() {
-    if (this.server) {
+    return new Promise<void>((resolve) => {
+      if (!this.server) return resolve();
       this.server.close(() => {
         this.logger.log('SMTP Server closed');
+        resolve();
       });
-    }
+    });
   }
 }

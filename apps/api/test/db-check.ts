@@ -3,7 +3,7 @@ import * as dotenv from 'dotenv';
 import * as path from 'path';
 
 // Load environment variables from .env (assuming script is run from backend root via npm run)
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+dotenv.config({ path: [path.resolve(process.cwd(), '.env'), path.resolve(process.cwd(), '../../.env')] });
 
 const checkConnection = (host: string, port: number, name: string): Promise<void> => {
   return new Promise((resolve, reject) => {
@@ -33,9 +33,14 @@ const checkConnection = (host: string, port: number, name: string): Promise<void
 };
 
 async function run() {
-  const pgHost = process.env.POSTGRES_HOST || 'localhost';
-  const pgPort = parseInt(process.env.POSTGRES_PORT || '5432', 10);
-  
+  if (!process.env.DATABASE_URL) {
+    console.error('DATABASE_URL is not set.');
+    process.exit(1);
+  }
+  const database = new URL(process.env.DATABASE_URL);
+  const pgHost = database.hostname;
+  const pgPort = parseInt(database.port || '5432', 10);
+
   const redisHost = process.env.REDIS_HOST || 'localhost';
   const redisPort = parseInt(process.env.REDIS_PORT || '6379', 10);
 

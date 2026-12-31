@@ -1,21 +1,30 @@
 import * as Joi from 'joi';
 
+// Docker Compose passes unset variables as empty strings, so "" means "not set".
+const optional = () => Joi.string().empty('');
+const port = (fallback: number) => Joi.number().port().empty('').default(fallback);
+
 export const envSchema = Joi.object({
-  PORT: Joi.number().default(3000),
-  SMTP_PORT: Joi.number().default(2525),
-  POSTGRES_HOST: Joi.string().required(),
-  POSTGRES_PORT: Joi.number().default(5432),
-  POSTGRES_USER: Joi.string().required(),
-  POSTGRES_PASSWORD: Joi.string().required(),
-  POSTGRES_DB: Joi.string().required(),
-  REDIS_HOST: Joi.string().required(),
-  REDIS_PORT: Joi.number().default(6379),
-  REDIS_PASSWORD: Joi.string().allow('').optional(),
-  JWT_SECRET: Joi.string().required(),
-  REGISTER: Joi.boolean().default(false),
   CLIENT_URL: Joi.string().uri().required(),
   DOMAIN: Joi.string().required(),
-  CORS_ORIGINS: Joi.string().optional(),
-  ADMIN_EMAIL: Joi.string().email({ tlds: false }).allow('').optional(),
-  ADMIN_PASSWORD: Joi.string().min(10).allow('').optional(),
+  DATABASE_URL: Joi.string().uri({ scheme: ['postgresql', 'postgres'] }).required(),
+  REDIS_HOST: Joi.string().required(),
+  REDIS_PORT: Joi.number().port().required(),
+  REDIS_PASSWORD: Joi.string().required(),
+  JWT_SECRET: Joi.string().required(),
+  REGISTER: Joi.boolean().empty('').default(false),
+  ADMIN_EMAIL: optional().email({ tlds: false }),
+  ADMIN_PASSWORD: optional().min(10),
+  PORT: port(3010),
+  SMTP_PORT: port(2525),
+  SMTP_HOST: optional(),
+  SMTP_MAIL_PORT: Joi.number().port().empty(''),
+  SMTP_USER: optional(),
+  SMTP_PASS: optional(),
+  SMTP_FROM: optional(),
+  SMTP_INCOMING_PORT: optional().forbidden().messages({
+    'any.unknown':
+      'SMTP_INCOMING_PORT is no longer used. Remove it, and use SMTP_PORT for the internal port ' +
+      '(default 2525) or SMTP_PUBLIC_PORT for the published port (default 25).',
+  }),
 });

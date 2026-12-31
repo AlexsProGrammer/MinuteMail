@@ -64,7 +64,7 @@ describe('SmtpService', () => {
 
   beforeAll(async () => {
     port = await freePort();
-    const config = { get: (key: string) => (key === 'SMTP_INCOMING_PORT' ? port : undefined) };
+    const config = { get: (key: string) => (key === 'SMTP_PORT' ? port : undefined) };
     service = new SmtpService(config as any, prisma as any, gateway as any);
     service.onModuleInit();
   });
