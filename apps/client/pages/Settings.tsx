@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useConfig } from '../context/ConfigContext';
 import Input from '../components/Input';
@@ -6,6 +7,7 @@ import api from '../api/axios';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/Card';
 import Button from '../components/Button';
 import AccountData from '../components/AccountData';
+import LegalLinks from '../components/LegalLinks';
 import LoadError from '../components/LoadError';
 import { errorMessage, retryAfter } from '../utils/errors';
 import { UserProfile } from '../types';
@@ -408,6 +410,11 @@ const Settings: React.FC = () => {
       </Card>
 
       <AccountData />
+
+      <p className="flex flex-wrap gap-x-4 text-sm text-slate-600">
+        <Link to="/about" className="underline inline-flex items-center max-sm:min-h-11">About</Link>
+        <LegalLinks />
+      </p>
     </div>
   );
 };
