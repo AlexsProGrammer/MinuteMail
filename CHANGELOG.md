@@ -2,6 +2,33 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.10.0] - 2026-12-31
+
+Inbox and live updates.
+
+### Added
+- Deleting can be undone for 8 seconds. Deleted emails and their originals are removed for good after 10 minutes. From 10 emails on, deleting asks first.
+- "Load more": the inbox is read in pages of 50.
+- Other tabs and the dashboard follow along when emails arrive, are read, deleted or restored, and the inbox shows "Live" or "Connecting…".
+- Several selected emails (at most 100) download as one ZIP file.
+- The sender's name and address are shown apart, with a warning if the name contains another address.
+
+### Changed
+- One live connection for the whole app. The app asks the server itself only while that is down, and when a tab becomes visible again.
+- Downloaded files are named after date and subject.
+- API: the list of emails is `{ items, nextCursor, unreadCount }`; `GET /api/emails/:id` answers with the state after reading and without the alias; deleting answers `{ deletedIds }` and skips IDs that are not yours or gone; `join_alias` and `leave_alias` are acknowledged with `{ ok }`.
+
+### Fixed
+- New emails appear at once instead of after a reload or up to 30 seconds.
+- An opened email counts as read straight away, so it can be marked as unread.
+- A slow answer no longer replaces the email opened after it.
+- Deleting no longer marks emails as read, and deleting an already deleted one is no error.
+- No stray "0" for empty emails, and no "no content" while an email still loads.
+- An unknown address says so instead of opening the dashboard.
+
+### Upgrading
+Back up the database. The update adds a migration, which runs when the API starts.
+
 ## [0.9.0] - 2026-12-31
 
 Safe email viewer.
