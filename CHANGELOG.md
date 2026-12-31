@@ -2,6 +2,29 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.13.0] - 2026-12-31
+
+Phones, keyboard and screen readers. **Read "Upgrading".**
+
+### Added
+- On phones, the inbox shows the list or the email, addresses are cards, and dialogs open from the bottom.
+- Every open email has its own address (`/inbox/:aliasId/:emailId`): the back button and a reload work.
+- Keyboard shortcuts in the inbox (`j`, `k`, `u`, `#`, `?`), which can be switched off; a "Skip to content" link; announcements of new emails for screen readers.
+- Favicon, home screen icon and web app manifest.
+- A button to show a password, and the password rule below new-password fields.
+
+### Changed
+- Dialogs are native `<dialog>` elements.
+- Darker text colours, status with icon and text, touch targets of 44 px on phones.
+- The footer is on the home, login and legal pages only; in the app, the legal links are in the settings.
+- The ring of the timer counts from the last extension, with the time next to it. Aliases carry `lifetimeStartedAt`.
+
+### Fixed
+- After a lost connection, the page could show "Connecting…" for 20 seconds; an attempt is now given up after 8.
+
+### Upgrading
+Back up the database. The update adds a migration, which runs when the API starts.
+
 ## [0.12.0] - 2026-12-31
 
 Addresses, dashboard and home page. **Read "Upgrading".**
