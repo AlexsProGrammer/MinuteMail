@@ -11,6 +11,8 @@ export interface Alias {
   userId?: string;
   createdAt?: string;
   expiresAt: string;
+  /** Creation or the last extension. */
+  lifetimeStartedAt?: string;
   isPaused?: boolean;
   /** What the owner uses it for. */
   note?: string | null;

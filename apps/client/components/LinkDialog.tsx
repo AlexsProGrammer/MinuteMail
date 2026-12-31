@@ -13,7 +13,7 @@ interface LinkDialogProps {
 
 const Warning: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div role="alert" className="flex items-start gap-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-    <AlertTriangle className="h-5 w-5 shrink-0 text-amber-500" />
+    <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
     <p className="min-w-0">{children}</p>
   </div>
 );

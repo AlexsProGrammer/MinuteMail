@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { Alias, Email, EmailPage, ExtendDuration } from '../types';
 import { errorMessage } from '../utils/errors';
+import { parseSender } from '../utils/sender';
 import { applyFirstPage, EmailListState, mergeById } from '../utils/inbox';
 import { useAliasRoom } from './useAliasRoom';
 import { useLiveFallback } from './useLiveFallback';
@@ -16,7 +17,9 @@ const chunks = (ids: string[]) =>
 
 /** The email that is shown. While it loads, only what the list knows about it. */
 export interface OpenEmail {
-  email: Email;
+  id: string;
+  /** Null while an email is loading that the list does not hold. */
+  email: Email | null;
   isLoading: boolean;
 }
 
@@ -24,7 +27,7 @@ export interface OpenEmail {
  * Everything the inbox of one alias holds. For another alias, mount the caller
  * anew, for example with a "key".
  */
-export function useInbox(aliasId: string) {
+export function useInbox(aliasId: string, emailId?: string, onGone: () => void = () => {}) {
   const [alias, setAlias] = useState<Alias | null>(null);
   const [isMissing, setIsMissing] = useState(false);
   const [list, setList] = useState<EmailListState>({ items: [], nextCursor: null });
@@ -32,6 +35,7 @@ export function useInbox(aliasId: string) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<OpenEmail | null>(null);
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
+  const [announcement, setAnnouncement] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -44,6 +48,11 @@ export function useInbox(aliasId: string) {
     setList(listRef.current);
   }, []);
   const openId = useRef<string | null>(null);
+  // The route of the open email is left when it goes away.
+  const gone = useRef(onGone);
+  useEffect(() => {
+    gone.current = onGone;
+  });
   const request = useRef<AbortController | null>(null);
   /** Deleted here or elsewhere: kept for undoing, and to ignore older answers. */
   const removed = useRef(new Map<string, Email | undefined>());
@@ -58,14 +67,17 @@ export function useInbox(aliasId: string) {
   /** The one way an email leaves the inbox, whoever deleted it. */
   const removeEmails = useCallback(
     (ids: string[]) => {
-      const gone = new Set(ids);
+      const removedIds = new Set(ids);
       for (const id of ids) {
         const entry = listRef.current.items.find((email) => email.id === id);
         removed.current.set(id, entry ?? removed.current.get(id));
       }
-      updateList((current) => ({ ...current, items: current.items.filter((email) => !gone.has(email.id)) }));
-      setSelectedIds((current) => new Set([...current].filter((id) => !gone.has(id))));
-      if (openId.current && gone.has(openId.current)) closeEmail();
+      updateList((current) => ({ ...current, items: current.items.filter((email) => !removedIds.has(email.id)) }));
+      setSelectedIds((current) => new Set([...current].filter((id) => !removedIds.has(id))));
+      if (openId.current && removedIds.has(openId.current)) {
+        closeEmail();
+        gone.current();
+      }
     },
     [updateList, closeEmail],
   );
@@ -74,7 +86,7 @@ export function useInbox(aliasId: string) {
     (ids: string[], isRead: boolean) => {
       const change = (email: Email) => (ids.includes(email.id) ? { ...email, isRead } : email);
       updateList((current) => ({ ...current, items: current.items.map(change) }));
-      setOpen((current) => current && { ...current, email: change(current.email) });
+      setOpen((current) => current && current.email && { ...current, email: change(current.email) });
     },
     [updateList],
   );
@@ -123,7 +135,13 @@ export function useInbox(aliasId: string) {
   }, [loadAlias, loadEmails]);
 
   useEffect(reload, [reload]);
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(
+    () => () => {
+      request.current?.abort();
+      openId.current = null;
+    },
+    [],
+  );
   useLiveFallback(reload);
 
   const loadMore = async () => {
@@ -164,6 +182,7 @@ export function useInbox(aliasId: string) {
       if (removed.current.has(email.id)) return;
       if (!listRef.current.items.some((known) => known.id === email.id)) {
         setFreshIds((current) => new Set(current).add(email.id));
+        setAnnouncement(`New email from ${parseSender(email.sender).name || parseSender(email.sender).address}: ${email.subject || '(no subject)'}`);
       }
       updateList((current) => ({ ...current, items: mergeById(current.items, [email]) }));
     },
@@ -179,25 +198,41 @@ export function useInbox(aliasId: string) {
     onAliasRemoved: () => setIsMissing(true),
   });
 
-  const openEmail = async (entry: Email) => {
+  const showEmail = async (id: string) => {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
-    openId.current = entry.id;
+    openId.current = id;
+    const entry = listRef.current.items.find((email) => email.id === id);
     // Opening reads it, so "Mark as unread" is offered at once.
-    setOpen({ email: { ...entry, isRead: true }, isLoading: true });
+    setOpen({ id, email: entry ? { ...entry, isRead: true } : null, isLoading: true });
     try {
-      const { data } = await api.get<Email>(`/emails/${entry.id}`, { signal: controller.signal });
+      const { data } = await api.get<Email>(`/emails/${id}`, { signal: controller.signal });
       if (controller.signal.aborted) return;
-      setOpen({ email: data, isLoading: false });
-      setRead([entry.id], !!data.isRead);
+      // An address of another inbox.
+      if (data.aliasId && data.aliasId !== aliasId) {
+        closeEmail();
+        gone.current();
+        return;
+      }
+      setOpen({ id, email: data, isLoading: false });
+      setRead([id], !!data.isRead);
     } catch (failure) {
       if (controller.signal.aborted) return;
-      if (status(failure) === 404) removeEmails([entry.id]);
-      else closeEmail();
       toast.error(errorMessage(failure, 'Could not open the message.'));
+      if (status(failure) === 404) removeEmails([id]);
+      else {
+        closeEmail();
+        gone.current();
+      }
     }
   };
+
+  // The route says which email is open.
+  useEffect(() => {
+    if (!emailId) closeEmail();
+    else if (openId.current !== emailId) void showEmail(emailId);
+  }, [emailId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const markRead = async (id: string, isRead: boolean) => {
     try {
@@ -285,6 +320,7 @@ export function useInbox(aliasId: string) {
     selectedIds,
     open,
     freshIds,
+    announcement,
     isLoading,
     hasLoaded,
     isLoadingMore,
@@ -292,7 +328,6 @@ export function useInbox(aliasId: string) {
     reload,
     loadEmails,
     loadMore,
-    openEmail,
     markRead,
     deleteEmails,
     undoDelete,

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useConfig } from '../context/ConfigContext';
 import Input from '../components/Input';
@@ -6,10 +7,12 @@ import api from '../api/axios';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/Card';
 import Button from '../components/Button';
 import AccountData from '../components/AccountData';
+import LegalLinks from '../components/LegalLinks';
 import LoadError from '../components/LoadError';
+import Spinner from '../components/Spinner';
 import { errorMessage, retryAfter } from '../utils/errors';
 import { UserProfile } from '../types';
-import { MIN_PASSWORD_LENGTH } from '../utils/password';
+import { MIN_PASSWORD_LENGTH, PASSWORD_RULE } from '../utils/password';
 import { Settings as SettingsIcon, Key, Mail, Shield, Send, LogOut } from 'lucide-react';
 import { useTitle } from '../hooks/useTitle';
 
@@ -174,11 +177,7 @@ const Settings: React.FC = () => {
   };
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
-    );
+    return <Spinner label="Loading settings" className="items-center min-h-[400px]" />;
   }
 
   if (profileError && !profile) {
@@ -194,7 +193,7 @@ const Settings: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto">
+    <div className="space-y-6 w-full min-w-0 max-w-2xl mx-auto">
       <div>
         <h1 className="text-3xl font-bold tracking-tight text-slate-900">Settings</h1>
         <p className="text-slate-500">Manage your account settings and preferences.</p>
@@ -204,17 +203,17 @@ const Settings: React.FC = () => {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
-            <SettingsIcon className="mr-2 h-5 w-5" />
+            <SettingsIcon className="mr-2 h-5 w-5 shrink-0" aria-hidden />
             Profile
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            <div className="flex items-center justify-between py-2 border-b">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 border-b">
               <span className="text-slate-600">Email</span>
-              <span className="font-medium">{profile?.email}</span>
+              <span className="font-medium min-w-0 break-all">{profile?.email}</span>
             </div>
-            <div className="flex items-center justify-between py-2 border-b">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 border-b">
               <span className="text-slate-600">Account Type</span>
               <span className="font-medium flex items-center">
                 {profile?.isMasterAdmin && (
@@ -226,10 +225,10 @@ const Settings: React.FC = () => {
                 User
               </span>
             </div>
-            <div className="flex items-center justify-between py-2 border-b">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 border-b">
               <span className="text-slate-600">Email Verified</span>
               <div className="flex items-center gap-2">
-                <span className={`font-medium ${profile?.emailVerified ? 'text-green-600' : 'text-amber-600'}`}>
+                <span className={`font-medium ${profile?.emailVerified ? 'text-green-700' : 'text-amber-700'}`}>
                   {profile?.emailVerified ? 'Verified' : 'Not Verified'}
                 </span>
                 {!profile?.emailVerified && mailEnabled && (
@@ -255,7 +254,7 @@ const Settings: React.FC = () => {
                 {verificationMessage}
               </div>
             )}
-            <div className="flex items-center justify-between py-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
               <span className="text-slate-600">Member Since</span>
               <span className="font-medium">
                 {profile?.createdAt && new Date(profile.createdAt).toLocaleDateString()}
@@ -269,54 +268,48 @@ const Settings: React.FC = () => {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
-            <Key className="mr-2 h-5 w-5" />
+            <Key className="mr-2 h-5 w-5 shrink-0" aria-hidden />
             Change Password
           </CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handlePasswordChange} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Current Password
-              </label>
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                New Password
-              </label>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                required
-                minLength={MIN_PASSWORD_LENGTH}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Confirm New Password
-              </label>
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                required
-              />
-            </div>
+            {/* For password managers: whose password this is. */}
+            <input type="email" autoComplete="username" value={profile?.email ?? ''} readOnly hidden />
+            <Input
+              id="current-password"
+              type="password"
+              label="Current Password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              required
+            />
+            <Input
+              id="new-password"
+              type="password"
+              label="New Password"
+              hint={PASSWORD_RULE}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+              minLength={MIN_PASSWORD_LENGTH}
+            />
+            <Input
+              id="confirm-new-password"
+              type="password"
+              label="Confirm New Password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+            />
             {passwordError && (
-              <p className="text-red-600 text-sm">{passwordError}</p>
+              <p role="alert" className="text-red-700 text-sm">{passwordError}</p>
             )}
             {passwordSuccess && (
-              <p className="text-green-600 text-sm">Password changed successfully!</p>
+              <p role="status" className="text-green-700 text-sm">Password changed successfully!</p>
             )}
             <Button type="submit" isLoading={isChangingPassword}>
               Change Password
@@ -329,7 +322,7 @@ const Settings: React.FC = () => {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
-            <Mail className="mr-2 h-5 w-5" />
+            <Mail className="mr-2 h-5 w-5 shrink-0" aria-hidden />
             Change Email
           </CardTitle>
         </CardHeader>
@@ -343,7 +336,7 @@ const Settings: React.FC = () => {
             {profile?.pendingEmail && (
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
                 <p className="text-sm text-amber-800">
-                  Waiting for confirmation of <strong>{profile.pendingEmail}</strong>. To send the link
+                  Waiting for confirmation of <strong className="break-all">{profile.pendingEmail}</strong>. To send the link
                   again, enter your password and choose "Send again".
                 </p>
                 <Button type="button" size="sm" variant="outline" onClick={handleCancelEmailChange}>
@@ -370,10 +363,10 @@ const Settings: React.FC = () => {
               required
             />
             {emailError && (
-              <p className="text-red-600 text-sm">{emailError}</p>
+              <p role="alert" className="text-red-700 text-sm">{emailError}</p>
             )}
             {emailSuccess && (
-              <p className="text-green-600 text-sm">
+              <p role="status" className="text-green-700 text-sm">
                 We sent a link to the new address. Your current address stays until you open it.
               </p>
             )}
@@ -393,7 +386,7 @@ const Settings: React.FC = () => {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
-            <LogOut className="mr-2 h-5 w-5" />
+            <LogOut className="mr-2 h-5 w-5 shrink-0" aria-hidden />
             Sessions
           </CardTitle>
         </CardHeader>
@@ -408,6 +401,11 @@ const Settings: React.FC = () => {
       </Card>
 
       <AccountData />
+
+      <p className="flex flex-wrap gap-x-4 text-sm text-slate-600">
+        <Link to="/about" className="underline inline-flex items-center max-sm:min-h-11">About</Link>
+        <LegalLinks />
+      </p>
     </div>
   );
 };

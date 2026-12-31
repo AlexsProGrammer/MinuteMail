@@ -25,7 +25,7 @@ test('create an address, receive a mail, read and delete it', async ({ page, req
   await expect(page.getByRole('heading', { name: 'Create an Account' })).toBeVisible();
   await page.goto('/#/login');
   await page.getByLabel('Email Address').fill(user.email);
-  await page.getByLabel('Password').fill(user.password);
+  await page.getByLabel('Password', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: 'Sign In' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   await page.goto('/');
@@ -56,7 +56,7 @@ test('create an address, receive a mail, read and delete it', async ({ page, req
   await expect(page.getByRole('heading', { name: 'Welcome Back' })).toBeVisible();
   await page.goto(inboxUrl);
   await page.getByLabel('Email Address').fill(user.email);
-  await page.getByLabel('Password').fill(user.password);
+  await page.getByLabel('Password', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: 'Sign In' }).click();
   await expect(page).toHaveURL(inboxUrl);
   await page.getByRole('link', { name: 'Dashboard' }).click();
@@ -78,10 +78,9 @@ test('create an address, receive a mail, read and delete it', async ({ page, req
   });
 
   // Open it, and it is still there after a reload
-  await page.getByText('Browser test mail').click();
+  await page.locator('[data-subject]', { hasText: 'Browser test mail' }).click();
   await expect(page.getByText('Your code is 4711.')).toBeVisible();
   await page.reload();
-  await page.getByText('Browser test mail').click();
   await expect(page.getByText('Your code is 4711.')).toBeVisible();
 
   // The download works with the session cookie
@@ -120,7 +119,7 @@ test('create an address, receive a mail, read and delete it', async ({ page, req
 
   // Log out
   await page.getByLabel('Email Address').fill(user.email);
-  await page.getByLabel('Password').fill(user.password);
+  await page.getByLabel('Password', { exact: true }).fill(user.password);
   await page.getByRole('button', { name: 'Sign In' }).click();
   await page.getByRole('button', { name: 'Logout' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome Back' })).toBeVisible();

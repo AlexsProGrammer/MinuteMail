@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
+import dayjs from 'dayjs';
 import { cn } from '../utils/cn';
 import { formatTimeRemaining, calculateTimerProgress } from '../utils/format';
 import { expiryLevel, now } from '../utils/time';
 
 interface CircularProgressTimerProps {
   expiresAt: string;
-  createdAt?: string;
+  /** When the running lifetime began: creation or the last extension. */
+  startedAt?: string;
   totalDurationMs?: number;
   size?: 'sm' | 'md' | 'lg';
   onExpire?: () => void;
@@ -13,14 +15,14 @@ interface CircularProgressTimerProps {
 }
 
 const sizes = {
-  sm: { svg: 48, stroke: 4, fontSize: 'text-xs' },
-  md: { svg: 64, stroke: 5, fontSize: 'text-sm' },
-  lg: { svg: 80, stroke: 6, fontSize: 'text-base' },
+  sm: { svg: 24, stroke: 3, fontSize: 'text-xs' },
+  md: { svg: 36, stroke: 4, fontSize: 'text-sm' },
+  lg: { svg: 48, stroke: 5, fontSize: 'text-base' },
 };
 
 const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
   expiresAt,
-  createdAt,
+  startedAt,
   totalDurationMs,
   size = 'md',
   onExpire,
@@ -32,7 +34,7 @@ const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
   });
 
   const [progress, setProgress] = useState(() =>
-    calculateTimerProgress(expiresAt, createdAt, totalDurationMs)
+    calculateTimerProgress(expiresAt, startedAt, totalDurationMs)
   );
 
   // A new function on every render must not start the countdown again.
@@ -51,7 +53,7 @@ const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
         return false;
       }
       setTimeLeft(diff);
-      setProgress(calculateTimerProgress(expiresAt, createdAt, totalDurationMs));
+      setProgress(calculateTimerProgress(expiresAt, startedAt, totalDurationMs));
       return true;
     };
 
@@ -65,7 +67,7 @@ const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [expiresAt, createdAt, totalDurationMs]);
+  }, [expiresAt, startedAt, totalDurationMs]);
 
   const { svg: svgSize, stroke: strokeWidth, fontSize } = sizes[size];
   const radius = (svgSize - strokeWidth) / 2;
@@ -74,14 +76,15 @@ const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
 
   const level = expiryLevel(timeLeft);
   const isCritical = level === 'red';
-  const progressColor = { red: 'stroke-red-500', amber: 'stroke-amber-500', neutral: 'stroke-blue-500' }[level];
+  const progressColor = { red: 'stroke-red-600', amber: 'stroke-amber-600', neutral: 'stroke-blue-600' }[level];
 
   return (
-    <div className={cn('relative inline-flex items-center justify-center', className)}>
+    <div className={cn('inline-flex items-center gap-2 shrink-0', className)}>
       <svg
         width={svgSize}
         height={svgSize}
-        className="transform -rotate-90"
+        className="transform -rotate-90 max-sm:hidden"
+        aria-hidden
       >
         {/* Background circle */}
         <circle
@@ -109,16 +112,18 @@ const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
           )}
         />
       </svg>
-      {/* Time text */}
-      <div
+      {/* Next to the ring. Not announced every second: the label says when it ends. */}
+      <span
+        role="timer"
+        aria-label={`Expires at ${dayjs(expiresAt).format('MMM D, h:mm A')}`}
         className={cn(
-          'absolute inset-0 flex items-center justify-center font-mono font-medium',
+          'font-mono font-medium whitespace-nowrap',
           fontSize,
-          { red: 'text-red-600', amber: 'text-amber-600', neutral: 'text-slate-700' }[level]
+          { red: 'text-red-700', amber: 'text-amber-700', neutral: 'text-slate-700' }[level],
         )}
       >
         {formatTimeRemaining(timeLeft, true)}
-      </div>
+      </span>
     </div>
   );
 };

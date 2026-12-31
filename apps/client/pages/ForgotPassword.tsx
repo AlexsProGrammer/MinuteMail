@@ -34,7 +34,7 @@ const ForgotPassword: React.FC = () => {
     <div className="flex items-center justify-center min-h-[60vh]">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-center">Forgot Password</CardTitle>
+          <CardTitle as="h1" className="text-center">Forgot Password</CardTitle>
         </CardHeader>
         <CardContent>
           {!mailEnabled ? (
@@ -49,11 +49,12 @@ const ForgotPassword: React.FC = () => {
                 id="email"
                 type="email"
                 label="Email Address"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
-              {error && <div className="text-sm text-red-500 font-medium">{error}</div>}
+              {error && <div role="alert" className="text-sm text-red-700 font-medium">{error}</div>}
               <Button type="submit" className="w-full" isLoading={isLoading}>Send Link</Button>
             </form>
           )}

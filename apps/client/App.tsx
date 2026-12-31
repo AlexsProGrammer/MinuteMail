@@ -37,7 +37,7 @@ const App: React.FC = () => {
                   <Route path="register" element={<Register />} />
 
                   {/* Protected Routes */}
-                  <Route path="inbox/:aliasId" element={
+                  <Route path="inbox/:aliasId/:emailId?" element={
                     <ProtectedRoute>
                       <Inbox />
                     </ProtectedRoute>

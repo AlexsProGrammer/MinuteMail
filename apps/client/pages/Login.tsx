@@ -52,13 +52,13 @@ const Login: React.FC = () => {
     <div className="flex items-center justify-center min-h-[60vh]">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-center">Welcome Back</CardTitle>
+          <CardTitle as="h1" className="text-center">Welcome Back</CardTitle>
         </CardHeader>
         <CardContent>
           <form className="space-y-4" onSubmit={handleSubmit}>
-            <Input id="email" name="email" type="email" label="Email Address" placeholder="you@example.com" />
-            <Input id="password" name="password" type="password" label="Password" placeholder="••••••••" />
-            {error && <div className="text-sm text-red-500 font-medium">{error}</div>}
+            <Input id="email" name="email" type="email" label="Email Address" placeholder="you@example.com" autoComplete="username" />
+            <Input id="password" name="password" type="password" label="Password" placeholder="••••••••" autoComplete="current-password" />
+            {error && <div role="alert" className="text-sm text-red-700 font-medium">{error}</div>}
             <Button type="submit" className="w-full" isLoading={isLoading}>Sign In</Button>
           </form>
           {mailEnabled && (
@@ -69,7 +69,7 @@ const Login: React.FC = () => {
           {registrationOpen && (
             <div className="mt-4 text-center text-sm">
               <span className="text-slate-500">Don't have an account? </span>
-              <button onClick={() => navigate('/register', { state: location.state })} className="text-blue-600 font-medium hover:underline">
+              <button onClick={() => navigate('/register', { state: location.state })} className="text-blue-600 font-medium underline">
                 Sign Up
               </button>
             </div>

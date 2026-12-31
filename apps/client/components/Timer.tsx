@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
+import dayjs from 'dayjs';
 import { cn } from '../utils/cn';
 import { formatTimeRemaining } from '../utils/format';
 import { expiryLevel, now } from '../utils/time';
 
-const levelColor = { red: 'text-red-600', amber: 'text-amber-600', neutral: 'text-slate-600' };
+const levelColor = { red: 'text-red-700', amber: 'text-amber-700', neutral: 'text-slate-600' };
 
 interface TimerProps {
   expiresAt: string;
@@ -63,7 +64,11 @@ const Timer: React.FC<TimerProps> = ({
 
   if (variant === 'plain') {
     return (
-      <span className={cn(className, byLevel && levelColor[expiryLevel(timeLeft)])}>
+      <span
+        role="timer"
+        aria-label={`Expires at ${dayjs(expiresAt).format('MMM D, h:mm A')}`}
+        className={cn(className, byLevel && levelColor[expiryLevel(timeLeft)])}
+      >
         {formatTimeRemaining(timeLeft, showFull)}
       </span>
     );
@@ -72,11 +77,11 @@ const Timer: React.FC<TimerProps> = ({
   return (
     <div className={cn(
       "flex items-center space-x-2 text-sm font-mono font-medium px-3 py-1.5 rounded-full bg-slate-100 text-slate-700",
-      isUrgent && "bg-red-50 text-red-600 animate-pulse",
+      isUrgent && "bg-red-50 text-red-700 animate-pulse",
       className
     )}>
-      <Clock className="h-4 w-4" />
-      <span>{formatTimeRemaining(timeLeft, showFull)}</span>
+      <Clock className="h-4 w-4" aria-hidden />
+      <span role="timer" aria-label={`Expires at ${dayjs(expiresAt).format('MMM D, h:mm A')}`}>{formatTimeRemaining(timeLeft, showFull)}</span>
     </div>
   );
 };

@@ -11,11 +11,11 @@ import { useConfig } from '../../context/ConfigContext';
 import { Invite } from '../../types';
 import { errorMessage } from '../../utils/errors';
 import { inviteUrl } from '../../utils/invite';
-import Spinner from './Spinner';
+import Spinner from '../../components/Spinner';
 
 const status = (invite: Invite) => {
   if (invite.usedAt) return <span className="text-slate-500">Used</span>;
-  if (new Date(invite.expiresAt) < new Date()) return <span className="text-red-600">Expired</span>;
+  if (new Date(invite.expiresAt) < new Date()) return <span className="text-red-700">Expired</span>;
   return <span className="text-green-700">Active</span>;
 };
 
@@ -79,7 +79,7 @@ const Invites: React.FC = () => {
         <p className="text-slate-600 text-sm">
           An invite lets one person register, also while registration is closed.
         </p>
-        <form onSubmit={create} className="flex items-end gap-2">
+        <form onSubmit={create} className="flex flex-col sm:flex-row sm:items-end gap-2">
           <Input
             id="invite-email"
             type="email"
@@ -88,7 +88,7 @@ const Invites: React.FC = () => {
             onChange={(e) => setEmail(e.target.value)}
           />
           <Button type="submit" isLoading={isCreating} className="shrink-0">
-            <Plus className="h-4 w-4 mr-1" />
+            <Plus className="h-4 w-4 mr-1" aria-hidden />
             Create Invite
           </Button>
         </form>
@@ -97,7 +97,7 @@ const Invites: React.FC = () => {
           <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
             <p className="text-sm text-green-800 font-medium mb-2">Invite link created:</p>
             <div className="flex items-center space-x-2">
-              <code className="flex-1 text-xs bg-white px-2 py-1 rounded border overflow-hidden text-ellipsis">
+              <code className="flex-1 min-w-0 break-all text-xs bg-white px-2 py-1 rounded border">
                 {link}
               </code>
               <CopyButton text={link} title="Copy link" />
@@ -113,7 +113,7 @@ const Invites: React.FC = () => {
           <p className="text-sm text-slate-500">No invites yet.</p>
         ) : (
           <div className="border rounded-lg overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="stacked w-full text-sm">
               <thead className="bg-slate-50 border-b text-left text-slate-600">
                 <tr>
                   <th className="px-4 py-2 font-medium">Email</th>
@@ -125,9 +125,9 @@ const Invites: React.FC = () => {
               <tbody className="divide-y">
                 {invites.map((invite) => (
                   <tr key={invite.id}>
-                    <td className="px-4 py-2">{invite.email || 'Any'}</td>
-                    <td className="px-4 py-2">{status(invite)}</td>
-                    <td className="px-4 py-2 text-slate-600">
+                    <td className="px-4 py-2 break-all">{invite.email || 'Any'}</td>
+                    <td data-label="Status" className="px-4 py-2">{status(invite)}</td>
+                    <td data-label="Expires" className="px-4 py-2 text-slate-600">
                       {new Date(invite.expiresAt).toLocaleDateString()}
                     </td>
                     <td className="px-4 py-2 text-right space-x-1">
@@ -139,9 +139,10 @@ const Invites: React.FC = () => {
                             variant="ghost"
                             onClick={() => revoke(invite.id)}
                             title="Revoke"
-                            className="text-red-600"
+                            aria-label={`Revoke invite for ${invite.email || 'anyone'}`}
+                            className="text-red-700"
                           >
-                            <Trash2 className="h-3 w-3" />
+                            <Trash2 className="h-3 w-3" aria-hidden />
                           </Button>
                         </>
                       )}

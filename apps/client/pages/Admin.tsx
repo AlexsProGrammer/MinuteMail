@@ -26,7 +26,7 @@ const Admin: React.FC = () => {
   return (
     <div className="space-y-6 w-full max-w-5xl mx-auto">
       <h1 className="text-3xl font-bold tracking-tight text-slate-900">Admin</h1>
-      <nav className="flex gap-2" aria-label="Admin sections">
+      <nav className="flex flex-wrap gap-2" aria-label="Admin sections">
         {TABS.map((tab) => (
           <Button
             key={tab.id}

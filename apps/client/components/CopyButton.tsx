@@ -33,9 +33,10 @@ const CopyButton: React.FC<CopyButtonProps> = ({ text, className, title = "Copy 
       size="sm" 
       onClick={handleCopy} 
       title={title}
-      className={cn("transition-all duration-200", copied ? "text-green-600" : "text-slate-400 hover:text-blue-600", className)}
+      aria-label={title}
+      className={cn("transition-all duration-200", copied ? "text-green-700" : "text-slate-500 hover:text-blue-600", className)}
     >
-      {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+      {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
     </Button>
   );
 };
