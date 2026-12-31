@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { decodeCursor, encodeCursor } from './cursor';
 import { ListEmailsDto } from './dto/emails.dto';
+import { EmailChange, LiveService } from '../live/live.service';
 import { LIVE_EMAIL, LIVE_EMAIL_SQL, UNDO_MS } from '../../common/emails';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Alias, Email, Prisma } from '@prisma/client';
@@ -28,6 +29,7 @@ export class EmailsService {
   constructor(
     private prisma: PrismaService,
     private aliases: AliasesService,
+    private live: LiveService,
   ) {}
 
   /** The email with its alias, if the alias belongs to the user. */
@@ -80,27 +82,23 @@ export class EmailsService {
     return { items, nextCursor, unreadCount };
   }
 
-  async findOne(id: string, userId: string): Promise<Email & { alias: Alias }> {
-    const email = await this.getOwned(id, userId);
-
-    // Auto-mark as read when viewing
-    if (!email.isRead) {
-      await this.prisma.email.update({
-        where: { id },
-        data: { isRead: true },
-      });
-    }
-
-    return email;
+  /** The email, which counts as read from now on. */
+  async findOne(id: string, userId: string): Promise<Email> {
+    const { alias: _, ...email } = await this.getOwned(id, userId);
+    return email.isRead ? email : this.setRead(email, userId, true);
   }
 
   async markRead(id: string, userId: string, isRead: boolean): Promise<Email> {
-    await this.getOwned(id, userId);
+    const { alias: _, ...email } = await this.getOwned(id, userId);
+    return email.isRead === isRead ? email : this.setRead(email, userId, isRead);
+  }
 
-    return this.prisma.email.update({
-      where: { id },
-      data: { isRead },
-    });
+  /** Stores the read state and announces it. Returns the updated email. */
+  private async setRead({ id, aliasId }: Email, userId: string, isRead: boolean) {
+    const updated = await this.prisma.email.update({ where: { id }, data: { isRead } });
+    this.live.emailsChanged(userId, aliasId, [id], isRead ? 'read' : 'unread');
+    await this.live.aliasChanged(aliasId);
+    return updated;
   }
 
   /** The email as it arrived, or one rebuilt from its parts if that was not kept. */
@@ -127,6 +125,7 @@ export class EmailsService {
   async deleteMany(ids: string[], userId: string): Promise<{ deletedIds: string[] }> {
     const now = new Date();
     const changed = await this.change(ids, userId, now, LIVE_EMAIL_SQL);
+    await this.announce(userId, changed, 'deleted');
     return { deletedIds: changed.map((email) => email.id) };
   }
 
@@ -134,7 +133,16 @@ export class EmailsService {
   async restore(ids: string[], userId: string): Promise<{ restoredIds: string[] }> {
     const since = new Date(Date.now() - UNDO_MS);
     const changed = await this.change(ids, userId, null, Prisma.sql`e."deletedAt" >= ${since}`);
+    await this.announce(userId, changed, 'restored');
     return { restoredIds: changed.map((email) => email.id) };
+  }
+
+  private async announce(userId: string, emails: { id: string; aliasId: string }[], change: EmailChange) {
+    for (const aliasId of new Set(emails.map((email) => email.aliasId))) {
+      const ids = emails.filter((email) => email.aliasId === aliasId).map((email) => email.id);
+      this.live.emailsChanged(userId, aliasId, ids, change);
+      await this.live.aliasChanged(aliasId);
+    }
   }
 
   /** Sets "deletedAt" in one query that only reaches the user's own emails. */

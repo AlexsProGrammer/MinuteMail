@@ -57,7 +57,7 @@ describe('SmtpService', () => {
     $queryRaw: async (): Promise<unknown[]> => [],
     $transaction: async (run: (tx: any) => unknown) => run(prisma),
   };
-  const gateway = { server: { to: () => ({ emit: jest.fn() }) } };
+  const live = { emailReceived: jest.fn(), aliasChanged: jest.fn() };
 
   const connect = () =>
     new Promise<any>((resolve, reject) => {
@@ -78,7 +78,7 @@ describe('SmtpService', () => {
   beforeAll(async () => {
     port = await freePort();
     const config = { get: (key: string) => (key === 'SMTP_PORT' ? port : undefined) };
-    service = new SmtpService(config as any, prisma as any, gateway as any);
+    service = new SmtpService(config as any, prisma as any, live as any);
     service.onModuleInit();
   });
 

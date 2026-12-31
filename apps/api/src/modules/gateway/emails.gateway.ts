@@ -7,7 +7,6 @@ import {
   OnGatewayConnection,
   OnGatewayDisconnect,
   OnGatewayInit,
-  WsException,
 } from '@nestjs/websockets';
 import { Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -15,6 +14,7 @@ import * as cookieParser from 'cookie-parser';
 import { Subscription } from 'rxjs';
 import { Server, Socket } from 'socket.io';
 import { sessionCookie } from '../../common/session-cookie';
+import { LiveService } from '../live/live.service';
 import { AliasesService } from '../aliases/aliases.service';
 import { SessionsService } from '../sessions/sessions.service';
 
@@ -26,9 +26,10 @@ export class EmailsGateway
   server: Server;
 
   private readonly logger = new Logger(EmailsGateway.name);
-  private subscription: Subscription;
+  private readonly subscriptions = new Subscription();
 
   constructor(
+    private live: LiveService,
     private sessions: SessionsService,
     private aliases: AliasesService,
     private config: ConfigService,
@@ -54,13 +55,18 @@ export class EmailsGateway
       });
     });
 
-    this.subscription = this.sessions.ended$.subscribe((ids) => {
-      server.in(ids.map((id) => `session:${id}`)).disconnectSockets(true);
-    });
+    this.subscriptions.add(
+      this.sessions.ended$.subscribe((ids) => {
+        server.in(ids.map((id) => `session:${id}`)).disconnectSockets(true);
+      }),
+    );
+    this.subscriptions.add(
+      this.live.events$.subscribe(({ room, event, payload }) => server.to(room).emit(event, payload)),
+    );
   }
 
   onModuleDestroy() {
-    this.subscription?.unsubscribe();
+    this.subscriptions.unsubscribe();
   }
 
   async handleConnection(client: Socket) {
@@ -75,22 +81,23 @@ export class EmailsGateway
     this.logger.log(`Client disconnected: ${client.id}`);
   }
 
+  // Both are answered through the acknowledgement. Joining twice does no harm.
   @SubscribeMessage('join_alias')
   async handleJoinAlias(
     @MessageBody() data: { aliasId?: unknown },
     @ConnectedSocket() client: Socket,
   ) {
     const aliasId = data?.aliasId;
-    if (typeof aliasId !== 'string') throw new WsException('Alias not found');
+    if (typeof aliasId !== 'string') return { ok: false };
     try {
       await this.aliases.getOwned(aliasId, client.data.user.id);
     } catch {
-      throw new WsException('Alias not found');
+      return { ok: false };
     }
 
     client.join(`alias:${aliasId}`);
     this.logger.log(`Client ${client.id} joined room alias:${aliasId}`);
-    return { event: 'joined_alias', data: { aliasId } };
+    return { ok: true };
   }
 
   @SubscribeMessage('leave_alias')
@@ -98,8 +105,8 @@ export class EmailsGateway
     @MessageBody() data: { aliasId?: unknown },
     @ConnectedSocket() client: Socket,
   ) {
-    if (typeof data?.aliasId !== 'string') return;
+    if (typeof data?.aliasId !== 'string') return { ok: false };
     client.leave(`alias:${data.aliasId}`);
-    return { event: 'left_alias', data: { aliasId: data.aliasId } };
+    return { ok: true };
   }
 }

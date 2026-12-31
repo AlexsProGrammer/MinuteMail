@@ -18,6 +18,7 @@ import { SmtpModule } from './modules/smtp/smtp.module';
 import { GatewayModule } from './modules/gateway/gateway.module';
 import { CleanupModule } from './modules/cleanup/cleanup.module';
 import { RedisModule } from './modules/redis/redis.module';
+import { LiveModule } from './modules/live/live.module';
 import { StatusModule } from './modules/status/status.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { InvitesModule } from './modules/invites/invites.module';
@@ -45,6 +46,7 @@ import { AppConfigModule } from './modules/app-config/app-config.module';
     }),
     RateLimitModule,
     SessionsModule,
+    LiveModule,
     ScheduleModule.forRoot(),
     AuthModule,
     UsersModule,
