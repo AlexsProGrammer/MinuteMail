@@ -21,6 +21,11 @@ import {
 import api from '../api/axios';
 import { Alias } from '../types';
 import { useConfig } from '../context/ConfigContext';
+import { useSocket } from '../context/SocketContext';
+import { useLiveFallback } from '../hooks/useLiveFallback';
+
+const createdAt = (alias: Alias) => (alias.createdAt ? new Date(alias.createdAt).getTime() : 0);
+const newestFirst = (a: Alias, b: Alias) => createdAt(b) - createdAt(a);
 
 const Dashboard: React.FC = () => {
   const { mailDomain } = useConfig();
@@ -43,13 +48,7 @@ const Dashboard: React.FC = () => {
     if (showRefresh) setIsRefreshing(true);
     try {
       const response = await api.get<Alias[]>('/aliases');
-      // Sort by Created At desc
-      const sorted = response.data.sort((a, b) => {
-        const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-        const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-        return dateB - dateA;
-      });
-      setAliases(sorted);
+      setAliases([...response.data].sort(newestFirst));
       setLoadError(null);
     } catch (error) {
       console.error('Failed to fetch aliases', error);
@@ -66,6 +65,26 @@ const Dashboard: React.FC = () => {
   useEffect(() => {
     fetchAliases();
   }, [fetchAliases]);
+
+  // New emails, and what other tabs do.
+  const { socket } = useSocket();
+  useEffect(() => {
+    if (!socket) return;
+    const onChanged = (changed: Alias) =>
+      setAliases((current) => {
+        const others = current.filter((alias) => alias.id !== changed.id);
+        return changed.isActive ? [...others, changed].sort(newestFirst) : others;
+      });
+    // Events may have been missed before.
+    const onConnect = () => void fetchAliases();
+    socket.on('alias_changed', onChanged);
+    socket.on('connect', onConnect);
+    return () => {
+      socket.off('alias_changed', onChanged);
+      socket.off('connect', onConnect);
+    };
+  }, [socket, fetchAliases]);
+  useLiveFallback(() => fetchAliases());
 
   // Check slug availability with debounce
   useEffect(() => {
@@ -167,7 +186,7 @@ const Dashboard: React.FC = () => {
     try {
       const response = await api.patch<Alias>(`/aliases/${id}/pause`);
       setAliases((prev) =>
-        prev.map((a) => (a.id === id ? response.data : a))
+        prev.map((a) => (a.id === id ? { ...a, ...response.data } : a))
       );
     } catch (error) {
       console.error('Failed to toggle pause', error);

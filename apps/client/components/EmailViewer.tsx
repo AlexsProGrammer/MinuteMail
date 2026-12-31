@@ -8,7 +8,8 @@ import {
   Clock,
   User
 } from 'lucide-react';
-import Button from './Button';
+import Button, { buttonClasses } from './Button';
+import { addressInName, parseSender } from '../utils/sender';
 import EmailFrame, { EmailLink } from './EmailFrame';
 import LinkDialog from './LinkDialog';
 import { Email } from '../types';
@@ -21,14 +22,15 @@ interface EmailViewerProps {
   email: Email | null;
   onMarkRead: (id: string, isRead: boolean) => void;
   onDelete: (id: string) => void;
-  onDownload: (id: string) => void;
+  /** The content is still on its way. */
+  isLoading?: boolean;
 }
 
 const EmailViewer: React.FC<EmailViewerProps> = ({
   email,
   onMarkRead,
   onDelete,
-  onDownload,
+  isLoading = false,
 }) => {
   // Permissions hold for one email only: the app renders this with key={email.id}.
   const [linksEnabled, setLinksEnabled] = useState(false);
@@ -54,6 +56,8 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
     );
   }
 
+  const sender = parseSender(email.sender);
+  const otherAddress = addressInName(sender);
   const showFrame = formatted !== null && !(preferText && email.bodyText);
   const blockedImages = showFrame && formatted.hasRemoteImages && !allowImages;
   const blockedLinks = showFrame && formatted.hasLinks && !linksEnabled;
@@ -71,14 +75,18 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
             <div className="flex items-center space-x-4 text-sm text-slate-600">
               <div className="flex items-center">
                 <User className="h-4 w-4 mr-1.5 text-slate-400" />
-                <span className="truncate">{email.sender}</span>
+                <span className="truncate">
+                  {sender.name}
+                  {sender.name && sender.address ? ' ' : ''}
+                  {sender.address && (sender.name ? `<${sender.address}>` : sender.address)}
+                </span>
               </div>
               <div className="flex items-center">
                 <Clock className="h-4 w-4 mr-1.5 text-slate-400" />
                 <span>{dayjs(email.receivedAt).format('MMM D, YYYY h:mm A')}</span>
               </div>
-              {email.sizeBytes && (
-                <span className="text-slate-400">{formatBytes(email.sizeBytes)}</span>
+              {(email.sizeBytes ?? 0) > 0 && (
+                <span className="text-slate-400">{formatBytes(email.sizeBytes!)}</span>
               )}
             </div>
           </div>
@@ -97,14 +105,14 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
                 <MailOpen className="h-4 w-4" />
               )}
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onDownload(email.id)}
+            <a
+              href={`/api/emails/${email.id}/download`}
+              download
               title="Download email"
+              className={buttonClasses('ghost', 'sm')}
             >
               <Download className="h-4 w-4" />
-            </Button>
+            </a>
             <Button
               variant="ghost"
               size="sm"
@@ -116,6 +124,15 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
             </Button>
           </div>
         </div>
+
+        {otherAddress && (
+          <p role="alert" className="mt-2 flex items-start gap-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <ShieldAlert className="h-4 w-4 mt-0.5 shrink-0 text-amber-600" />
+            <span className="break-all">
+              The sender’s name contains {otherAddress}, but the email comes from {sender.address || 'an unknown address'}.
+            </span>
+          </p>
+        )}
 
         {formatted && email.bodyText && (
           <div className="flex gap-1 mt-3" role="group" aria-label="View">
@@ -157,7 +174,13 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
       )}
 
       {/* Body */}
-      {showFrame ? (
+      {isLoading ? (
+        <div role="status" aria-label="Loading email" className="flex-1 p-4 space-y-3 animate-pulse">
+          {['w-3/4', 'w-full', 'w-5/6', 'w-1/2'].map((width) => (
+            <div key={width} className={`h-3 rounded bg-slate-200 ${width}`} />
+          ))}
+        </div>
+      ) : showFrame ? (
         <div className="flex-1 min-h-0">
           <EmailFrame srcDoc={formatted.srcDoc} onLink={setPendingLink} />
         </div>
@@ -181,7 +204,7 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
               )}
             </pre>
           ) : (
-            <p className="text-slate-400 italic">No content</p>
+            <p className="text-slate-400 italic">This email has no content</p>
           )}
         </div>
       )}

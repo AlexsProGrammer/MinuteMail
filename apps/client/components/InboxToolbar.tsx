@@ -23,6 +23,9 @@ interface InboxToolbarProps {
   isPaused?: boolean;
   isFull?: boolean;
   selectedCount?: number;
+  isLive?: boolean;
+  unreadCount?: number;
+  isDownloading?: boolean;
   onRefresh: () => void;
   onDelete: () => void;
   onDownload: () => void;
@@ -46,6 +49,9 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
   isPaused = false,
   isFull = false,
   selectedCount = 0,
+  isLive = false,
+  unreadCount = 0,
+  isDownloading = false,
   onRefresh,
   onDelete,
   onDownload,
@@ -72,6 +78,11 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
               {aliasAddress}
             </h2>
             <CopyButton text={aliasAddress} />
+            {unreadCount > 0 && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                {unreadCount} unread
+              </span>
+            )}
             {isPaused && (
               <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800">
                 Paused
@@ -116,6 +127,7 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
               variant="ghost"
               size="sm"
               onClick={onDownload}
+              isLoading={isDownloading}
               title={`Download ${selectedCount} selected`}
             >
               <Download className="h-4 w-4 mr-1.5" />
@@ -136,6 +148,10 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
           <RefreshCw className={`h-4 w-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
           Refresh
         </Button>
+        <span role="status" className="flex items-center gap-1.5 text-xs text-slate-500">
+          <span className={`h-2 w-2 rounded-full ${isLive ? 'bg-green-500' : 'bg-amber-400'}`} />
+          {isLive ? 'Live' : 'Connecting…'}
+        </span>
 
         {/* Pause/Resume */}
         <Button
