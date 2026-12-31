@@ -3,7 +3,7 @@
 A self-hosted service for temporary email addresses. It receives mail itself, shows it in the browser and deletes addresses after they expire.
 
 - Built-in SMTP server for incoming mail, no third-party mail provider needed
-- Random or custom addresses that can be paused, extended and deleted
+- Random or custom addresses, with a note, that are copied on creation and can be paused, extended and deleted
 - Deleted means deleted: expired addresses and their emails are removed, accounts can be exported and deleted
 - Accounts with password reset, single-use invite links and an admin area. Nothing works without a login
 - Logins in an HttpOnly cookie that can be ended at once, and rate limits against guessing passwords
@@ -90,6 +90,10 @@ docker compose exec api node dist/prisma/admin-reset-link.js user@example.com
 
 In local development: `pnpm --filter api admin:reset-link user@example.com`.
 
+### Addresses
+
+One account has at most 50 addresses at once, active and expired together (`MAX_ALIASES_PER_USER`). New ones last 10 minutes, 1 hour, 1 day or 1 week.
+
 ### Incoming mail
 
 The mail server refuses emails above `MAIL_MAX_BYTES` (10 MB), full mailboxes (500 emails or 50 MB per address), more than 20 recipients, and more than 50 connections, 10 of them from one address. `.env.example` names the settings. The limit per sender address works only if Docker passes on the real address.
@@ -115,7 +119,7 @@ The log holds no complete email addresses. `LOG_LEVEL=debug` adds them.
 
 | What | Kept |
 | --- | --- |
-| Address | 1 hour, extendable up to 3 months |
+| Address | 10 minutes to 1 week, as chosen; extendable up to 90 days ahead |
 | Expired address and its emails | readable and restorable for 24 hours (`ALIAS_GRACE_HOURS`), then removed |
 | Emails | as long as their address |
 | Deleted address or account | removed at once |

@@ -6,8 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Input from '../components/Input';
 import { useConfig } from '../context/ConfigContext';
 import { errorMessage } from '../utils/errors';
+import { useTitle } from '../hooks/useTitle';
 
 const ForgotPassword: React.FC = () => {
+  useTitle('Forgot password');
   const { mailEnabled } = useConfig();
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);

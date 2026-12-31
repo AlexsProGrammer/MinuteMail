@@ -21,6 +21,7 @@ const renderToolbar = (props: { isFull?: boolean; isPaused?: boolean } = {}) => 
         onDownload={noop}
         onExtend={noop}
         onTogglePause={noop}
+        onSaveNote={noop}
         {...props}
       />
     </MemoryRouter>

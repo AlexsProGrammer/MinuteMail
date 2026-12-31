@@ -2,6 +2,7 @@ import { Public } from '../../common/public.decorator';
 import { Controller, Get } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { graceMs } from '../../common/alias-state';
+import { maxAliases } from '../../common/alias-limit';
 import { LegalService } from '../legal/legal.service';
 import { EmailSenderService } from '../email-sender/email-sender.service';
 
@@ -24,6 +25,7 @@ export class AppConfigController {
       // The client counts down with this clock, not with the one of the device.
       serverTime: new Date().toISOString(),
       aliasGraceHours: graceMs(this.configService) / 3_600_000,
+      maxAliases: maxAliases(this.configService),
       legal: this.legal.available(),
     };
   }

@@ -2,6 +2,7 @@ import React from 'react';
 import { Toaster } from 'react-hot-toast';
 import { HashRouter, Routes, Route } from 'react-router-dom';
 import Home from './pages/Home';
+import Start from './pages/Start';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import Inbox from './pages/Inbox';
@@ -30,7 +31,8 @@ const App: React.FC = () => {
             <HashRouter>
               <Routes>
                 <Route path="/" element={<Layout />}>
-                  <Route index element={<Home />} />
+                  <Route index element={<Start />} />
+                  <Route path="about" element={<Home />} />
                   <Route path="login" element={<Login />} />
                   <Route path="register" element={<Register />} />
 

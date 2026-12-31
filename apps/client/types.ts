@@ -12,6 +12,8 @@ export interface Alias {
   createdAt?: string;
   expiresAt: string;
   isPaused?: boolean;
+  /** What the owner uses it for. */
+  note?: string | null;
   /** Only in the answer for a single alias. */
   isFull?: boolean;
   unreadCount?: number;
@@ -57,6 +59,7 @@ export interface UserProfile {
   pendingEmail: string | null;
 }
 
+export type CreateDuration = '10min' | '1hour' | '1day' | '1week';
 export type ExtendDuration = '10min' | '1hour' | '1day' | '1week' | '1month';
 
 export interface AdminUser {

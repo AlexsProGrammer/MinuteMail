@@ -116,6 +116,7 @@ export class AccountService {
       json(
         aliases.map((alias) => ({
           address: alias.address,
+          note: alias.note,
           createdAt: alias.createdAt,
           expiresAt: alias.expiresAt,
           state: aliasState(alias, now, grace),

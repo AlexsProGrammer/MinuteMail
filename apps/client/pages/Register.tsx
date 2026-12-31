@@ -9,8 +9,10 @@ import { useConfig } from '../context/ConfigContext';
 import { errorMessage } from '../utils/errors';
 import { afterLogin } from '../utils/redirect';
 import { MIN_PASSWORD_LENGTH } from '../utils/password';
+import { useTitle } from '../hooks/useTitle';
 
 const Register: React.FC = () => {
+  useTitle('Sign up');
   const { registrationOpen: isRegistrationAllowed } = useConfig();
   const { user, register } = useAuth();
   const navigate = useNavigate();

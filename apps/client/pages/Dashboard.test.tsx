@@ -24,6 +24,8 @@ vi.mock('react-router-dom', async () => {
   };
 });
 
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: '1', emailVerified: true } }) }));
+
 // Mock Timer to avoid complex interval logic in these tests
 vi.mock('../components/Timer', () => ({
   default: () => <div data-testid="mock-timer">00:00</div>
@@ -102,7 +104,7 @@ describe('Dashboard Page', () => {
     fireEvent.click(generateBtn);
 
     await waitFor(() => {
-      expect(api.post).toHaveBeenCalledWith('/aliases', { slug: undefined });
+      expect(api.post).toHaveBeenCalledWith('/aliases', { slug: undefined, duration: '1hour' });
     });
   });
 
@@ -146,7 +148,42 @@ describe('Dashboard Page', () => {
     );
 
     expect(await screen.findByRole('heading', { name: 'Expired' })).toBeInTheDocument();
-    expect(screen.getByTitle('Restore for 1 hour')).toBeInTheDocument();
+    expect(screen.getByTitle('Restore')).toBeInTheDocument();
+  });
+
+  it('keeps the unread count when an answer leaves it out', async () => {
+    (api.get as any).mockResolvedValue({ data: [{ ...mockAliases[0], unreadCount: 7 }] });
+    (api.patch as any).mockResolvedValue({ data: { isPaused: true } });
+
+    render(
+      <BrowserRouter>
+        <Dashboard />
+      </BrowserRouter>
+    );
+
+    fireEvent.click(await screen.findByTitle('Pause'));
+    expect(await screen.findByText('Paused')).toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(api.patch).toHaveBeenCalledWith('/aliases/1/pause', { paused: true });
+  });
+
+  it('sorts as chosen and remembers it', async () => {
+    (api.get as any).mockResolvedValue({ data: [mockAliases[1], { ...mockAliases[0], unreadCount: 1 }] });
+
+    render(
+      <BrowserRouter>
+        <Dashboard />
+      </BrowserRouter>
+    );
+
+    await screen.findByText('test1@example.com');
+    const order = () => screen.getAllByText(/test\d@example\.com/).map((element) => element.textContent);
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'unread' } });
+    expect(order()).toEqual(['test1@example.com', 'test2@example.com']);
+    fireEvent.change(screen.getByLabelText('Sort by'), { target: { value: 'expiring' } });
+    expect(order()).toEqual(['test1@example.com', 'test2@example.com']);
+    expect(localStorage.getItem('alias_sort')).toBe('expiring');
+    localStorage.clear();
   });
 
   it('says what deleting removes', async () => {
@@ -174,8 +211,8 @@ describe('Dashboard Page', () => {
 
     await waitFor(() => screen.getByText('test1@example.com'));
 
-    const extendBtn = screen.getByTitle('Extend 1 Hour');
-    fireEvent.click(extendBtn);
+    fireEvent.click(screen.getByTitle('Extend time'));
+    fireEvent.click(screen.getByRole('button', { name: '+1 hour' }));
 
     await waitFor(() => {
        expect(api.patch).toHaveBeenCalledWith('/aliases/1/extend', { duration: '1hour' });

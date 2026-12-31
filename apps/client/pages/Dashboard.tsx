@@ -3,29 +3,47 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
-import Input from '../components/Input';
+import CreateAliasDialog from '../components/CreateAliasDialog';
 import LoadError from '../components/LoadError';
 import toast from 'react-hot-toast';
 import { errorMessage } from '../utils/errors';
 import { 
   Plus, 
   Clock, 
-  RefreshCw, 
-  AlertCircle
+  RefreshCw
 } from 'lucide-react';
 import api from '../api/axios';
-import { Alias } from '../types';
+import { Alias, ExtendDuration } from '../types';
 import { useConfig } from '../context/ConfigContext';
 import { useSocket } from '../context/SocketContext';
 import { useLiveFallback } from '../hooks/useLiveFallback';
 import AliasRow from '../components/AliasRow';
 import { isExpired, now } from '../utils/time';
+import { useTitle } from '../hooks/useTitle';
 
 const createdAt = (alias: Alias) => (alias.createdAt ? new Date(alias.createdAt).getTime() : 0);
 const newestFirst = (a: Alias, b: Alias) => createdAt(b) - createdAt(a);
+const SORTS = {
+  newest: { label: 'Newest', compare: newestFirst },
+  expiring: {
+    label: 'Expiring soon',
+    compare: (a: Alias, b: Alias) => new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime(),
+  },
+  unread: {
+    label: 'Unread',
+    compare: (a: Alias, b: Alias) => (b.unreadCount ?? 0) - (a.unreadCount ?? 0) || newestFirst(a, b),
+  },
+};
+type Sort = keyof typeof SORTS;
+const SORT_KEY = 'alias_sort';
+const storedSort = (): Sort => {
+  const stored = localStorage.getItem(SORT_KEY);
+  return stored && stored in SORTS ? (stored as Sort) : 'newest';
+};
 
 const Dashboard: React.FC = () => {
-  const { mailDomain, aliasGraceHours } = useConfig();
+  useTitle('Dashboard');
+  const { aliasGraceHours, maxAliases } = useConfig();
   // Renders again when a timer runs out.
   const [, setExpired] = useState(0);
   const navigate = useNavigate();
@@ -37,17 +55,26 @@ const Dashboard: React.FC = () => {
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   
-  // Custom alias naming state
-  const [customSlug, setCustomSlug] = useState('');
-  const [slugError, setSlugError] = useState<string | null>(null);
-  const [isCheckingSlug, setIsCheckingSlug] = useState(false);
-  const [useCustomName, setUseCustomName] = useState(false);
+  const [sort, setSort] = useState(storedSort);
+  const changeSort = (next: Sort) => {
+    localStorage.setItem(SORT_KEY, next);
+    setSort(next);
+  };
+
+  /** Answers may leave out fields, so they never replace what is known. */
+  const merge = useCallback((changed: Alias) => {
+    setAliases((current) =>
+      current.some((alias) => alias.id === changed.id)
+        ? current.map((alias) => (alias.id === changed.id ? { ...alias, ...changed } : alias))
+        : [changed, ...current],
+    );
+  }, []);
 
   const fetchAliases = useCallback(async (showRefresh = false) => {
     if (showRefresh) setIsRefreshing(true);
     try {
       const response = await api.get<Alias[]>('/aliases');
-      setAliases([...response.data].sort(newestFirst));
+      setAliases(response.data);
       setLoadError(null);
     } catch (error) {
       console.error('Failed to fetch aliases', error);
@@ -69,10 +96,7 @@ const Dashboard: React.FC = () => {
   const { socket } = useSocket();
   useEffect(() => {
     if (!socket) return;
-    const onChanged = (changed: Alias) =>
-      setAliases((current) =>
-        [...current.filter((alias) => alias.id !== changed.id), changed].sort(newestFirst),
-      );
+    const onChanged = (changed: Alias) => merge(changed);
     const onRemoved = ({ id }: { id: string }) =>
       setAliases((current) => current.filter((alias) => alias.id !== id));
     // Events may have been missed before.
@@ -85,79 +109,8 @@ const Dashboard: React.FC = () => {
       socket.off('alias_removed', onRemoved);
       socket.off('connect', onConnect);
     };
-  }, [socket, fetchAliases]);
+  }, [socket, fetchAliases, merge]);
   useLiveFallback(() => fetchAliases());
-
-  // Check slug availability with debounce
-  useEffect(() => {
-    if (!useCustomName || !customSlug.trim()) {
-      setSlugError(null);
-      return;
-    }
-
-    // Validate format
-    if (!/^[a-zA-Z0-9._-]+$/.test(customSlug)) {
-      setSlugError('Only letters, numbers, dots, dashes, and underscores');
-      return;
-    }
-
-    if (customSlug.length < 3) {
-      setSlugError('At least 3 characters');
-      return;
-    }
-
-    if (customSlug.startsWith('.') || customSlug.endsWith('.') || customSlug.includes('..')) {
-      setSlugError('No dot at the start or end, and no two in a row');
-      return;
-    }
-
-    if (customSlug.length > 20) {
-      setSlugError('Maximum 20 characters');
-      return;
-    }
-
-    const checkSlug = async () => {
-      setIsCheckingSlug(true);
-      try {
-        const response = await api.get<{ available: boolean; reason?: string }>(
-          `/aliases/check/${customSlug}`
-        );
-        if (!response.data.available) {
-          setSlugError(response.data.reason || 'Alias not available');
-        } else {
-          setSlugError(null);
-        }
-      } catch (error) {
-        console.error('Failed to check slug', error);
-        setSlugError(errorMessage(error, 'Could not check availability'));
-      } finally {
-        setIsCheckingSlug(false);
-      }
-    };
-
-    const timer = setTimeout(checkSlug, 500);
-    return () => clearTimeout(timer);
-  }, [customSlug, useCustomName]);
-
-  const handleCreateAlias = async () => {
-    if (useCustomName && (slugError || isCheckingSlug)) return;
-    
-    setActionLoading(true);
-    try {
-      await api.post('/aliases', {
-        slug: useCustomName && customSlug.trim() ? customSlug.trim() : undefined,
-      });
-      await fetchAliases();
-      setIsCreateModalOpen(false);
-      setCustomSlug('');
-      setUseCustomName(false);
-    } catch (error) {
-      console.error('Failed to create alias', error);
-      toast.error(errorMessage(error, 'Failed to create alias'));
-    } finally {
-      setActionLoading(false);
-    }
-  };
 
   const handleDeleteAlias = async () => {
     if (!isDeletingId) return;
@@ -174,25 +127,32 @@ const Dashboard: React.FC = () => {
     }
   };
 
-  const handleExtendAlias = async (id: string) => {
+  const handleExtendAlias = async (id: string, duration: ExtendDuration) => {
     try {
-      await api.patch(`/aliases/${id}/extend`, { duration: '1hour' });
-      await fetchAliases();
+      const response = await api.patch<Alias>(`/aliases/${id}/extend`, { duration });
+      setAliases((prev) => prev.map((a) => (a.id === id ? { ...a, ...response.data } : a)));
     } catch (error) {
       console.error('Failed to extend alias', error);
       toast.error(errorMessage(error, 'Failed to extend duration.'));
     }
   };
 
-  const handleTogglePause = async (id: string) => {
+  const handleTogglePause = async (id: string, paused: boolean) => {
     try {
-      const response = await api.patch<Alias>(`/aliases/${id}/pause`);
-      setAliases((prev) =>
-        prev.map((a) => (a.id === id ? { ...a, ...response.data } : a))
-      );
+      const response = await api.patch<Alias>(`/aliases/${id}/pause`, { paused });
+      setAliases((prev) => prev.map((a) => (a.id === id ? { ...a, ...response.data } : a)));
     } catch (error) {
       console.error('Failed to toggle pause', error);
       toast.error(errorMessage(error, 'Failed to toggle pause.'));
+    }
+  };
+
+  const handleSaveNote = async (id: string, note: string) => {
+    try {
+      const response = await api.patch<Alias>(`/aliases/${id}`, { note });
+      setAliases((prev) => prev.map((a) => (a.id === id ? { ...a, ...response.data } : a)));
+    } catch (error) {
+      toast.error(errorMessage(error, 'Could not save the note.'));
     }
   };
 
@@ -202,9 +162,9 @@ const Dashboard: React.FC = () => {
   };
 
   // Gone for good once the grace period is over, also before the server says so.
-  const readable = aliases.filter(
-    (alias) => new Date(alias.expiresAt).getTime() + aliasGraceHours * 3_600_000 > now(),
-  );
+  const readable = aliases
+    .filter((alias) => new Date(alias.expiresAt).getTime() + aliasGraceHours * 3_600_000 > now())
+    .sort(SORTS[sort].compare);
   const active = readable.filter((alias) => !isExpired(alias.expiresAt));
   const expired = readable.filter((alias) => isExpired(alias.expiresAt));
   const deleting = aliases.find((alias) => alias.id === isDeletingId);
@@ -228,10 +188,11 @@ const Dashboard: React.FC = () => {
               alias={alias}
               graceHours={aliasGraceHours}
               onOpen={() => navigate(`/inbox/${alias.id}`)}
-              onTogglePause={() => handleTogglePause(alias.id)}
-              onExtend={() => handleExtendAlias(alias.id)}
+              onTogglePause={() => handleTogglePause(alias.id, !alias.isPaused)}
+              onExtend={(duration) => handleExtendAlias(alias.id, duration)}
               onDelete={() => setIsDeletingId(alias.id)}
               onExpire={() => setExpired((count) => count + 1)}
+              onSaveNote={(note) => handleSaveNote(alias.id, note)}
             />
           ))}
         </tbody>
@@ -259,7 +220,28 @@ const Dashboard: React.FC = () => {
 
       <Card>
         <CardHeader className="pb-4">
-          <CardTitle>Your Aliases</CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle>Your Aliases</CardTitle>
+            <label className="text-sm text-slate-500 flex items-center gap-2">
+              Sort by
+              <select
+                value={sort}
+                onChange={(e) => changeSort(e.target.value as Sort)}
+                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-slate-700"
+              >
+                {Object.entries(SORTS).map(([value, option]) => (
+                  <option key={value} value={value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {!isLoading && !loadError && (
+            <p className="text-sm text-slate-500">
+              {readable.length} of {maxAliases} addresses
+            </p>
+          )}
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
@@ -273,9 +255,12 @@ const Dashboard: React.FC = () => {
               <div className="bg-slate-100 p-4 rounded-full mb-4">
                 <Clock className="h-8 w-8 opacity-50" />
               </div>
-              <p className="mb-4">You don't have any active aliases yet.</p>
-              <Button variant="outline" onClick={() => setIsCreateModalOpen(true)}>
-                Create one now
+              <p className="mb-1 font-medium text-slate-700">You don't have any active aliases yet.</p>
+              <p className="mb-6 max-w-md">
+                Create an address, paste it where you would give your own, and read what arrives here.
+              </p>
+              <Button size="lg" onClick={() => setIsCreateModalOpen(true)}>
+                <Plus className="mr-2 h-5 w-5" /> Create your first address
               </Button>
             </div>
           ) : (
@@ -297,100 +282,13 @@ const Dashboard: React.FC = () => {
         </Card>
       )}
 
-      {/* Create Alias Modal */}
-      <Modal
-        isOpen={isCreateModalOpen}
-        onClose={() => {
-          setIsCreateModalOpen(false);
-          setCustomSlug('');
-          setUseCustomName(false);
-          setSlugError(null);
-        }}
-        title="Create New Alias"
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setIsCreateModalOpen(false);
-                setCustomSlug('');
-                setUseCustomName(false);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleCreateAlias}
-              isLoading={actionLoading}
-              disabled={useCustomName && (!!slugError || isCheckingSlug || !customSlug.trim())}
-            >
-              {useCustomName ? 'Create Custom Alias' : 'Generate Random Alias'}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <p className="text-slate-600">
-            Create a new email address. This alias will be active for 1 hour by default and can be extended.
-            Its emails are kept until {aliasGraceHours} hours after it expired.
-          </p>
-
-          <div className="flex items-center space-x-2">
-            <input
-              type="checkbox"
-              id="useCustomName"
-              checked={useCustomName}
-              onChange={(e) => {
-                setUseCustomName(e.target.checked);
-                if (!e.target.checked) {
-                  setCustomSlug('');
-                  setSlugError(null);
-                }
-              }}
-              className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-            />
-            <label htmlFor="useCustomName" className="text-sm text-slate-700">
-              Use custom alias name
-            </label>
-          </div>
-
-          {useCustomName && (
-            <div className="space-y-2">
-              <div className="flex items-center">
-                <Input
-                  placeholder="myalias"
-                  value={customSlug}
-                  onChange={(e) => setCustomSlug(e.target.value.toLowerCase())}
-                  className={`rounded-r-none ${slugError ? 'border-red-500' : ''}`}
-                  maxLength={20}
-                />
-                <span className="px-3 py-2 bg-slate-100 border border-l-0 border-slate-300 rounded-r-md text-sm text-slate-500">
-                  @{mailDomain}
-                </span>
-              </div>
-              {isCheckingSlug && (
-                <p className="text-sm text-slate-500 flex items-center">
-                  <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
-                  Checking availability...
-                </p>
-              )}
-              {slugError && (
-                <p className="text-sm text-red-600 flex items-center">
-                  <AlertCircle className="h-3 w-3 mr-1" />
-                  {slugError}
-                </p>
-              )}
-              {!slugError && !isCheckingSlug && customSlug.trim() && (
-                <p className="text-sm text-green-600">✓ Alias available</p>
-              )}
-            </div>
-          )}
-
-          <div className="bg-slate-50 p-3 rounded border border-slate-200 text-xs text-slate-500">
-            Tip: Custom names are reserved permanently and cannot be reused once deleted.
-          </div>
-        </div>
-      </Modal>
+      {isCreateModalOpen && (
+        <CreateAliasDialog
+          onClose={() => setIsCreateModalOpen(false)}
+          onCreated={merge}
+          onDone={(created) => navigate(`/inbox/${created.id}`)}
+        />
+      )}
 
       {/* Delete Confirmation Modal */}
       <Modal

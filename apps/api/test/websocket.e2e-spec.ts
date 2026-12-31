@@ -91,7 +91,7 @@ describe('WebSocket Gateway (E2E)', () => {
     await call(app, 'patch', `/api/emails/${id}/read`, owner).send({ isRead: false }).expect(200);
     await call(app, 'delete', `/api/emails/${id}`, owner).expect(200);
     await call(app, 'post', '/api/emails/restore', owner).send({ ids: [id] }).expect(200);
-    await call(app, 'patch', `/api/aliases/${alias.id}/pause`, owner).expect(200);
+    await call(app, 'patch', `/api/aliases/${alias.id}/pause`, owner).send({ paused: true }).expect(200);
     await settle();
 
     expect(emails).toEqual(

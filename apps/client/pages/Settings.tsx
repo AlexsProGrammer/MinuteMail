@@ -11,8 +11,10 @@ import { errorMessage, retryAfter } from '../utils/errors';
 import { UserProfile } from '../types';
 import { MIN_PASSWORD_LENGTH } from '../utils/password';
 import { Settings as SettingsIcon, Key, Mail, Shield, Send, LogOut } from 'lucide-react';
+import { useTitle } from '../hooks/useTitle';
 
 const Settings: React.FC = () => {
+  useTitle('Settings');
   const { user, logoutAll } = useAuth();
   const { mailEnabled } = useConfig();
   const [profile, setProfile] = useState<UserProfile | null>(null);

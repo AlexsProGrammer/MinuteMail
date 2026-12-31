@@ -7,7 +7,7 @@
 **Goal:** A full-stack system where users can generate random email addresses ("aliases"), receive emails via SMTP in real-time, and manage their duration.
 **Scope Upgrade:**
 * **Accounts:** Users can sign up to save their aliases.
-* **Persistence:** An address lasts 1 hour and can be extended up to 3 months. Its emails are kept as long as it, and removed 24 hours after it expired. There are no guests.
+* **Persistence:** An address lasts 10 minutes to 1 week, as chosen, and can be extended up to 90 days ahead. Its emails are kept as long as it, and removed 24 hours after it expired. There are no guests.
 * **Communication:** Full bidirectional WebSocket sync.
 * **Security:** Rate limiting, JWT Authentication, and HTML Sanitization.
 
