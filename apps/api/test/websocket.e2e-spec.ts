@@ -60,7 +60,7 @@ describe('WebSocket Gateway (E2E)', () => {
     const email = await received;
     expect(email.subject).toBe('WS Test Subject');
     expect(Object.keys(email).sort()).toEqual(
-      ['aliasId', 'attachmentCount', 'id', 'isRead', 'receivedAt', 'sender', 'sizeBytes', 'subject'],
+      ['aliasId', 'attachmentCount', 'code', 'id', 'isRead', 'receivedAt', 'sender', 'sizeBytes', 'subject'],
     );
     expect(leaked).toEqual([]);
 

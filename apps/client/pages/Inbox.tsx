@@ -10,7 +10,9 @@ import EmailViewer from '../components/EmailViewer';
 import Modal from '../components/Modal';
 import Spinner from '../components/Spinner';
 import ExpiryBanner from '../components/ExpiryBanner';
-import { Alias } from '../types';
+import { Alias, Email } from '../types';
+import CopyCodeButton from '../components/CopyCodeButton';
+import { senderName } from '../utils/sender';
 import { isExpired } from '../utils/time';
 import { useSocket } from '../context/SocketContext';
 import { MAX_BULK, useInbox } from '../hooks/useInbox';
@@ -24,6 +26,7 @@ import { cn } from '../utils/cn';
 /** From this many emails on, deleting asks first. */
 const CONFIRM_FROM = 10;
 const UNDO_TOAST_MS = 8000;
+const CODE_TOAST_MS = 20_000;
 
 const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, emailId }) => {
   const navigate = useNavigate();
@@ -36,7 +39,27 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
     if (fromList) navigate(-1);
     else navigate(listUrl, { replace: true });
   };
-  const inbox = useInbox(aliasId, emailId, showList);
+  // A new email with a code can be copied from the notification.
+  const announceCode = (email: Email) => {
+    if (!email.code) return;
+    toast(
+      (shown) => (
+        <span className="flex items-center gap-3">
+          <span className="min-w-0 break-words">New code from {senderName(email.sender)}</span>
+          <CopyCodeButton
+            code={email.code!}
+            onCopied={() => {
+              toast.dismiss(shown.id);
+              // Not through "inbox": the inbox may have been left since.
+              api.patch(`/emails/${email.id}/read`, { isRead: true }).catch(() => {});
+            }}
+          />
+        </span>
+      ),
+      { id: `code-${email.id}`, duration: CODE_TOAST_MS },
+    );
+  };
+  const inbox = useInbox(aliasId, emailId, showList, announceCode);
   const { connected } = useSocket();
   const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -206,6 +229,7 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
             onSelectAll={inbox.selectAll}
             onEmailClick={(email) => showEmail(email.id)}
             onDelete={(id) => requestDelete([id])}
+            onCodeCopied={(id) => inbox.markRead(id, true)}
             activeEmailId={emailId}
             isLoading={inbox.isLoading && !inbox.hasLoaded}
             error={inbox.error}

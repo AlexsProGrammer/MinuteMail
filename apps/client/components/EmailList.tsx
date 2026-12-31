@@ -3,6 +3,7 @@ import { formatBytes } from '../utils/format';
 import { Mail, MailOpen, Trash2, Download, Paperclip } from 'lucide-react';
 import { Email } from '../types';
 import { cn } from '../utils/cn';
+import CopyCodeButton from './CopyCodeButton';
 import LoadError from './LoadError';
 import Button from './Button';
 import EmptyState from './EmptyState';
@@ -20,6 +21,8 @@ interface EmailListProps {
   onSelectAll: (selectAll: boolean) => void;
   onEmailClick: (email: Email) => void;
   onDelete: (id: string) => void;
+  /** The code of an email was copied. */
+  onCodeCopied?: (id: string) => void;
   /** Arrived while the list was shown: they fade in. */
   freshIds?: Set<string>;
   hasMore?: boolean;
@@ -97,6 +100,7 @@ const EmailList: React.FC<EmailListProps> = ({
   onSelectAll,
   onEmailClick,
   onDelete,
+  onCodeCopied,
   freshIds,
   hasMore = false,
   isLoadingMore = false,
@@ -200,12 +204,13 @@ const EmailList: React.FC<EmailListProps> = ({
                   />
                 </div>
 
+                <div className="min-w-0 flex-1">
                 <button
                   type="button"
                   data-open
                   aria-current={isActive ? 'true' : undefined}
                   onClick={() => onEmailClick(email)}
-                  className="flex min-w-0 flex-1 items-start gap-2 py-3 text-left"
+                  className="flex w-full min-w-0 items-start gap-2 py-3 text-left"
                 >
                   <span className="shrink-0 mt-0.5">
                     {isUnread ? (
@@ -243,6 +248,10 @@ const EmailList: React.FC<EmailListProps> = ({
                     </span>
                   </span>
                 </button>
+                {email.code && (
+                  <CopyCodeButton code={email.code} onCopied={() => onCodeCopied?.(email.id)} className="mb-2 ml-6" />
+                )}
+                </div>
 
                 {/* Hidden only where a pointer can hover and reveal them. */}
                 <div className="shrink-0 self-center flex items-center opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100 max-lg:opacity-100 max-sm:flex-col">

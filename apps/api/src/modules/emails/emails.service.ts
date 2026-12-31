@@ -72,6 +72,7 @@ export class EmailsService {
           receivedAt: true,
           sizeBytes: true,
           isRead: true,
+          code: true,
           // Images shown inside the text are not counted.
           _count: { select: { attachments: { where: { isInline: false } } } },
         },

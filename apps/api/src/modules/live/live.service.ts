@@ -18,6 +18,8 @@ export interface NewEmail {
   sizeBytes: number;
   isRead: boolean;
   attachmentCount: number;
+  /** A one-time code of the email. */
+  code: string | null;
 }
 
 export interface LiveEvent {

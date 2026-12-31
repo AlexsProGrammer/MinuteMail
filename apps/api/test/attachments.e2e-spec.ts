@@ -141,6 +141,14 @@ describe('Attachments (E2E)', () => {
     await call(app, 'get', url).expect(401);
   });
 
+  it('finds a code, also in an email with HTML only, and lists it', async () => {
+    const email = await receive('Confirm your address', {
+      html: '<p>Your verification code is <b>482913</b>.</p>',
+    });
+    expect(email.code).toBe('482913');
+    expect((await listed(email.id)).code).toBe('482913');
+  });
+
   it('shows the original as plain text', async () => {
     const email = await receive('Original', { text: 'as it came' });
     const res = await call(app, 'get', `/api/emails/${email.id}/source`, user).expect(200);

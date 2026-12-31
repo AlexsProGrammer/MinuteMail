@@ -14,6 +14,7 @@ import { addressInName, parseSender } from '../utils/sender';
 import EmailFrame, { EmailLink } from './EmailFrame';
 import LinkDialog from './LinkDialog';
 import Attachments from './Attachments';
+import CopyCodeButton from './CopyCodeButton';
 import EmptyState from './EmptyState';
 import Spinner from './Spinner';
 import { Email } from '../types';
@@ -149,6 +150,10 @@ const EmailViewer: React.FC<EmailViewerProps> = ({
           </div>
           {(email.sizeBytes ?? 0) > 0 && <span className="max-sm:hidden">{formatBytes(email.sizeBytes!)}</span>}
         </div>
+
+        {email.code && (
+          <CopyCodeButton code={email.code} onCopied={() => onMarkRead(email.id, true)} className="mt-2" />
+        )}
 
         {otherAddress && (
           <p role="alert" className="mt-2 flex items-start gap-2 rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">

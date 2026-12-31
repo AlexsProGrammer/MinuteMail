@@ -3,7 +3,7 @@ import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { Alias, Email, EmailPage, ExtendDuration } from '../types';
 import { errorMessage } from '../utils/errors';
-import { parseSender } from '../utils/sender';
+import { senderName } from '../utils/sender';
 import { applyFirstPage, EmailListState, mergeById } from '../utils/inbox';
 import { useAliasRoom } from './useAliasRoom';
 import { useLiveFallback } from './useLiveFallback';
@@ -27,7 +27,12 @@ export interface OpenEmail {
  * Everything the inbox of one alias holds. For another alias, mount the caller
  * anew, for example with a "key".
  */
-export function useInbox(aliasId: string, emailId?: string, onGone: () => void = () => {}) {
+export function useInbox(
+  aliasId: string,
+  emailId?: string,
+  onGone: () => void = () => {},
+  onNewEmail: (email: Email) => void = () => {},
+) {
   const [alias, setAlias] = useState<Alias | null>(null);
   const [isMissing, setIsMissing] = useState(false);
   const [list, setList] = useState<EmailListState>({ items: [], nextCursor: null });
@@ -182,7 +187,8 @@ export function useInbox(aliasId: string, emailId?: string, onGone: () => void =
       if (removed.current.has(email.id)) return;
       if (!listRef.current.items.some((known) => known.id === email.id)) {
         setFreshIds((current) => new Set(current).add(email.id));
-        setAnnouncement(`New email from ${parseSender(email.sender).name || parseSender(email.sender).address}: ${email.subject || '(no subject)'}`);
+        setAnnouncement(`New email from ${senderName(email.sender)}: ${email.subject || '(no subject)'}`);
+        onNewEmail(email);
       }
       updateList((current) => ({ ...current, items: mergeById(current.items, [email]) }));
     },

@@ -115,6 +115,8 @@ model Email {
   bodyText  String?
   bodyHtml  String?
   sizeBytes Int       @default(0)
+  // A one-time code found in the email. Sensitive: never log it.
+  code      String?   @db.VarChar(16)
   receivedAt DateTime  @default(now())
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt

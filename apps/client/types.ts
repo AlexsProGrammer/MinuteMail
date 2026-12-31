@@ -39,6 +39,8 @@ export interface Email {
   receivedAt: string;
   isRead?: boolean;
   sizeBytes?: number;
+  /** A one-time code found in the email. */
+  code?: string | null;
   /** In lists. */
   attachmentCount?: number;
   /** Only of an opened email. */
