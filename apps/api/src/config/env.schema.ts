@@ -40,6 +40,8 @@ export const envSchema = Joi.object({
   SMTP_USER: optional(),
   SMTP_PASS: optional(),
   SMTP_FROM: optional(),
+  // debug adds addresses and error details to the log.
+  LOG_LEVEL: Joi.string().valid('log', 'debug').empty('').default('log'),
   SMTP_INCOMING_PORT: optional().forbidden().messages({
     'any.unknown':
       'SMTP_INCOMING_PORT is no longer used. Remove it, and use SMTP_PORT for the internal port ' +

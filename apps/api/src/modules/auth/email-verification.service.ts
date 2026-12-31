@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { PrismaService } from '../../prisma/prisma.service';
 import { AccountTokensService, RESEND_WAIT_SECONDS } from '../account-tokens/account-tokens.service';
 import { EmailSenderService } from '../email-sender/email-sender.service';
+import { logFailure } from '../../common/log-failure';
 
 const INVALID = 'This link is invalid or has expired';
 
@@ -73,7 +74,7 @@ export class EmailVerificationService {
     if (oldEmail && this.emailSender.enabled) {
       this.emailSender
         .sendEmailChangedNotice(oldEmail.from, oldEmail.to)
-        .catch((error) => this.logger.error('Could not send a notice', error));
+        .catch((error) => logFailure(this.logger, 'Could not send a notice', error));
     }
   }
 }

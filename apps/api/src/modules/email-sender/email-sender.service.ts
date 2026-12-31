@@ -1,20 +1,22 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
+import { logFailure } from '../../common/log-failure';
 
 const escapeHtml = (text: string) =>
   text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 @Injectable()
-export class EmailSenderService {
+export class EmailSenderService implements OnModuleInit {
   private readonly logger = new Logger(EmailSenderService.name);
   private transporter: nodemailer.Transporter;
 
   constructor(private configService: ConfigService) {
+    const port = Number(this.configService.get('SMTP_MAIL_PORT') || 587);
     this.transporter = nodemailer.createTransport({
       host: this.configService.get<string>('SMTP_HOST'),
-      port: this.configService.get<number>('SMTP_MAIL_PORT') || 587,
-      secure: false, // true for 465, false for other ports
+      port,
+      secure: port === 465, // TLS from the start; other ports upgrade with STARTTLS
       // Some relays accept mail without a login.
       auth: this.configService.get<string>('SMTP_USER')
         ? {
@@ -23,6 +25,10 @@ export class EmailSenderService {
           }
         : undefined,
     });
+  }
+
+  onModuleInit() {
+    this.logger.log(this.enabled ? 'Outgoing mail is configured' : 'Outgoing mail is not configured');
   }
 
   /** Whether outgoing mail is configured. */
@@ -91,9 +97,10 @@ export class EmailSenderService {
           <p>This link will expire in 24 hours.</p>
         `,
       });
-      this.logger.log(`Verification email sent to ${to}`);
+      this.logger.log('Verification email sent');
+      this.logger.debug(`Verification email sent to ${to}`);
     } catch (error) {
-      this.logger.error(`Failed to send verification email to ${to}`, error);
+      logFailure(this.logger, 'Failed to send verification email', error);
       throw error;
     }
   }
@@ -115,9 +122,10 @@ export class EmailSenderService {
           <p>This invitation will expire in 7 days.</p>
         `,
       });
-      this.logger.log(`Invite email sent to ${to}`);
+      this.logger.log('Invite email sent');
+      this.logger.debug(`Invite email sent to ${to}`);
     } catch (error) {
-      this.logger.error(`Failed to send invite email to ${to}`, error);
+      logFailure(this.logger, 'Failed to send invite email', error);
       throw error;
     }
   }
@@ -138,9 +146,10 @@ export class EmailSenderService {
           <p>This link will expire in 1 hour.</p>
         `,
       });
-      this.logger.log(`Password reset email sent to ${to}`);
+      this.logger.log('Password reset email sent');
+      this.logger.debug(`Password reset email sent to ${to}`);
     } catch (error) {
-      this.logger.error(`Failed to send password reset email to ${to}`, error);
+      logFailure(this.logger, 'Failed to send password reset email', error);
       throw error;
     }
   }

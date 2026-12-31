@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { SMTPServer } from 'smtp-server';
 import { ParsedMail, simpleParser } from 'mailparser';
 import { normalizeAddress } from '../../common/address';
+import { logFailure } from '../../common/log-failure';
 import { isMailboxFull } from '../../common/mailbox';
 import { MAIL_DEFAULTS } from '../../config/env.schema';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -94,7 +95,8 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
     });
     if (!newEmail) return false;
 
-    this.logger.log(`Email saved for alias ${alias.address}`);
+    this.logger.log(`Email of ${raw.length} bytes saved for alias ${alias.id.slice(0, 8)}`);
+    this.logger.debug(`Saved for ${alias.address}, from ${newEmail.sender}`);
     // Never the content: the client loads it with a checked request.
     const { id, aliasId, sender, subject, receivedAt, sizeBytes, isRead } = newEmail;
     this.emailsGateway.server
@@ -125,7 +127,8 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
         }
         this.openByAddress.set(session.remoteAddress, open + 1);
         this.counted.add(session.id);
-        this.logger.log('New SMTP connection');
+        this.logger.log(`New SMTP connection, ${this.counted.size} open`);
+        this.logger.debug(`Connection from ${session.remoteAddress}`);
         cb();
       },
 
@@ -160,7 +163,8 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
 
           cb();
         } catch (error) {
-          this.logger.error(`Error validating recipient ${recipientEmail}`, error);
+          logFailure(this.logger, 'Error validating a recipient', error);
+          this.logger.debug(`Recipient was ${recipientEmail}`);
           cb(smtpError(451, 'Temporary server error'));
         }
       },
@@ -193,7 +197,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
             },
           });
         } catch (error) {
-          this.logger.error('Error loading recipients', error);
+          logFailure(this.logger, 'Error loading recipients', error);
           return cb(smtpError(451, 'Temporary server error'));
         }
 
@@ -207,7 +211,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
         try {
           parsed = await simpleParser(raw);
         } catch (error) {
-          this.logger.error('Error parsing email', error);
+          logFailure(this.logger, 'Error parsing email', error);
           return cb(smtpError(554, 'The email cannot be read'));
         }
 
@@ -227,7 +231,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
           }
           cb();
         } catch (dbError) {
-          this.logger.error('Error saving email to database', dbError);
+          logFailure(this.logger, 'Error saving email to database', dbError);
           cb(smtpError(451, 'Temporary server error'));
         }
       },

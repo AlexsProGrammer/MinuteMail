@@ -9,6 +9,9 @@ async function bootstrap() {
   const configService = app.get<ConfigService>(ConfigService);
   const port = configService.get<number>('PORT');
 
+  const debug = configService.get<string>('LOG_LEVEL') === 'debug';
+  app.useLogger(['fatal', 'error', 'warn', 'log', ...(debug ? (['debug'] as const) : [])]);
+
   configureApp(app);
 
   // Close connections cleanly when the container is stopped.

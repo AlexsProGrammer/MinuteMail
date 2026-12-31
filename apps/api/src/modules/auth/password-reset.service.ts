@@ -6,6 +6,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AccountTokensService, SendLimitException } from '../account-tokens/account-tokens.service';
 import { EmailSenderService } from '../email-sender/email-sender.service';
 import { SessionsService } from '../sessions/sessions.service';
+import { logFailure } from '../../common/log-failure';
 
 @Injectable()
 export class PasswordResetService {
@@ -27,7 +28,7 @@ export class PasswordResetService {
     if (!this.emailSender.enabled) return;
     this.send(email).catch((error) => {
       if (error instanceof SendLimitException) return;
-      this.logger.error('Could not send a password reset link', error);
+      logFailure(this.logger, 'Could not send a password reset link', error);
     });
   }
 
