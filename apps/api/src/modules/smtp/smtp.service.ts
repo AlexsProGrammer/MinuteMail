@@ -3,6 +3,7 @@ import { Readable } from 'stream';
 import { ConfigService } from '@nestjs/config';
 import { SMTPServer } from 'smtp-server';
 import { ParsedMail, simpleParser } from 'mailparser';
+import { normalizeAddress } from '../../common/address';
 import { isMailboxFull } from '../../common/mailbox';
 import { MAIL_DEFAULTS } from '../../config/env.schema';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -133,7 +134,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
       },
 
       onRcptTo: async (address, session, cb) => {
-        const recipientEmail = address.address;
+        const recipientEmail = normalizeAddress(address.address);
 
         if (session.envelope.rcptTo.length >= maxRecipients) {
           return cb(smtpError(452, 'Too many recipients'));
@@ -175,7 +176,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
 
         // The envelope is reset for every message, so recipients of an earlier
         // message on the same connection can never receive this one.
-        const addresses = [...new Set(session.envelope.rcptTo.map((r) => r.address))];
+        const addresses = [...new Set(session.envelope.rcptTo.map((r) => normalizeAddress(r.address)))];
         let aliases: Alias[];
 
         try {
