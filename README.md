@@ -113,6 +113,8 @@ services:
 
 and set `MAIL_TLS_CERT=/certs/fullchain.pem` and `MAIL_TLS_KEY=/certs/privkey.pem`. The files must be readable by the user `node` (UID 1000). Copy them there after each renewal; the API reloads them within a minute.
 
+Each email is checked with SPF, DKIM and DMARC, and the result is shown with it. Nothing is rejected because of it. The check needs DNS and the real address of the sending server; it is given up after 5 seconds. `SENDER_CHECK=false` switches it off.
+
 The log holds no complete email addresses. `LOG_LEVEL=debug` adds them.
 
 ## How long data is kept

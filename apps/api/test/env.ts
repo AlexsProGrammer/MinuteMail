@@ -38,6 +38,8 @@ Object.assign(process.env, {
   CLEANUP_ENABLED: 'true',
   ALIAS_GRACE_HOURS: '',
   MAX_ALIASES_PER_USER: '',
+  // No DNS requests leave the machine; the tests of the check give their own answers.
+  SENDER_CHECK: 'false',
   // A privacy page, but no imprint.
   LEGAL_DIR: `${__dirname}/legal`,
 });

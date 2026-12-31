@@ -8,6 +8,7 @@ import { normalizeAddress } from '../../common/address';
 import { logFailure } from '../../common/log-failure';
 import { isMailboxFull } from '../../common/mailbox';
 import { aliasState, graceMs, isOpen, owner, receivesMail } from '../../common/alias-state';
+import { AuthResult, SenderCheck } from './sender-check';
 import { detectCode } from './detect-code';
 import { MAIL_DEFAULTS } from '../../config/env.schema';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -62,6 +63,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
     private configService: ConfigService,
     private prisma: PrismaService,
     private live: LiveService,
+    private senderCheck: SenderCheck,
   ) {}
 
   /** A numeric setting of the mail server. */
@@ -85,6 +87,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
     alias: Alias,
     { parsed, attachments }: ParsedEmail,
     code: string | null,
+    authResult: AuthResult | null,
     raw: Buffer,
   ): Promise<boolean> {
     const newEmail = await this.prisma.$transaction(async (tx) => {
@@ -101,6 +104,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
           bodyHtml: withoutNul(parsed.html || ''),
           sizeBytes: raw.length,
           code,
+          ...(authResult && { authResult: { ...authResult } }),
           source: { create: { raw } },
           attachments: { create: attachments },
         },
@@ -252,13 +256,18 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
         }
 
         const code = detectCode({ subject: email.parsed.subject, text: email.parsed.text });
+        const authResult = await this.senderCheck.check(raw, {
+          ip: session.remoteAddress,
+          helo: session.hostNameAppearsAs || '',
+          sender: (session.envelope.mailFrom && session.envelope.mailFrom.address) || '',
+        });
 
         try {
           let stored = 0;
           let full = 0;
           // One after the other, so that many recipients do not use up the database connections.
           for (const alias of receiving) {
-            if (await this.store(alias, email, code, raw)) stored++;
+            if (await this.store(alias, email, code, authResult, raw)) stored++;
             else full++;
           }
 

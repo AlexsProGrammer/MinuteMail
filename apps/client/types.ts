@@ -43,8 +43,18 @@ export interface Email {
   code?: string | null;
   /** In lists. */
   attachmentCount?: number;
+  /** Only of an opened email. Null if it was not checked. */
+  authResult?: AuthResult | null;
   /** Only of an opened email. */
   attachments?: Attachment[];
+}
+
+/** What SPF, DKIM and DMARC said, as their result words. */
+export interface AuthResult {
+  spf: string;
+  dkim: string;
+  dmarc: string;
+  domain?: string;
 }
 
 export interface Attachment {

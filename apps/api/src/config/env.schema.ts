@@ -44,6 +44,8 @@ export const envSchema = Joi.object({
   ALIAS_GRACE_HOURS: Joi.number().integer().min(0).empty('').default(ALIAS_GRACE_HOURS_DEFAULT),
   // Removes expired addresses and old invites for good. Off until the operator says so.
   CLEANUP_ENABLED: Joi.boolean().empty('').default(false),
+  // Checks SPF, DKIM and DMARC of incoming mail, which asks DNS servers.
+  SENDER_CHECK: Joi.boolean().empty('').default(true),
   // Folder with privacy.md and imprint.md.
   LEGAL_DIR: optional(),
   SMTP_HOST: optional(),

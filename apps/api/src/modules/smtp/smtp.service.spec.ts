@@ -78,7 +78,7 @@ describe('SmtpService', () => {
   beforeAll(async () => {
     port = await freePort();
     const config = { get: (key: string) => (key === 'SMTP_PORT' ? port : undefined) };
-    service = new SmtpService(config as any, prisma as any, live as any);
+    service = new SmtpService(config as any, prisma as any, live as any, { check: async () => null } as any);
     service.onModuleInit();
   });
 
@@ -186,7 +186,7 @@ describe('SmtpService certificate', () => {
     issue('first.test');
     port = await freePort();
     const env: Record<string, unknown> = { SMTP_PORT: port, MAIL_TLS_CERT: cert, MAIL_TLS_KEY: key };
-    service = new SmtpService({ get: (name: string) => env[name] } as any, {} as any, {} as any);
+    service = new SmtpService({ get: (name: string) => env[name] } as any, {} as any, {} as any, {} as any);
     service.certificateCheckMs = 100;
     service.onModuleInit();
   });
