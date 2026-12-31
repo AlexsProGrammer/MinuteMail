@@ -21,8 +21,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
-    "@types/nodemailer": "^6.4.24",
-    "nodemailer": "^6.10.1",
+    "nodemailer": "^11.4.1",
     "typescript": "~5.8.3"
   }
 }
