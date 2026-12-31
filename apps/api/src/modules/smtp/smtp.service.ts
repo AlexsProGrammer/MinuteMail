@@ -6,6 +6,8 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { Alias } from '@prisma/client';
 import { EmailsGateway } from '../gateway/emails.gateway';
 
+// Without responseCode the library answers 550 to RCPT and 450 to DATA. The
+// message must not contain the code again, the library puts it in front.
 function smtpError(responseCode: number, message: string) {
   return Object.assign(new Error(message), { responseCode });
 }
@@ -44,17 +46,17 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
           });
 
           if (!alias || !alias.isActive || !alias.user.isActive) {
-            return cb(new Error('550 Invalid recipient'));
+            return cb(smtpError(550, 'Invalid recipient'));
           }
 
           if (alias.expiresAt < new Date()) {
-            return cb(new Error('550 Alias expired'));
+            return cb(smtpError(550, 'Alias expired'));
           }
 
           cb();
         } catch (error) {
           this.logger.error(`Error validating recipient ${recipientEmail}`, error);
-          cb(new Error('451 Temporary server error'));
+          cb(smtpError(451, 'Temporary server error'));
         }
       },
 
@@ -87,7 +89,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
         simpleParser(stream, async (err, parsed) => {
           if (err) {
             this.logger.error('Error parsing email', err);
-            return cb(new Error('554 Transaction failed'));
+            return cb(smtpError(554, 'The email cannot be read'));
           }
 
           try {
@@ -120,7 +122,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
             cb();
           } catch (dbError) {
             this.logger.error('Error saving email to database', dbError);
-            cb(new Error('451 Temporary server error'));
+            cb(smtpError(451, 'Temporary server error'));
           }
         });
       },

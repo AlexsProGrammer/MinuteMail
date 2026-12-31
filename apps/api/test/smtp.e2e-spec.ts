@@ -45,6 +45,6 @@ describe('SMTP Server (E2E)', () => {
         subject: 'Should Fail',
         text: 'Body',
       }),
-    ).rejects.toMatchObject({ response: expect.stringContaining('550 Invalid recipient') });
+    ).rejects.toMatchObject({ response: '550 Invalid recipient' });
   });
 });
