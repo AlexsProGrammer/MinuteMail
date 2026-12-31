@@ -7,7 +7,7 @@ RUN apk add --no-cache openssl libc6-compat
 WORKDIR /app
 
 # Install pnpm
-RUN npm install -g pnpm
+RUN npm install -g pnpm@10
 
 # Copy source
 COPY . .
@@ -27,7 +27,7 @@ RUN apk add --no-cache openssl libc6-compat
 
 WORKDIR /app
 
-RUN npm install -g pnpm
+RUN npm install -g pnpm@10
 
 # Copy only the necessary files from the builder
 COPY --from=builder /app/dist ./dist

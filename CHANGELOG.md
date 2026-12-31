@@ -2,6 +2,36 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.3.0] - 2026-12-31
+
+Security release. **Read "Upgrading" before you deploy it.**
+
+### Security
+- Incoming emails could reach recipients of an earlier message sent over the same SMTP connection. Each email now goes only to its own recipients.
+- The production startup no longer creates `test@example.com` with a known password, and the seed script refuses to run in production.
+- Administrative names such as `admin@`, `postmaster@` and `hostmaster@` can no longer be claimed as aliases.
+- Postgres and Redis are no longer published by Docker Compose, Redis requires a password, and the API listens on `127.0.0.1` only.
+- The first registered user no longer becomes admin automatically.
+
+### Added
+- `ADMIN_EMAIL` and `ADMIN_PASSWORD` create the first admin at startup.
+- `admin:promote <email>` script for existing installations.
+- `docker-compose.dev.yml` publishes the databases on `127.0.0.1` for local development.
+- "Copied" feedback for invite links.
+- Tests for email delivery, reserved names and the admin bootstrap.
+
+### Fixed
+- Reloading the page no longer logs you out. If the server cannot be reached, a "Try again" screen is shown.
+- Invite links now point to the app, and invites restricted to an email address can be used.
+- The Docker image builds again (pnpm pinned to version 10).
+
+### Upgrading
+1. Add `REDIS_PASSWORD` to `.env` (`openssl rand -hex 32`). Docker Compose does not start without it.
+2. If no account is an admin, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 10 characters), or run `docker compose exec api npx tsx prisma/admin-promote.ts <email>`.
+3. The reverse proxy must run on the same machine as the API.
+4. An existing `test@example.com` account is **not** removed automatically. Delete its aliases first, then the account.
+5. Existing aliases with reserved names are not removed. Check who owns them.
+
 ## [0.2.4] - 2026-02-05
 
 ### Added

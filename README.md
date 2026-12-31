@@ -89,7 +89,9 @@ cd 10-min-mail
 
 2. **Start Infrastructure:**
 ```bash
-docker-compose up -d postgres redis
+cd apps/api
+# set REDIS_PASSWORD and the other values in .env first
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
 
 ```
 
