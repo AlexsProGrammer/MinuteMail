@@ -1,147 +1,145 @@
-# 📧 Private 10-Minute Mail Service
+# MinuteMail
 
-An authentic, self-hosted, ephemeral email service designed for privacy-conscious users. This project allows you to generate temporary email aliases on the fly, receive emails in real-time via WebSockets, and manage them through a sleek dashboard.
+A self-hosted service for temporary email addresses. It receives mail itself, shows it in the browser and deletes addresses after they expire.
 
-## ✨ Features
-
-* **Real-time Inbox:** No refreshing required. Emails appear instantly using Socket.io.
-* **Self-Destructing Aliases:** Emails and addresses are automatically purged from PostgreSQL and Redis after their expiration (10 mins for guests, up to 7 days for users).
-* **Secure Rendering:** Advanced HTML sanitization via `DOMPurify` to protect against XSS and malicious tracking pixels.
-* **Custom SMTP Engine:** Built-in Node.js SMTP server listening on Port 25—no third-party mail providers required.
-* **User Accounts:** Optional registration to manage multiple persistent aliases and extended storage.
-* **Modern Stack:** NestJS, React + Vite, PostgreSQL, and Redis.
-
----
-
-## 🛠️ Technical Setup Guide
-
-### 1. Prerequisites
-
-* A Linux VPS (Ubuntu recommended) with **Port 25** unblocked.
-* Docker and Docker Compose installed.
-* A spare domain name (e.g., `temp-mail.xyz`).
-
-### 2. DNS Configuration (The "Post Office" Setup)
-
-To receive emails, you must tell the internet where your server is. Log into your DNS provider (Hetzner, Cloudflare, etc.) and add:
-
-| Type | Host | Points To | Priority | Purpose |
-| --- | --- | --- | --- | --- |
-| **A** | `mail` | `YOUR_SERVER_IP` | - | Names your mail server |
-| **MX** | `@` | `mail.yourdomain.com` | `10` | Routes mail to your server |
-
----
-
-### 3. Email Security (SPF, DKIM, DMARC)
-
-Even if you are only receiving mail, these records prevent others from spoofing your domain and maintain your IP's reputation.
-
-#### **SPF (Sender Policy Framework)**
-
-Add a **TXT** record at `@`:
-
-```text
-v=spf1 mx ip4:YOUR_SERVER_IP -all
+- Built-in SMTP server for incoming mail, no third-party mail provider needed
+- Random or custom addresses that can be paused, extended and deleted
+- Accounts, invite links and an admin role
+- NestJS, React, PostgreSQL and Redis, run with Docker Compose
 
 ```
-
-#### **DKIM (DomainKeys Identified Mail)**
-
-1. Generate a 2048-bit RSA key pair (use the script in `backend/scripts/gen-dkim.js`).
-2. Add a **TXT** record at `default._domainkey`:
-
-```text
-v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...
-
+Internet ── 443 ─→ nginx on the server (TLS) ─→ web container ─┬→ static client
+                                                               └→ /api, /socket.io → api container ─→ postgres, redis
+Internet ── 25 ──────────────────────────────────────────────────→ api container
 ```
 
-#### **DMARC**
+Only the web container (on `127.0.0.1`) and port 25 are published.
 
-Add a **TXT** record at `_dmarc`:
+> **Not ready for strangers yet.** Keep a public installation to yourself until login and access control and the safe email viewer are finished.
 
-```text
-v=DMARC1; p=quarantine; rua=mailto:admin@yourdomain.com
+## Requirements
 
-```
+- A Linux server with Docker and the Compose plugin
+- Port 25 reachable from the internet. Many providers block it (Hetzner may need a support request). Nothing else on the server, such as Postfix, may use it
+- A domain, and nginx with a TLS certificate on the server
 
-#### **CAA (recommended)**
+## DNS
 
-A **CAA** record limits which authorities may issue TLS certificates for your domain. Add one at `@` for the authority you use, for example:
+The web address of the app (`CLIENT_URL`) and the mail domain (`DOMAIN`, the part after the `@`) are separate settings. For the app at `mail-app.example.com` and addresses `@example.com`:
 
-```text
-0 issue "letsencrypt.org"
+| Type | Name | Value | Purpose |
+| --- | --- | --- | --- |
+| A | `mail-app.example.com` | server IP | Web app |
+| A | `mail.example.com` | server IP | Mail server |
+| MX | `example.com` | `10 mail.example.com` | Sends mail for the domain to the server |
+| TXT | `example.com` | `v=spf1 -all` | States that the domain sends no mail. If you send invites from this domain, use your mail provider's record instead |
+| CAA | `example.com` | `0 issue "letsencrypt.org"` | Recommended: only this authority may issue certificates |
 
-```
+MinuteMail reserves names such as `admin@` and `postmaster@`, so users cannot claim the addresses that certificate authorities use to verify domain ownership.
 
-MinuteMail also reserves names such as `admin@` and `postmaster@`, so users cannot claim the addresses that certificate authorities use to verify domain ownership.
+## Installation
 
----
+1. Get the code and create the settings file:
 
-## 🚀 Quick Start (Development)
+   ```bash
+   git clone <repository-url> minutemail
+   cd minutemail
+   cp .env.example .env
+   ```
 
-1. **Clone the repository:**
+2. Edit `.env` and change every value marked `CHANGE`. The file explains each setting.
+
+3. Start it:
+
+   ```bash
+   docker compose up -d --build
+   docker compose ps          # all four services become "healthy"
+   ```
+
+4. Set up nginx on the server: copy [deploy/nginx/minutemail.config](deploy/nginx/minutemail.config) to `/etc/nginx/conf.d/minutemail.conf`, replace `your-domain` and the certificate paths, then run `sudo nginx -t && sudo systemctl reload nginx`.
+
+5. Open `CLIENT_URL` and log in.
+
+6. Test incoming mail from **another** network: create an address in the app, then run
+
+   ```bash
+   swaks --to <address> --server mail.example.com
+   ```
+
+### First admin
+
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 10 characters) create the first admin at startup while no admin exists. Changing the password there later has no effect, so remove it after the first login.
+
+For an installation that has users but no admin:
+
 ```bash
-git clone https://github.com/youruser/10-min-mail.git
-cd 10-min-mail
-
+docker compose exec api node dist/prisma/admin-promote.js you@example.com
 ```
 
+## Update
 
-2. **Start Infrastructure:**
+Back up first, then:
+
 ```bash
-cd apps/api
-# set REDIS_PASSWORD and the other values in .env first
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
-
+git pull
+docker compose up -d --build
 ```
 
+Database changes are applied automatically when the API starts. Read the "Upgrading" section of the [changelog](CHANGELOG.md) before each update.
 
-3. **Setup Backend:**
+## Backup and restore
+
+The data is in Postgres. Keep a copy of `.env` as well.
+
 ```bash
-cd backend
-npm install
-# Copy .env.example to .env and fill in details
-npm run start:dev
+# Backup
+docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' > backup.sql
 
+# Restore: replaces the current data
+docker compose stop api
+docker compose exec -T postgres sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < backup.sql
+docker compose start api
 ```
 
+`docker compose down` keeps the data. `docker compose down -v` **deletes it**.
 
-4. **Setup Frontend:**
+## Local development
+
+Needs Node.js 24 and pnpm 12.
+
 ```bash
-cd ../frontend
-npm install
-npm run dev
-
+pnpm install
+cp .env.example .env
 ```
 
+In `.env`, set `CLIENT_URL=http://localhost:3000`, fill in the other values marked `CHANGE`, and keep the password in `DATABASE_URL` equal to `POSTGRES_PASSWORD`. Then:
 
+```bash
+# Postgres and Redis, published on 127.0.0.1 only
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait postgres redis
 
----
+# Database schema (Prisma does not read the .env in the repository root by itself)
+set -a; . ./.env; set +a
+pnpm --filter api exec prisma generate
+pnpm --filter api exec prisma migrate deploy
 
-## ⚠️ Important Considerations for Germany (Hosting)
+# Client on http://localhost:3000, API on port 3010
+pnpm dev
+```
 
-If you are hosting this in Germany, please ensure you follow these legal requirements:
+Vite forwards `/api` and `/socket.io` to the API, the same way nginx does in production. Incoming mail arrives on port 2525.
 
-* **Impressum:** If the service is public, a legal notice is mandatory under the TMG.
-* **DSGVO:** Ensure your Privacy Policy explains that emails are processed automatically and deleted after the TTL.
-* **Port 25:** Many German ISPs (like Telekom) block outgoing Port 25. While this service is "Receive Only," some cloud providers like Hetzner may require a support ticket to enable Port 25 for your VPS.
+- `pnpm --filter api test` runs the unit tests.
+- After changing `schema.prisma`, create a migration with `pnpm --filter api exec prisma migrate dev`. Never use `prisma db push` on a server.
+- `pnpm --filter api dev:seed` creates `test@example.com` with a known password. It refuses to run in production.
+- `./kill.sh` frees the development ports.
 
----
+If port 5432 or 6379 is already in use, set `POSTGRES_PORT` or `REDIS_PORT` in `.env` and use the same port in `DATABASE_URL`.
 
-## 🛡️ Security Architecture
+## Hosting in Germany
 
-The project implements a multi-layer security approach:
+A public service needs a legal notice (Impressum) and a privacy policy that explains how emails are processed and when they are deleted.
 
-1. **SMTP Filtering:** Rejects emails for non-existent or expired aliases immediately during the SMTP handshake.
-2. **Rate Limiting:** Protects the `/aliases` endpoint from bot-spamming.
-3. **Content Isolation:** Uses a combination of `DOMPurify` and CSS scoping to ensure received emails cannot "break out" of their container.
+## License
 
----
-
-## 📄 License
-
-MIT - Created for personal use and educational purposes.
-
----
-
-**Would you like me to generate the specific `.env.example` file for you to ensure all the credentials match this README?**
+[GNU General Public License v3.0](LICENSE)
