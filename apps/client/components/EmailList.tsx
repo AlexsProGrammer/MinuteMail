@@ -30,6 +30,8 @@ interface EmailListProps {
   onLoadMore?: () => void;
   activeEmailId?: string;
   isLoading?: boolean;
+  /** A search or a filter is on. */
+  isFiltered?: boolean;
   error?: string | null;
   onRetry: () => void;
 }
@@ -107,6 +109,7 @@ const EmailList: React.FC<EmailListProps> = ({
   onLoadMore,
   activeEmailId,
   isLoading = false,
+  isFiltered = false,
   error,
   onRetry,
 }) => {
@@ -131,6 +134,17 @@ const EmailList: React.FC<EmailListProps> = ({
         <div className="flex-1 flex items-center justify-center">
           <LoadError message={error} onRetry={onRetry} />
         </div>
+      </div>
+    );
+  }
+
+  if (emails.length === 0 && !hasMore && isFiltered) {
+    return (
+      <div className="flex flex-col h-full min-h-0">
+        <Header />
+        <EmptyState icon={Mail} title="No matching emails" className="flex-1 justify-center">
+          <p className="text-xs mt-1">Change the search or the filters</p>
+        </EmptyState>
       </div>
     );
   }

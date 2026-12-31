@@ -2,7 +2,7 @@ import { Controller, Get, Post, HttpCode, Delete, Patch, Param, Request, ParseUU
 import { Response } from 'express';
 import { pipeline } from 'stream';
 import { EmailsService } from './emails.service';
-import { EmailIdsDto, ListEmailsDto, MarkReadDto } from './dto/emails.dto';
+import { EmailIdsDto, ListEmailsDto, MarkReadDto, SearchEmailsDto } from './dto/emails.dto';
 import { AuthenticatedRequest } from '../../common/request-user';
 import { contentDisposition } from '../../common/content-disposition';
 
@@ -24,6 +24,12 @@ export class EmailsController {
     @Query() query: ListEmailsDto,
   ) {
     return this.emailsService.findAllByAlias(aliasId, req.user.id, query);
+  }
+
+  // Before "emails/:id", which would take "search" for an ID.
+  @Get('emails/search')
+  async search(@Request() req: AuthenticatedRequest, @Query() query: SearchEmailsDto) {
+    return this.emailsService.search(req.user.id, query);
   }
 
   @Get('emails/:id')
