@@ -3,7 +3,7 @@ import { readFileSync, unwatchFile, watchFile } from 'fs';
 import { Readable } from 'stream';
 import { ConfigService } from '@nestjs/config';
 import { SMTPServer } from 'smtp-server';
-import { ParsedMail, simpleParser } from 'mailparser';
+import { ParsedEmail, parseEmail } from '../emails/attachments';
 import { normalizeAddress } from '../../common/address';
 import { logFailure } from '../../common/log-failure';
 import { isMailboxFull } from '../../common/mailbox';
@@ -80,7 +80,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Stores the email for one alias and announces it. False if the mailbox is full. */
-  private async store(alias: Alias, parsed: ParsedMail, raw: Buffer): Promise<boolean> {
+  private async store(alias: Alias, { parsed, attachments }: ParsedEmail, raw: Buffer): Promise<boolean> {
     const newEmail = await this.prisma.$transaction(async (tx) => {
       // Deliveries to the same alias wait here, so that none of them slips past the limit.
       await tx.$queryRaw`SELECT 1 FROM "Alias" WHERE id = ${alias.id} FOR UPDATE`;
@@ -95,6 +95,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
           bodyHtml: withoutNul(parsed.html || ''),
           sizeBytes: raw.length,
           source: { create: { raw } },
+          attachments: { create: attachments },
         },
       });
     });
@@ -234,9 +235,9 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
         const receiving = aliases.filter((alias) => !alias.isPaused);
         if (receiving.length === 0) return cb();
 
-        let parsed: ParsedMail;
+        let email: ParsedEmail;
         try {
-          parsed = await simpleParser(raw);
+          email = await parseEmail(raw);
         } catch (error) {
           logFailure(this.logger, 'Error parsing email', error);
           return cb(smtpError(554, 'The email cannot be read'));
@@ -247,7 +248,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
           let full = 0;
           // One after the other, so that many recipients do not use up the database connections.
           for (const alias of receiving) {
-            if (await this.store(alias, parsed, raw)) stored++;
+            if (await this.store(alias, email, raw)) stored++;
             else full++;
           }
 

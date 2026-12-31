@@ -126,7 +126,8 @@ model Email {
   aliasId   String
   alias     Alias     @relation(fields: [aliasId], references: [id], onDelete: Cascade)
 
-  source    EmailSource?
+  source      EmailSource?
+  attachments Attachment[]
 
   @@index([aliasId, receivedAt, id])
   @@index([receivedAt])
@@ -138,6 +139,21 @@ model EmailSource {
   emailId String @id
   email   Email  @relation(fields: [emailId], references: [id], onDelete: Cascade)
   raw     Bytes
+}
+
+// A file of an email. Its content is not stored again, it is read from the original.
+model Attachment {
+  id          String  @id @default(uuid())
+  emailId     String
+  email       Email   @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  position    Int     // In the order the parser finds the files
+  filename    String  @db.VarChar(150)
+  contentType String  @db.VarChar(100)
+  sizeBytes   Int
+  contentId   String? @db.VarChar(255)
+  isInline    Boolean @default(false) // Shown inside the text
+
+  @@unique([emailId, position])
 }
 
 // Track used alias addresses for custom naming uniqueness

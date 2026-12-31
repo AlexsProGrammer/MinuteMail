@@ -25,6 +25,7 @@
     "admin:promote": "tsx prisma/admin-promote.ts",
     "admin:reset-link": "tsx prisma/admin-reset-link.ts",
     "cleanup:preview": "tsx prisma/cleanup-preview.ts",
+    "attachments:backfill": "tsx prisma/attachments-backfill.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
