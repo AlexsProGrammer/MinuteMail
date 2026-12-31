@@ -34,6 +34,16 @@ describe('envSchema', () => {
     expect(error?.message).toContain('SMTP_PUBLIC_PORT');
   });
 
+  it('takes two-factor settings only with a proper key', () => {
+    const key = 'ab'.repeat(32);
+    expect(validate(required).value).toMatchObject({ ADMIN_REQUIRE_2FA: false });
+    expect(validate({ ...required, ENCRYPTION_KEY: '' }).error).toBeUndefined();
+    expect(validate({ ...required, ENCRYPTION_KEY: 'short' }).error).toBeDefined();
+    expect(validate({ ...required, ADMIN_REQUIRE_2FA: 'true' }).error?.message).toContain('ENCRYPTION_KEY');
+    expect(validate({ ...required, ADMIN_REQUIRE_2FA: 'true', ENCRYPTION_KEY: '' }).error).toBeDefined();
+    expect(validate({ ...required, ADMIN_REQUIRE_2FA: 'true', ENCRYPTION_KEY: key }).error).toBeUndefined();
+  });
+
   it.each(Object.keys(required))('requires %s', (key) => {
     expect(validate({ ...required, [key]: '' }).error).toBeDefined();
   });

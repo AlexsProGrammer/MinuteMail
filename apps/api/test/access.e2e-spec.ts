@@ -6,6 +6,8 @@ import { call, createApp, createUser, ORIGIN, TestUser } from './setup';
 
 const PUBLIC = [
   'POST /api/auth/login',
+  // Takes only a preliminary session, see two-factor.e2e-spec.ts.
+  'POST /api/auth/login/2fa',
   'POST /api/auth/register',
   'GET /api/auth/me',
   'POST /api/auth/verify-email',

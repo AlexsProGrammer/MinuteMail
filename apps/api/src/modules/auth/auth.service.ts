@@ -91,6 +91,9 @@ export class AuthService {
       throw new UnauthorizedException({ code: 'wrong_login' });
     }
     const { id, isMasterAdmin, emailVerified, language } = user;
-    return { id, email: user.email, isMasterAdmin, emailVerified, language };
+    return {
+      user: { id, email: user.email, isMasterAdmin, emailVerified, language },
+      needsSecondFactor: !!user.totpEnabledAt,
+    };
   }
 }

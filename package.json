@@ -23,6 +23,7 @@
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "nodemailer": "^11.4.1",
+    "otpauth": "^9.6.0",
     "typescript": "~5.8.3"
   }
 }

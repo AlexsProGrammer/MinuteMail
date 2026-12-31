@@ -46,6 +46,14 @@ export const envSchema = Joi.object({
   CLEANUP_ENABLED: Joi.boolean().empty('').default(false),
   // Checks SPF, DKIM and DMARC of incoming mail, which asks DNS servers.
   SENDER_CHECK: Joi.boolean().empty('').default(true),
+  // Admins cannot use the admin area until they have set up two-factor login.
+  ADMIN_REQUIRE_2FA: Joi.boolean().empty('').default(false),
+  // 32 random bytes as 64 hex digits, which encrypt the secrets of two-factor login.
+  // Without it, two-factor login cannot be set up.
+  ENCRYPTION_KEY: optional()
+    .hex()
+    .length(64)
+    .when('ADMIN_REQUIRE_2FA', { is: Joi.valid(true).required(), then: Joi.required() }),
   // Folder with privacy.md and imprint.md.
   LEGAL_DIR: optional(),
   SMTP_HOST: optional(),

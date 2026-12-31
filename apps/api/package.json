@@ -24,6 +24,7 @@
     "dev:seed": "tsx prisma/seed.ts",
     "admin:promote": "tsx prisma/admin-promote.ts",
     "admin:reset-link": "tsx prisma/admin-reset-link.ts",
+    "admin:reset-2fa": "tsx prisma/admin-reset-2fa.ts",
     "cleanup:preview": "tsx prisma/cleanup-preview.ts",
     "attachments:backfill": "tsx prisma/attachments-backfill.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
@@ -49,6 +50,7 @@
     "mailauth": "^8.2.5",
     "mailparser": "^3.15.17",
     "nodemailer": "^11.4.1",
+    "otpauth": "^9.6.0",
     "pg": "^8.23.1",
     "prisma": "5.14.0",
     "reflect-metadata": "^0.2.2",

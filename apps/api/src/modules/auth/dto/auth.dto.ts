@@ -34,3 +34,10 @@ export class RegisterQueryDto {
   @Matches(/^[a-f0-9]{64}$/)
   invite?: string;
 }
+
+export class CodeDto {
+  // Six digits of an authenticator app, or a recovery code.
+  @IsString()
+  @IsByteLength(1, 64)
+  code: string;
+}
