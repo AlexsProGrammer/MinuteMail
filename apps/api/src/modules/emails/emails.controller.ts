@@ -1,7 +1,7 @@
-import { Controller, Get, Post, HttpCode, Delete, Patch, Param, Request, ParseUUIDPipe, Body, Res } from '@nestjs/common';
+import { Controller, Get, Post, HttpCode, Delete, Patch, Param, Request, ParseUUIDPipe, Body, Res, Query } from '@nestjs/common';
 import { Response } from 'express';
 import { EmailsService } from './emails.service';
-import { EmailIdsDto, MarkReadDto } from './dto/emails.dto';
+import { EmailIdsDto, ListEmailsDto, MarkReadDto } from './dto/emails.dto';
 import { AuthenticatedRequest } from '../../common/request-user';
 
 @Controller()
@@ -9,8 +9,12 @@ export class EmailsController {
   constructor(private readonly emailsService: EmailsService) {}
 
   @Get('aliases/:aliasId/emails')
-  async findAll(@Request() req: AuthenticatedRequest, @Param('aliasId', ParseUUIDPipe) aliasId: string) {
-    return this.emailsService.findAllByAlias(aliasId, req.user.id);
+  async findAll(
+    @Request() req: AuthenticatedRequest,
+    @Param('aliasId', ParseUUIDPipe) aliasId: string,
+    @Query() query: ListEmailsDto,
+  ) {
+    return this.emailsService.findAllByAlias(aliasId, req.user.id, query);
   }
 
   @Get('emails/:id')

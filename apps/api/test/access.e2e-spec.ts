@@ -94,7 +94,7 @@ describe('Access control (E2E)', () => {
     const alias = await call(app, 'get', `/api/aliases/${aliasId}`, owner).expect(200);
     expect(alias.body).toMatchObject({ isActive: true, isPaused: false });
     const emails = await call(app, 'get', `/api/aliases/${aliasId}/emails`, owner).expect(200);
-    expect(emails.body).toMatchObject([{ id: emailId, isRead: false }]);
+    expect(emails.body.items).toMatchObject([{ id: emailId, isRead: false }]);
   });
 
   it('deletes and restores only the own emails of a mixed list', async () => {

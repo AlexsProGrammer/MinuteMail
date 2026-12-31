@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { decodeCursor, encodeCursor } from './cursor';
+import { ListEmailsDto } from './dto/emails.dto';
 import { LIVE_EMAIL, LIVE_EMAIL_SQL, UNDO_MS } from '../../common/emails';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Alias, Email, Prisma } from '@prisma/client';
@@ -40,21 +42,42 @@ export class EmailsService {
     return email;
   }
 
-  async findAllByAlias(aliasId: string, userId: string) {
+  /** A page of the list, newest first. */
+  async findAllByAlias(aliasId: string, userId: string, { cursor, limit }: ListEmailsDto) {
     await this.aliases.getOwned(aliasId, userId);
+    const after = cursor ? decodeCursor(cursor) : null;
 
-    return this.prisma.email.findMany({
-      where: { aliasId, ...LIVE_EMAIL },
-      orderBy: { receivedAt: 'desc' },
-      select: {
-        id: true,
-        sender: true,
-        subject: true,
-        receivedAt: true,
-        sizeBytes: true,
-        isRead: true,
-      },
-    });
+    const [found, unreadCount] = await Promise.all([
+      this.prisma.email.findMany({
+        where: {
+          aliasId,
+          ...LIVE_EMAIL,
+          // Emails can arrive in the same millisecond: the ID decides between them.
+          ...(after && {
+            OR: [
+              { receivedAt: { lt: after.receivedAt } },
+              { receivedAt: after.receivedAt, id: { lt: after.id } },
+            ],
+          }),
+        },
+        orderBy: [{ receivedAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1, // one more shows whether a further page exists
+        select: {
+          id: true,
+          aliasId: true,
+          sender: true,
+          subject: true,
+          receivedAt: true,
+          sizeBytes: true,
+          isRead: true,
+        },
+      }),
+      this.prisma.email.count({ where: { aliasId, isRead: false, ...LIVE_EMAIL } }),
+    ]);
+
+    const items = found.slice(0, limit);
+    const nextCursor = found.length > limit ? encodeCursor(items[items.length - 1]) : null;
+    return { items, nextCursor, unreadCount };
   }
 
   async findOne(id: string, userId: string): Promise<Email & { alias: Alias }> {

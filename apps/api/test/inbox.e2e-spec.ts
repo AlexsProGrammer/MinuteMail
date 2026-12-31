@@ -70,4 +70,32 @@ describe('Inbox (E2E)', () => {
     expect(await prisma.emailSource.findUnique({ where: { emailId: old.id } })).toBeNull();
     expect(await prisma.email.findUnique({ where: { id: recent.id } })).not.toBeNull();
   });
+
+  it('pages through 120 emails without gaps, while new ones arrive', async () => {
+    const aliasId = await createAlias();
+    const start = Date.now() - 60_000;
+    // Every three share a time, also across the borders of pages.
+    const created: string[] = [];
+    for (let i = 0; i < 120; i++) {
+      created.push((await createEmail(aliasId, { receivedAt: new Date(start + Math.floor(i / 3)) })).id);
+    }
+    const page = async (cursor?: string) =>
+      (await call(app, 'get', `/api/aliases/${aliasId}/emails`, user).query(cursor ? { cursor } : {}).expect(200))
+        .body;
+
+    const pages = [await page()];
+    while (pages[pages.length - 1].nextCursor) {
+      await createEmail(aliasId);
+      pages.push(await page(pages[pages.length - 1].nextCursor));
+    }
+
+    expect(pages.map((p) => p.items.length)).toEqual([50, 50, 20]);
+    const seen = pages.flatMap((p) => p.items.map((email: { id: string }) => email.id));
+    expect(seen.sort()).toEqual([...created].sort());
+    expect(pages[0].unreadCount).toBe(120);
+
+    for (const query of [{ cursor: 'nonsense' }, { limit: 0 }, { limit: 101 }]) {
+      await call(app, 'get', `/api/aliases/${aliasId}/emails`, user).query(query).expect(400);
+    }
+  });
 });
