@@ -64,6 +64,17 @@ v=DMARC1; p=quarantine; rua=mailto:admin@yourdomain.com
 
 ```
 
+#### **CAA (recommended)**
+
+A **CAA** record limits which authorities may issue TLS certificates for your domain. Add one at `@` for the authority you use, for example:
+
+```text
+0 issue "letsencrypt.org"
+
+```
+
+MinuteMail also reserves names such as `admin@` and `postmaster@`, so users cannot claim the addresses that certificate authorities use to verify domain ownership.
+
 ---
 
 ## 🚀 Quick Start (Development)

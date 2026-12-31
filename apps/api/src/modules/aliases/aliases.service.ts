@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Alias, User } from '@prisma/client';
 import * as crypto from 'crypto';
+import { isReservedName } from './reserved-names';
 
 // Duration options in milliseconds
 const DURATIONS: Record<string, number> = {
@@ -33,6 +34,10 @@ export class AliasesService {
     let address = '';
 
     if (customSlug) {
+      if (isReservedName(customSlug)) {
+        throw new BadRequestException('This name is reserved');
+      }
+
       address = `${customSlug}@${domain}`;
       // Check both active aliases and historical UsedAddress table
       const [existingAlias, usedAddress] = await Promise.all([
@@ -89,6 +94,10 @@ export class AliasesService {
   }
 
   async checkSlugAvailability(slug: string): Promise<{ available: boolean; reason?: string }> {
+    if (isReservedName(slug)) {
+      return { available: false, reason: 'This name is reserved' };
+    }
+
     const domain = this.configService.get<string>('DOMAIN');
     const address = `${slug}@${domain}`;
 
