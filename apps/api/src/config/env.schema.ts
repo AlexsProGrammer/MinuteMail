@@ -15,4 +15,6 @@ export const envSchema = Joi.object({
   CLIENT_URL: Joi.string().uri().required(),
   DOMAIN: Joi.string().required(),
   CORS_ORIGINS: Joi.string().optional(),
+  ADMIN_EMAIL: Joi.string().email({ tlds: false }).allow('').optional(),
+  ADMIN_PASSWORD: Joi.string().min(10).allow('').optional(),
 });

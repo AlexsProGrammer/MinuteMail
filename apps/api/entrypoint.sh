@@ -9,10 +9,6 @@ npx prisma generate
 echo "Pushing database schema..."
 npx prisma db push
 
-# Seed the database
-echo "Seeding database..."
-pnpm run prisma:seed
-
 # Start the application
 echo "Starting application..."
 exec "$@"

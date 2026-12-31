@@ -49,7 +49,21 @@ SMTP_FROM=noreply@example.com
    pnpm dlx prisma migrate dev --name init
    ```
 
-3. **Start development server**
+3. **Create the first admin**
+
+   Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 10 characters) in `.env`. The account is created at startup while no admin exists. `ADMIN_PASSWORD` only sets the first password, so remove it after the first login.
+
+   For an installation that has users but no admin, promote one of them:
+
+   ```bash
+   pnpm --filter api admin:promote you@example.com
+   # inside Docker:
+   docker compose exec api npx tsx prisma/admin-promote.ts you@example.com
+   ```
+
+   For local test data only, `pnpm --filter api dev:seed` creates `test@example.com` with a known password. It refuses to run when `NODE_ENV=production`.
+
+4. **Start development server**
    ```bash
    pnpm run dev
    ```
