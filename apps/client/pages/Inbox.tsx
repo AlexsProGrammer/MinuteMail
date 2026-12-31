@@ -15,6 +15,7 @@ import { useSocket } from '../context/SocketContext';
 import { MAX_BULK, useInbox } from '../hooks/useInbox';
 import { errorMessage } from '../utils/errors';
 import { saveFile } from '../utils/saveFile';
+import { useTitle } from '../hooks/useTitle';
 
 /** From this many emails on, deleting asks first. */
 const CONFIRM_FROM = 10;
@@ -30,6 +31,7 @@ const InboxView: React.FC<{ aliasId: string }> = ({ aliasId }) => {
   const [, setExpiredAt] = useState<string | null>(null);
   const navigate = useNavigate();
   const { alias, open } = inbox;
+  useTitle(inbox.isMissing ? 'Address not found' : alias?.address.split('@')[0]);
 
   if (inbox.isMissing) {
     return (

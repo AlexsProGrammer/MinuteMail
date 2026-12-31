@@ -3,6 +3,7 @@ import Markdown from 'react-markdown';
 import api from '../api/axios';
 import LoadError from '../components/LoadError';
 import { errorMessage } from '../utils/errors';
+import { useTitle } from '../hooks/useTitle';
 
 const styles =
   '[&_h1]:text-3xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:mt-6 ' +
@@ -10,6 +11,7 @@ const styles =
 
 /** A legal text of the operator. Readable without a login. */
 const Legal: React.FC<{ page: 'privacy' | 'imprint'; title: string }> = ({ page, title }) => {
+  useTitle(title);
   const [markdown, setMarkdown] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 

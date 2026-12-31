@@ -7,8 +7,10 @@ import { useAuth } from '../context/AuthContext';
 import { useConfig } from '../context/ConfigContext';
 import { errorMessage } from '../utils/errors';
 import { afterLogin } from '../utils/redirect';
+import { useTitle } from '../hooks/useTitle';
 
 const Login: React.FC = () => {
+  useTitle('Log in');
   const { registrationOpen, mailEnabled } = useConfig();
   const { user, login } = useAuth();
   const navigate = useNavigate();

@@ -19,6 +19,7 @@ import { useSocket } from '../context/SocketContext';
 import { useLiveFallback } from '../hooks/useLiveFallback';
 import AliasRow from '../components/AliasRow';
 import { isExpired, now } from '../utils/time';
+import { useTitle } from '../hooks/useTitle';
 
 const createdAt = (alias: Alias) => (alias.createdAt ? new Date(alias.createdAt).getTime() : 0);
 const newestFirst = (a: Alias, b: Alias) => createdAt(b) - createdAt(a);
@@ -41,6 +42,7 @@ const storedSort = (): Sort => {
 };
 
 const Dashboard: React.FC = () => {
+  useTitle('Dashboard');
   const { aliasGraceHours, maxAliases } = useConfig();
   // Renders again when a timer runs out.
   const [, setExpired] = useState(0);

@@ -1,7 +1,7 @@
 {
   "name": "api",
   "version": "0.1.0",
-  "description": "NestJS Backend for 10-Min Mail Service",
+  "description": "NestJS backend of MinuteMail",
   "author": "",
   "private": true,
   "license": "GPL-3.0-only",

@@ -142,7 +142,7 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
     this.server = new SMTPServer({
       ...this.certificate(),
       authOptional: true,
-      banner: '10-Min Mail Service',
+      banner: 'MinuteMail',
       // Senders that announce a larger size are refused before they send it.
       size: maxBytes,
       maxClients: this.limit('MAIL_MAX_CLIENTS'), // the surplus gets 421

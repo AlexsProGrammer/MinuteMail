@@ -6,6 +6,7 @@ import NotFound from './NotFound';
 import Invites from './admin/Invites';
 import Overview from './admin/Overview';
 import Users from './admin/Users';
+import { useTitle } from '../hooks/useTitle';
 
 const TABS = [
   { id: 'users', label: 'Users', Content: Users },
@@ -15,6 +16,7 @@ const TABS = [
 
 const Admin: React.FC = () => {
   const { user } = useAuth();
+  useTitle('Admin');
   const [params, setParams] = useSearchParams();
   // The API refuses others anyway.
   if (!user?.isMasterAdmin) return <NotFound />;

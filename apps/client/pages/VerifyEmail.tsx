@@ -6,8 +6,10 @@ import api from '../api/axios';
 import { CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { errorMessage } from '../utils/errors';
 import { useAuth } from '../context/AuthContext';
+import { useTitle } from '../hooks/useTitle';
 
 const VerifyEmail: React.FC = () => {
+  useTitle('Verify address');
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { refreshUser } = useAuth();

@@ -7,8 +7,10 @@ import Input from '../components/Input';
 import { useAuth } from '../context/AuthContext';
 import { errorMessage } from '../utils/errors';
 import { MIN_PASSWORD_LENGTH } from '../utils/password';
+import { useTitle } from '../hooks/useTitle';
 
 const ResetPassword: React.FC = () => {
+  useTitle('New password');
   const [searchParams] = useSearchParams();
   const { refreshUser } = useAuth();
   const token = searchParams.get('token');
