@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Search, X } from 'lucide-react';
 import Button from './Button';
 import Input from './Input';
+import { useTranslation } from 'react-i18next';
 
 /** A search field that searches when it is sent. It follows the value, for example on "back". */
 const SearchForm: React.FC<{ label: string; value: string; onSearch: (q: string) => void }> = ({
@@ -9,6 +10,7 @@ const SearchForm: React.FC<{ label: string; value: string; onSearch: (q: string)
   value,
   onSearch,
 }) => {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
   if (value !== seen) {
@@ -41,7 +43,7 @@ const SearchForm: React.FC<{ label: string; value: string; onSearch: (q: string)
           variant="ghost"
           size="sm"
           className="shrink-0 px-2 max-sm:min-w-11 pointer-coarse:min-w-11"
-          aria-label="Clear search"
+          aria-label={t('search.clear')}
           onClick={() => {
             setDraft('');
             if (value) onSearch('');
@@ -55,7 +57,7 @@ const SearchForm: React.FC<{ label: string; value: string; onSearch: (q: string)
         variant="outline"
         size="sm"
         className="shrink-0 px-2 max-sm:min-w-11 pointer-coarse:min-w-11"
-        aria-label="Search"
+        aria-label={t('search.submit')}
       >
         <Search className="h-4 w-4" aria-hidden />
       </Button>

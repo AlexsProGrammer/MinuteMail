@@ -1,4 +1,5 @@
 import { now } from './time';
+import i18n from '../i18n';
 
 /**
  * Formats milliseconds into human-readable time format
@@ -6,7 +7,7 @@ import { now } from './time';
  * @param showFull - If true, shows extended format with days/weeks
  */
 export function formatTimeRemaining(ms: number, showFull = false): string {
-  if (ms <= 0) return showFull ? 'Expired' : '00:00';
+  if (ms <= 0) return showFull ? i18n.t('timer.expired') : '00:00';
   
   const totalSeconds = Math.floor(ms / 1000);
   const minutes = Math.floor(totalSeconds / 60);
@@ -17,20 +18,21 @@ export function formatTimeRemaining(ms: number, showFull = false): string {
   const pad = (num: number) => num.toString().padStart(2, '0');
 
   if (showFull) {
+    const unit = (name: 'w' | 'd' | 'h' | 'm' | 's', n: number) => i18n.t(`units.${name}`, { n });
     if (weeks > 0) {
       const remainingDays = days % 7;
-      return remainingDays > 0 ? `${weeks}w ${remainingDays}d` : `${weeks}w`;
+      return remainingDays > 0 ? `${unit('w', weeks)} ${unit('d', remainingDays)}` : unit('w', weeks);
     }
     if (days > 0) {
       const remainingHours = hours % 24;
-      return remainingHours > 0 ? `${days}d ${remainingHours}h` : `${days}d`;
+      return remainingHours > 0 ? `${unit('d', days)} ${unit('h', remainingHours)}` : unit('d', days);
     }
     if (hours > 0) {
       const remainingMinutes = minutes % 60;
-      return remainingMinutes > 0 ? `${hours}h ${remainingMinutes}m` : `${hours}h`;
+      return remainingMinutes > 0 ? `${unit('h', hours)} ${unit('m', remainingMinutes)}` : unit('h', hours);
     }
     const remainingSeconds = totalSeconds % 60;
-    return `${minutes}m ${remainingSeconds}s`;
+    return `${unit('m', minutes)} ${unit('s', remainingSeconds)}`;
   }
 
   // Compact format for small times
@@ -78,6 +80,8 @@ export function formatBytes(bytes: number): string {
   const k = 1024;
   const sizes = ['B', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
+  // With the decimal mark of the language.
+  const amount = parseFloat((bytes / Math.pow(k, i)).toFixed(1)).toLocaleString(i18n.language, { useGrouping: false });
+  return `${amount} ${sizes[i]}`;
 }
 

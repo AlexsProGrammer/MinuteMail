@@ -46,7 +46,7 @@ export class SessionsService {
       where: { tokenHash: hash(token) },
       include: {
         user: {
-          select: { id: true, email: true, isMasterAdmin: true, emailVerified: true, isActive: true },
+          select: { id: true, email: true, isMasterAdmin: true, emailVerified: true, language: true, isActive: true },
         },
       },
     });

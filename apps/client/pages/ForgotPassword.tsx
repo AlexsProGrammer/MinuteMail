@@ -7,24 +7,26 @@ import Input from '../components/Input';
 import { useConfig } from '../context/ConfigContext';
 import { errorMessage } from '../utils/errors';
 import { useTitle } from '../hooks/useTitle';
+import { useTranslation } from 'react-i18next';
 
 const ForgotPassword: React.FC = () => {
-  useTitle('Forgot password');
+  const { t } = useTranslation();
+  useTitle(t('forgot.title'));
   const { mailEnabled } = useConfig();
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [answer, setAnswer] = useState<string | null>(null);
+  const [isSent, setIsSent] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError(null);
     try {
-      const response = await api.post<{ message: string }>('/auth/forgot-password', { email });
-      setAnswer(response.data.message);
+      await api.post('/auth/forgot-password', { email });
+      setIsSent(true);
     } catch (err) {
-      setError(errorMessage(err, 'Could not send the request. Please try again.'));
+      setError(errorMessage(err, t('forgot.failed')));
     } finally {
       setIsLoading(false);
     }
@@ -34,32 +36,32 @@ const ForgotPassword: React.FC = () => {
     <div className="flex items-center justify-center min-h-[60vh]">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle as="h1" className="text-center">Forgot Password</CardTitle>
+          <CardTitle as="h1" className="text-center">{t('forgot.heading')}</CardTitle>
         </CardHeader>
         <CardContent>
           {!mailEnabled ? (
-            <p className="text-sm text-slate-600">
-              This server sends no email. Ask the administrator for a link to set a new password.
+            <p className="text-sm text-fg-muted">
+              {t('forgot.noMail')}
             </p>
-          ) : answer ? (
-            <p role="status" className="text-sm text-slate-600">{answer}</p>
+          ) : isSent ? (
+            <p role="status" className="text-sm text-fg-muted">{t('forgot.sent')}</p>
           ) : (
             <form className="space-y-4" onSubmit={handleSubmit}>
               <Input
                 id="email"
                 type="email"
-                label="Email Address"
+                label={t('common.emailAddress')}
                 autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
-              {error && <div role="alert" className="text-sm text-red-700 font-medium">{error}</div>}
-              <Button type="submit" className="w-full" isLoading={isLoading}>Send Link</Button>
+              {error && <div role="alert" className="text-sm text-danger-fg font-medium">{error}</div>}
+              <Button type="submit" className="w-full" isLoading={isLoading}>{t('forgot.submit')}</Button>
             </form>
           )}
           <div className="mt-4 text-center text-sm">
-            <Link to="/login" className="text-blue-600 font-medium hover:underline">Back to login</Link>
+            <Link to="/login" className="text-link font-medium hover:underline">{t('forgot.backToLogin')}</Link>
           </div>
         </CardContent>
       </Card>

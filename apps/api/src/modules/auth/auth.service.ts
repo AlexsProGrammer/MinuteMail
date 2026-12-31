@@ -15,6 +15,7 @@ import { InvitesService } from '../invites/invites.service';
 import { UsersService } from '../users/users.service';
 import { AuthDto } from './dto/auth.dto';
 import { logFailure } from '../../common/log-failure';
+import { mailLanguage } from '../../common/language';
 
 @Injectable()
 export class AuthService {
@@ -34,18 +35,18 @@ export class AuthService {
    * Creates an account. With open registration the answer is the same for a taken
    * address, so that nobody learns who has an account; its owner gets a notice.
    */
-  async register({ email, password }: AuthDto, inviteToken?: string) {
+  async register({ email, password }: AuthDto, inviteToken?: string, acceptLanguage?: string) {
     let validInvite = false;
     if (inviteToken) {
       const validation = await this.invitesService.validateToken(inviteToken);
-      if (!validation.valid) throw new BadRequestException(validation.reason);
+      if (!validation.valid) throw new BadRequestException({ code: validation.reason });
       if (validation.email && validation.email.toLowerCase() !== email) {
-        throw new BadRequestException('Invite is restricted to a different email');
+        throw new BadRequestException({ code: 'invite_other_email' });
       }
       validInvite = true;
     }
     if (!this.config.get<boolean>('REGISTER') && !validInvite) {
-      throw new ForbiddenException('Registration is currently disabled.');
+      throw new ForbiddenException({ code: 'registration_closed' });
     }
     assertNotOwnAddress(email, this.config.get<string>('DOMAIN'));
 
@@ -67,15 +68,18 @@ export class AuthService {
       );
     } catch (error) {
       if (validInvite || !(error instanceof ConflictException)) throw error;
-      this.notifyTakenAddress(email);
+      this.notifyTakenAddress(email, acceptLanguage);
     }
   }
 
   // Not awaited: the response time must not depend on the outgoing mail server.
-  private notifyTakenAddress(email: string) {
+  private notifyTakenAddress(email: string, acceptLanguage?: string) {
     if (!this.emailSender.enabled) return;
-    this.emailSender
-      .sendAlreadyRegisteredNotice(email)
+    this.usersService
+      .findByEmail(email)
+      .then((owner) =>
+        this.emailSender.sendAlreadyRegisteredNotice(email, mailLanguage(owner?.language, acceptLanguage)),
+      )
       .catch((error) => logFailure(this.logger, 'Could not send a notice', error));
   }
 
@@ -84,9 +88,9 @@ export class AuthService {
     const user = await this.usersService.findByEmail(email);
     const matches = await bcrypt.compare(password, user?.password ?? (await this.dummyHash));
     if (!user || !matches || !user.isActive) {
-      throw new UnauthorizedException('Email or password is incorrect');
+      throw new UnauthorizedException({ code: 'wrong_login' });
     }
-    const { id, isMasterAdmin, emailVerified } = user;
-    return { id, email: user.email, isMasterAdmin, emailVerified };
+    const { id, isMasterAdmin, emailVerified, language } = user;
+    return { id, email: user.email, isMasterAdmin, emailVerified, language };
   }
 }

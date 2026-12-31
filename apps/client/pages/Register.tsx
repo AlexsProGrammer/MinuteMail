@@ -7,13 +7,15 @@ import Spinner from '../components/Spinner';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import { useConfig } from '../context/ConfigContext';
-import { errorMessage } from '../utils/errors';
+import { codeMessage, errorMessage } from '../utils/errors';
 import { afterLogin } from '../utils/redirect';
-import { MIN_PASSWORD_LENGTH, PASSWORD_RULE } from '../utils/password';
+import { MIN_PASSWORD_LENGTH, passwordRule } from '../utils/password';
 import { useTitle } from '../hooks/useTitle';
+import { useTranslation } from 'react-i18next';
 
 const Register: React.FC = () => {
-  useTitle('Sign up');
+  const { t } = useTranslation();
+  useTitle(t('register.title'));
   const { registrationOpen: isRegistrationAllowed } = useConfig();
   const { user, register } = useAuth();
   const navigate = useNavigate();
@@ -44,11 +46,11 @@ const Register: React.FC = () => {
         setInviteEmail(response.data.email);
       }
       if (!response.data.valid) {
-        setError(response.data.reason || 'Invalid invite link');
+        setError(codeMessage(response.data.reason) ?? t('register.invalidLink'));
       }
     } catch {
       setInviteValid(false);
-      setError('Failed to validate invite link');
+      setError(t('register.checkFailed'));
     }
   };
 
@@ -63,19 +65,19 @@ const Register: React.FC = () => {
     const confirmPassword = formData.get('confirm-password') as string;
 
     if (!email || !password) {
-      setError("Please fill in all fields");
+      setError(t('common.fillAll'));
       setIsLoading(false);
       return;
     }
 
     if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
+      setError(t('common.passwordTooShort', { min: MIN_PASSWORD_LENGTH }));
       setIsLoading(false);
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match");
+      setError(t('common.passwordsDiffer'));
       setIsLoading(false);
       return;
     }
@@ -86,8 +88,8 @@ const Register: React.FC = () => {
       // 401: the registration was accepted, but the login failed. The address was taken.
       setError(
         (err as { response?: { status?: number } }).response?.status === 401
-          ? 'You could not be logged in. This address may already have an account.'
-          : errorMessage(err, 'Registration failed. Please try again.'),
+          ? t('register.takenMaybe')
+          : errorMessage(err, t('register.failed')),
       );
     } finally {
       setIsLoading(false);
@@ -106,9 +108,9 @@ const Register: React.FC = () => {
       <div className="flex items-center justify-center min-h-[60vh]">
         <Card className="w-full max-w-md">
            <CardContent className="pt-6 text-center">
-             <h1 className="text-xl font-bold text-slate-800">Registration Closed</h1>
-             <p className="text-slate-500 mt-2">New user registration is currently disabled by the administrator.</p>
-             <Button variant="outline" className="mt-4" onClick={() => navigate('/')}>Return Home</Button>
+             <h1 className="text-xl font-bold text-fg">{t('register.closed')}</h1>
+             <p className="text-fg-muted mt-2">{t('register.closedText')}</p>
+             <Button variant="outline" className="mt-4" onClick={() => navigate('/')}>{t('common.returnHome')}</Button>
            </CardContent>
         </Card>
       </div>
@@ -121,9 +123,9 @@ const Register: React.FC = () => {
       <div className="flex items-center justify-center min-h-[60vh]">
         <Card className="w-full max-w-md">
            <CardContent className="pt-6 text-center">
-             <h1 className="text-xl font-bold text-slate-800">Invalid Invite</h1>
-             <p className="text-slate-500 mt-2">{error || 'This invite link is invalid or has expired.'}</p>
-             <Button variant="outline" className="mt-4" onClick={() => navigate('/')}>Return Home</Button>
+             <h1 className="text-xl font-bold text-fg">{t('register.invalidTitle')}</h1>
+             <p className="text-fg-muted mt-2">{error || t('errors.invite_invalid')}</p>
+             <Button variant="outline" className="mt-4" onClick={() => navigate('/')}>{t('common.returnHome')}</Button>
            </CardContent>
         </Card>
       </div>
@@ -133,7 +135,7 @@ const Register: React.FC = () => {
   // Show loading while validating invite
   if (inviteToken && inviteValid === null) {
     return (
-      <Spinner label="Checking the invite" className="items-center min-h-[60vh]" />
+      <Spinner label={t('register.checking')} className="items-center min-h-[60vh]" />
     );
   }
 
@@ -141,10 +143,10 @@ const Register: React.FC = () => {
     <div className="flex items-center justify-center min-h-[60vh]">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle as="h1" className="text-center">Create an Account</CardTitle>
+          <CardTitle as="h1" className="text-center">{t('register.heading')}</CardTitle>
           {inviteToken && inviteValid && (
-            <p className="text-center text-sm text-green-700 mt-2">
-              ✓ You're registering with a valid invite link
+            <p className="text-center text-sm text-ok-fg mt-2">
+              {t('register.withInvite')}
             </p>
           )}
         </CardHeader>
@@ -154,17 +156,17 @@ const Register: React.FC = () => {
               id="email" 
               name="email" 
               type="email" 
-              label="Email Address" 
+              label={t('common.emailAddress')} 
               autoComplete="username"
-              placeholder="you@example.com"
+              placeholder={t('common.emailPlaceholder')}
               defaultValue={inviteEmail || ''}
               readOnly={!!inviteEmail}
-              className={inviteEmail ? 'bg-slate-100 text-slate-600 cursor-not-allowed' : undefined}
+              className={inviteEmail ? 'bg-muted text-fg-muted cursor-not-allowed' : undefined}
             />
-            <Input id="password" name="password" type="password" label="Password" placeholder="••••••••" autoComplete="new-password" hint={PASSWORD_RULE} />
-            <Input id="confirm-password" name="confirm-password" type="password" label="Confirm Password" placeholder="••••••••" autoComplete="new-password" />
-            {error && <div role="alert" className="text-sm text-red-700 font-medium">{error}</div>}
-            <Button type="submit" className="w-full" isLoading={isLoading}>Sign Up</Button>
+            <Input id="password" name="password" type="password" label={t('common.password')} placeholder="••••••••" autoComplete="new-password" hint={passwordRule()} />
+            <Input id="confirm-password" name="confirm-password" type="password" label={t('common.confirmPassword')} placeholder="••••••••" autoComplete="new-password" />
+            {error && <div role="alert" className="text-sm text-danger-fg font-medium">{error}</div>}
+            <Button type="submit" className="w-full" isLoading={isLoading}>{t('common.signUp')}</Button>
           </form>
         </CardContent>
       </Card>

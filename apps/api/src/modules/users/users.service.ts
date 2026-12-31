@@ -26,7 +26,7 @@ export class UsersService {
 
     const insert = async (db: Prisma.TransactionClient, emailVerified?: boolean) => {
       if (await db.user.findUnique({ where: { email } })) {
-        throw new ConflictException('User already exists');
+        throw new ConflictException({ code: 'user_exists' });
       }
       return db.user.create({ data: { email, password, emailVerified } });
     };
@@ -42,7 +42,7 @@ export class UsersService {
     } catch (error) {
       // Taken by another request at the same moment.
       if ((error as { code?: string }).code === 'P2002') {
-        throw new ConflictException('User already exists');
+        throw new ConflictException({ code: 'user_exists' });
       }
       throw error;
     }

@@ -4,8 +4,8 @@ import NoteEditor from './NoteEditor';
 
 /** One address in the table of the dashboard. */
 const AliasRow: React.FC<AliasItemProps> = (props) => (
-  <tr className="bg-white hover:bg-slate-50/50 transition-colors">
-    <td className="px-3 lg:px-6 py-4 font-medium text-slate-900">
+  <tr className="bg-surface hover:bg-page/50 transition-colors">
+    <td className="px-3 lg:px-6 py-4 font-medium text-fg">
       <NoteEditor note={props.alias.note} onSave={props.onSaveNote} />
       <AliasAddress {...props} />
     </td>

@@ -8,9 +8,11 @@ import { useConfig } from '../context/ConfigContext';
 import { errorMessage } from '../utils/errors';
 import { afterLogin } from '../utils/redirect';
 import { useTitle } from '../hooks/useTitle';
+import { useTranslation } from 'react-i18next';
 
 const Login: React.FC = () => {
-  useTitle('Log in');
+  const { t } = useTranslation();
+  useTitle(t('login.title'));
   const { registrationOpen, mailEnabled } = useConfig();
   const { user, login } = useAuth();
   const navigate = useNavigate();
@@ -28,7 +30,7 @@ const Login: React.FC = () => {
     const password = formData.get('password') as string;
 
     if (!email || !password) {
-      setError("Please fill in all fields");
+      setError(t('common.fillAll'));
       setIsLoading(false);
       return;
     }
@@ -36,7 +38,7 @@ const Login: React.FC = () => {
     try {
       await login(email, password);
     } catch (err) {
-      setError(errorMessage(err, "Invalid email or password"));
+      setError(errorMessage(err, t('login.invalid')));
     } finally {
       setIsLoading(false);
     }
@@ -52,25 +54,25 @@ const Login: React.FC = () => {
     <div className="flex items-center justify-center min-h-[60vh]">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle as="h1" className="text-center">Welcome Back</CardTitle>
+          <CardTitle as="h1" className="text-center">{t('login.heading')}</CardTitle>
         </CardHeader>
         <CardContent>
           <form className="space-y-4" onSubmit={handleSubmit}>
-            <Input id="email" name="email" type="email" label="Email Address" placeholder="you@example.com" autoComplete="username" />
-            <Input id="password" name="password" type="password" label="Password" placeholder="••••••••" autoComplete="current-password" />
-            {error && <div role="alert" className="text-sm text-red-700 font-medium">{error}</div>}
-            <Button type="submit" className="w-full" isLoading={isLoading}>Sign In</Button>
+            <Input id="email" name="email" type="email" label={t('common.emailAddress')} placeholder={t('common.emailPlaceholder')} autoComplete="username" />
+            <Input id="password" name="password" type="password" label={t('common.password')} placeholder="••••••••" autoComplete="current-password" />
+            {error && <div role="alert" className="text-sm text-danger-fg font-medium">{error}</div>}
+            <Button type="submit" className="w-full" isLoading={isLoading}>{t('login.submit')}</Button>
           </form>
           {mailEnabled && (
             <div className="mt-4 text-center text-sm">
-              <Link to="/forgot-password" className="text-blue-600 hover:underline">Forgot your password?</Link>
+              <Link to="/forgot-password" className="text-link hover:underline">{t('login.forgot')}</Link>
             </div>
           )}
           {registrationOpen && (
             <div className="mt-4 text-center text-sm">
-              <span className="text-slate-500">Don't have an account? </span>
-              <button onClick={() => navigate('/register', { state: location.state })} className="text-blue-600 font-medium underline">
-                Sign Up
+              <span className="text-fg-muted">{t('login.noAccount')} </span>
+              <button onClick={() => navigate('/register', { state: location.state })} className="text-link font-medium underline">
+                {t('common.signUp')}
               </button>
             </div>
           )}

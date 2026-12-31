@@ -38,12 +38,12 @@ export class LegalService implements OnModuleInit {
   }
 
   async read(page: string): Promise<string> {
-    if (!LEGAL_PAGES.includes(page as LegalPage)) throw new NotFoundException('Page not found');
+    if (!LEGAL_PAGES.includes(page as LegalPage)) throw new NotFoundException({ code: 'page_not_found' });
     let text: string;
     try {
       text = await readFile(this.path(page as LegalPage), 'utf8');
     } catch {
-      throw new NotFoundException('Page not found');
+      throw new NotFoundException({ code: 'page_not_found' });
     }
     const values = this.values();
     // {{name}} stands for a period of this installation.

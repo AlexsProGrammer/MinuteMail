@@ -15,7 +15,7 @@ export class ReadLimiter {
     if (state.active < AT_ONCE) state.active++;
     else {
       if (state.waiting.length >= MAX_WAITING) {
-        throw new HttpException('Too many downloads at once. Try again shortly.', HttpStatus.TOO_MANY_REQUESTS);
+        throw new HttpException({ code: 'too_many_downloads' }, HttpStatus.TOO_MANY_REQUESTS);
       }
       // The place is handed over, "active" stays the same.
       await new Promise<void>((resolve) => state.waiting.push(resolve));

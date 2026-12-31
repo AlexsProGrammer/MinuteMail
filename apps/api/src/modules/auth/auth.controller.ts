@@ -1,4 +1,4 @@
-import { Controller, Post, Req, Res, Body, Get, Query, HttpCode } from '@nestjs/common';
+import { Controller, Post, Req, Res, Body, Get, Query, Headers, HttpCode } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
@@ -71,18 +71,22 @@ export class AuthController {
   // Per address, also for visitors who are logged in.
   @Throttle({ default: { limit: 5, ttl: 60 * 60_000, getTracker: (req) => req.ip } })
   @Post('register')
-  async register(@Body() authDto: AuthDto, @Query() query: RegisterQueryDto) {
-    await this.authService.register(authDto, query.invite);
-    return { message: 'Registration received. You can log in now.' };
+  async register(
+    @Body() authDto: AuthDto,
+    @Query() query: RegisterQueryDto,
+    @Headers('accept-language') acceptLanguage?: string,
+  ) {
+    await this.authService.register(authDto, query.invite, acceptLanguage);
+    return {};
   }
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60 * 60_000, getTracker: (req) => req.ip } })
   @HttpCode(202)
   @Post('forgot-password')
-  forgotPassword(@Body() { email }: ForgotPasswordDto) {
-    this.passwordReset.request(email);
-    return { message: 'If there is an account for this address, we sent a link to it.' };
+  forgotPassword(@Body() { email }: ForgotPasswordDto, @Headers('accept-language') acceptLanguage?: string) {
+    this.passwordReset.request(email, acceptLanguage);
+    return {};
   }
 
   @Public()
@@ -95,7 +99,7 @@ export class AuthController {
   @Public()
   @HttpCode(204)
   @Post('verify-email')
-  async verifyEmail(@Body() { token }: TokenDto) {
-    await this.emailVerificationService.verify(token);
+  async verifyEmail(@Body() { token }: TokenDto, @Headers('accept-language') acceptLanguage?: string) {
+    await this.emailVerificationService.verify(token, acceptLanguage);
   }
 }

@@ -4,6 +4,8 @@ import api, { onUnauthorized } from '../api/axios';
 import Button from '../components/Button';
 import { User } from '../types';
 import { errorMessage } from '../utils/errors';
+import i18n, { chooseLanguage } from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 interface AuthContextType {
   user: User | null;
@@ -21,6 +23,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const fetchUser = async () => (await api.get<{ user: User | null }>('/auth/me')).data.user;
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const { t } = useTranslation();
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUnreachable, setIsUnreachable] = useState(false);
@@ -53,10 +56,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     checkAuth();
   }, []);
 
+  // The choice of the account applies on every device; null follows the browser.
+  const userId = user?.id;
+  const language = user?.language;
+  useEffect(() => {
+    if (userId) chooseLanguage(language);
+  }, [userId, language]);
+
   useEffect(() => {
     if (!user) return;
     onUnauthorized(() => {
-      toast.error('Your session has expired. Please log in again.', { id: 'session-expired' });
+      toast.error(i18n.t('auth.sessionExpired'), { id: 'session-expired' });
       setUser(null);
     });
     return () => onUnauthorized(null);
@@ -80,7 +90,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     } catch (error: any) {
       // 401: the session had ended already. Otherwise the cookie is still valid.
       if (error.response?.status !== 401) {
-        toast.error(errorMessage(error, 'Could not log out. Please try again.'));
+        toast.error(errorMessage(error, i18n.t('auth.logoutFailed')));
         throw error;
       }
     }
@@ -98,8 +108,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     <AuthContext.Provider value={{ user, isLoading, login, register, logout, logoutAll, deleteAccount, refreshUser }}>
       {isUnreachable ? (
         <div className="flex flex-col items-center justify-center min-h-screen space-y-4 px-4 text-center">
-          <p className="text-slate-600">The server cannot be reached.</p>
-          <Button onClick={checkAuth}>Try again</Button>
+          <p className="text-fg-muted">{t('common.serverUnreachable')}</p>
+          <Button onClick={checkAuth}>{t('common.tryAgain')}</Button>
         </div>
       ) : (
         children

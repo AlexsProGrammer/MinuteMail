@@ -8,6 +8,7 @@ import { Attachment } from '../types';
 import { formatBytes } from '../utils/format';
 import { canPreview, isRisky, typeLabel } from '../utils/attachments';
 import { errorMessage } from '../utils/errors';
+import { Trans, useTranslation } from 'react-i18next';
 
 const TOUCH = 'max-sm:min-h-11 pointer-coarse:min-h-11';
 
@@ -20,6 +21,7 @@ interface Download {
 }
 
 const Attachments: React.FC<{ emailId: string; files: Attachment[] }> = ({ emailId, files }) => {
+  const { t } = useTranslation();
   const [confirm, setConfirm] = useState<Download | null>(null);
   const [preview, setPreview] = useState<{ name: string; url: string } | null>(null);
   const previewUrl = useRef('');
@@ -43,7 +45,7 @@ const Attachments: React.FC<{ emailId: string; files: Attachment[] }> = ({ email
       previewUrl.current = URL.createObjectURL(new Blob([data], { type: file.contentType }));
       setPreview({ name: file.filename, url: previewUrl.current });
     } catch (error) {
-      toast.error(errorMessage(error, 'Could not load the preview.'));
+      toast.error(errorMessage(error, t('attachments.previewFailed')));
     }
   };
 
@@ -73,26 +75,26 @@ const Attachments: React.FC<{ emailId: string; files: Attachment[] }> = ({ email
     );
 
   return (
-    <section aria-label="Attachments" className="shrink-0 border-b border-slate-200 px-3 py-2 sm:px-4">
+    <section aria-label={t('attachments.title')} className="shrink-0 border-b border-line px-3 py-2 sm:px-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-fg-soft">
           <Paperclip className="h-4 w-4" aria-hidden />
-          {files.length === 1 ? '1 attachment' : `${files.length} attachments`}
+          {t('attachments.count', { count: files.length })}
         </h3>
         {files.length > 1 &&
           downloadLink({
             href: `${base}/attachments.zip`,
             risky: files.filter((file) => isRisky(file.filename)).map((file) => file.filename),
-            label: 'Download all',
-            accessibleLabel: 'Download all attachments',
+            label: t('attachments.all'),
+            accessibleLabel: t('attachments.allLabel'),
           })}
       </div>
-      <ul className="mt-1 max-h-48 divide-y divide-slate-100 overflow-y-auto">
+      <ul className="mt-1 max-h-48 divide-y divide-line-soft overflow-y-auto">
         {files.map((file) => (
           <li key={file.id} className="flex flex-wrap items-center gap-2 py-1.5">
             <span className="min-w-0 flex-1 basis-40">
-              <span className="block break-all text-sm text-slate-900">{file.filename}</span>
-              <span className="text-xs text-slate-600">
+              <span className="block break-all text-sm text-fg">{file.filename}</span>
+              <span className="text-xs text-fg-muted">
                 {typeLabel(file.filename, file.contentType)} · {formatBytes(file.sizeBytes)}
               </span>
             </span>
@@ -101,32 +103,32 @@ const Attachments: React.FC<{ emailId: string; files: Attachment[] }> = ({ email
                 variant="ghost"
                 size="sm"
                 className={TOUCH}
-                aria-label={`Preview ${file.filename}`}
+                aria-label={t('attachments.previewOf', { name: file.filename })}
                 onClick={() => showPreview(file)}
               >
                 <Eye className="h-4 w-4 mr-1" aria-hidden />
-                Preview
+                {t('attachments.preview')}
               </Button>
             )}
             {downloadLink({
               href: `${base}/attachments/${file.id}`,
               risky: isRisky(file.filename) ? [file.filename] : [],
-              label: 'Download',
-              accessibleLabel: `Download ${file.filename}`,
+              label: t('common.download'),
+              accessibleLabel: t('attachments.downloadOf', { name: file.filename }),
             })}
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-xs text-slate-600">Files are not scanned for viruses.</p>
+      <p className="mt-1 text-xs text-fg-muted">{t('attachments.notScanned')}</p>
 
       <Modal
         isOpen={!!confirm}
         onClose={() => setConfirm(null)}
-        title="This file can be dangerous"
+        title={t('attachments.dangerTitle')}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirm(null)}>
-              Cancel
+              {t('common.cancel')}
             </Button>
             <a
               href={confirm?.href}
@@ -134,16 +136,19 @@ const Attachments: React.FC<{ emailId: string; files: Attachment[] }> = ({ email
               onClick={() => setTimeout(() => setConfirm(null))}
               className={buttonClasses('danger', 'md')}
             >
-              Download anyway
+              {t('attachments.anyway')}
             </a>
           </>
         }
       >
-        <div className="flex gap-2 text-sm text-slate-700">
+        <div className="flex gap-2 text-sm text-fg-soft">
           <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />
           <p className="min-w-0 break-all">
-            <strong>{confirm?.risky.join(', ')}</strong> can run programs on your device. Only download it if you know
-            the sender and expected this file. It has not been scanned for viruses.
+            <Trans
+              i18nKey="attachments.danger"
+              values={{ names: confirm?.risky.join(', ') }}
+              components={{ 1: <strong /> }}
+            />
           </p>
         </div>
       </Modal>

@@ -8,6 +8,7 @@ import { applyFirstPage, EmailListState, mergeById } from '../utils/inbox';
 import { EmailFilters, filterParams, isFiltering } from '../utils/search';
 import { useAliasRoom } from './useAliasRoom';
 import { useLiveFallback } from './useLiveFallback';
+import i18n from '../i18n';
 
 /** The server takes at most this many emails at once. */
 export const MAX_BULK = 100;
@@ -115,7 +116,7 @@ export function useInbox(
       // 400: not even an ID. 401 leads to the login, which brings the user back.
       if (status(failure) === 404 || status(failure) === 400) setIsMissing(true);
       else if (status(failure) !== 401) {
-        toast.error(errorMessage(failure, 'Could not load this alias.'), { id: 'alias-load' });
+        toast.error(errorMessage(failure, i18n.t('inbox.aliasFailed')), { id: 'alias-load' });
       }
     }
   }, [aliasId]);
@@ -154,7 +155,7 @@ export function useInbox(
       setHasLoaded(true);
       setError(null);
     } catch (failure) {
-      if (load === lastLoad.current) setError(errorMessage(failure, 'Could not load the messages.'));
+      if (load === lastLoad.current) setError(errorMessage(failure, i18n.t('inbox.loadFailed')));
     } finally {
       if (load === lastLoad.current) setIsLoading(false);
     }
@@ -195,7 +196,7 @@ export function useInbox(
       );
       setUnreadCount(data.unreadCount);
     } catch (failure) {
-      toast.error(errorMessage(failure, 'Could not load more messages.'));
+      toast.error(errorMessage(failure, i18n.t('inbox.moreFailed')));
     } finally {
       setIsLoadingMore(false);
     }
@@ -218,7 +219,8 @@ export function useInbox(
       if (removed.current.has(email.id)) return;
       if (!listRef.current.items.some((known) => known.id === email.id)) {
         setFreshIds((current) => new Set(current).add(email.id));
-        setAnnouncement(`New email from ${senderName(email.sender)}: ${email.subject || '(no subject)'}`);
+        const subject = email.subject || i18n.t('common.noSubject');
+        setAnnouncement(i18n.t('inbox.announce', { name: senderName(email.sender), subject }));
         onNewEmail(email);
       }
       // Only the server knows whether it matches the search.
@@ -258,7 +260,7 @@ export function useInbox(
       setRead([id], !!data.isRead);
     } catch (failure) {
       if (controller.signal.aborted) return;
-      toast.error(errorMessage(failure, 'Could not open the message.'));
+      toast.error(errorMessage(failure, i18n.t('inbox.openFailed')));
       if (status(failure) === 404) removeEmails([id]);
       else {
         closeEmail();
@@ -278,7 +280,7 @@ export function useInbox(
       await api.patch(`/emails/${id}/read`, { isRead });
       setRead([id], isRead);
     } catch (failure) {
-      toast.error(errorMessage(failure, 'Could not change the message.'));
+      toast.error(errorMessage(failure, i18n.t('inbox.changeFailed')));
     }
   };
 
@@ -290,9 +292,9 @@ export function useInbox(
         restored.push(...data.restoredIds);
       }
       if (restored.length) restoreEmails(restored);
-      else toast.error('The email can no longer be restored.');
+      else toast.error(i18n.t('inbox.restoreGone'));
     } catch (failure) {
-      toast.error(errorMessage(failure, 'Could not restore the email.'));
+      toast.error(errorMessage(failure, i18n.t('inbox.restoreFailed')));
     }
   };
 
@@ -306,7 +308,7 @@ export function useInbox(
         removeEmails(part);
       }
     } catch (failure) {
-      toast.error(errorMessage(failure, 'Failed to delete emails'));
+      toast.error(errorMessage(failure, i18n.t('inbox.deleteFailed')));
     }
     return deleted;
   };
@@ -316,7 +318,7 @@ export function useInbox(
       const { data } = await api.patch<Alias>(`/aliases/${aliasId}/extend`, { duration });
       setAlias((current) => ({ ...current, ...data }));
     } catch (failure) {
-      toast.error(errorMessage(failure, 'Failed to extend time'));
+      toast.error(errorMessage(failure, i18n.t('extend.failed')));
     }
   };
 
@@ -325,7 +327,7 @@ export function useInbox(
       const { data } = await api.patch<Alias>(`/aliases/${aliasId}/pause`, { paused: !alias?.isPaused });
       setAlias((current) => ({ ...current, ...data }));
     } catch (failure) {
-      toast.error(errorMessage(failure, 'Failed to toggle pause'));
+      toast.error(errorMessage(failure, i18n.t('inbox.pauseFailed')));
     }
   };
 
@@ -334,7 +336,7 @@ export function useInbox(
       const { data } = await api.patch<Alias>(`/aliases/${aliasId}`, { note });
       setAlias((current) => ({ ...current, ...data }));
     } catch (failure) {
-      toast.error(errorMessage(failure, 'Could not save the note.'));
+      toast.error(errorMessage(failure, i18n.t('alias.noteFailed')));
     }
   };
 

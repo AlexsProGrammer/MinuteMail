@@ -13,6 +13,6 @@ export const IsSlug = () =>
     IsString(),
     MinLength(SLUG_MIN),
     MaxLength(SLUG_MAX),
-    Matches(/^[a-z0-9._-]+$/, { message: 'Slug can only contain alphanumeric characters, dots, dashes, and underscores' }),
-    Matches(/^(?!\.)(?!.*\.\.)(?!.*\.$)/, { message: 'Slug cannot start or end with a dot, or contain two dots in a row' }),
+    Matches(/^[a-z0-9._-]+$/),
+    Matches(/^(?!\.)(?!.*\.\.)(?!.*\.$)/),
   );

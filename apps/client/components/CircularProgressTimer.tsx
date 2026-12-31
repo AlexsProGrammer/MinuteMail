@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import dayjs from 'dayjs';
+import { useTranslation } from 'react-i18next';
 import { cn } from '../utils/cn';
 import { formatTimeRemaining, calculateTimerProgress } from '../utils/format';
 import { expiryLevel, now } from '../utils/time';
@@ -28,6 +29,7 @@ const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
   onExpire,
   className,
 }) => {
+  const { t } = useTranslation();
   const [timeLeft, setTimeLeft] = useState(() => {
     const diff = new Date(expiresAt).getTime() - now();
     return diff > 0 ? diff : 0;
@@ -93,7 +95,7 @@ const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
           r={radius}
           fill="none"
           strokeWidth={strokeWidth}
-          className="stroke-slate-200"
+          className="stroke-line"
         />
         {/* Progress circle */}
         <circle
@@ -115,11 +117,11 @@ const CircularProgressTimer: React.FC<CircularProgressTimerProps> = ({
       {/* Next to the ring. Not announced every second: the label says when it ends. */}
       <span
         role="timer"
-        aria-label={`Expires at ${dayjs(expiresAt).format('MMM D, h:mm A')}`}
+        aria-label={t('timer.expiresAt', { date: dayjs(expiresAt).format(t('timer.dateTime')) })}
         className={cn(
           'font-mono font-medium whitespace-nowrap',
           fontSize,
-          { red: 'text-red-700', amber: 'text-amber-700', neutral: 'text-slate-700' }[level],
+          { red: 'text-danger-fg', amber: 'text-warn-fg', neutral: 'text-fg-soft' }[level],
         )}
       >
         {formatTimeRemaining(timeLeft, true)}

@@ -10,18 +10,21 @@ import { errorMessage } from '../utils/errors';
 import { formatBytes } from '../utils/format';
 import { parseHeaders, parsePath } from '../utils/headers';
 import { senderVerdict } from '../utils/sender-verdict';
+import i18n from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 /** A page with megabytes of text in it hardly moves. Copying takes all of it. */
 const SHOWN = 200_000;
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <section className="space-y-1">
-    <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+    <h3 className="text-sm font-semibold text-fg">{title}</h3>
     {children}
   </section>
 );
 
 const EmailDetails: React.FC<{ email: Email; onClose: () => void }> = ({ email, onClose }) => {
+  const { t } = useTranslation();
   const [source, setSource] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
@@ -33,7 +36,7 @@ const EmailDetails: React.FC<{ email: Email; onClose: () => void }> = ({ email, 
         const { data } = await api.get<string>(`/emails/${email.id}/source`, { responseType: 'text', signal });
         setSource(data);
       } catch (failure) {
-        if (!signal?.aborted) setError(errorMessage(failure, 'Could not load the original.'));
+        if (!signal?.aborted) setError(errorMessage(failure, i18n.t('details.loadFailed')));
       }
     },
     [email.id],
@@ -50,18 +53,18 @@ const EmailDetails: React.FC<{ email: Email; onClose: () => void }> = ({ email, 
   const check = email.authResult;
 
   return (
-    <Modal isOpen wide onClose={onClose} title="Details">
-      <div className="space-y-4 text-sm text-slate-700">
-        <Section title="Sender check">
+    <Modal isOpen wide onClose={onClose} title={t('details.title')}>
+      <div className="space-y-4 text-sm text-fg-soft">
+        <Section title={t('details.check')}>
           <p>{senderVerdict(check).text}</p>
           {check && (
-            <p className="text-slate-600">
+            <p className="text-fg-muted">
               SPF: {check.spf} · DKIM: {check.dkim} · DMARC: {check.dmarc}
             </p>
           )}
         </Section>
 
-        <Section title="Size">
+        <Section title={t('details.size')}>
           <p>{formatBytes(email.sizeBytes ?? 0)}</p>
         </Section>
 
@@ -69,27 +72,27 @@ const EmailDetails: React.FC<{ email: Email; onClose: () => void }> = ({ email, 
           error ? (
             <LoadError message={error} onRetry={() => load()} />
           ) : (
-            <Spinner label="Loading the original" />
+            <Spinner label={t('details.loading')} />
           )
         ) : (
           <>
-            <Section title="Path">
+            <Section title={t('details.path')}>
               {path.length === 0 ? (
-                <p className="text-slate-600">The email names no servers it passed.</p>
+                <p className="text-fg-muted">{t('details.noPath')}</p>
               ) : (
                 <ol className="list-decimal space-y-1 pl-5">
                   {path.map((hop, index) => (
                     <li key={index} className="break-all">
                       {hop.server}
-                      {hop.time && <span className="block text-slate-600">{hop.time}</span>}
+                      {hop.time && <span className="block text-fg-muted">{hop.time}</span>}
                     </li>
                   ))}
                 </ol>
               )}
             </Section>
 
-            <Section title="Headers">
-              <dl className="max-h-64 overflow-auto rounded bg-slate-100 p-3 font-mono text-xs" tabIndex={0}>
+            <Section title={t('details.headers')}>
+              <dl className="max-h-64 overflow-auto rounded bg-muted p-3 font-mono text-xs" tabIndex={0}>
                 {headers.map((header, index) => (
                   <div key={index} className="break-all">
                     <dt className="inline font-semibold">{header.name}: </dt>
@@ -100,24 +103,24 @@ const EmailDetails: React.FC<{ email: Email; onClose: () => void }> = ({ email, 
             </Section>
 
             {showOriginal ? (
-              <Section title="Original">
+              <Section title={t('details.original')}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-600">
-                    {source.length > SHOWN && 'Only the beginning is shown. Copying takes everything.'}
+                  <span className="text-fg-muted">
+                    {source.length > SHOWN && t('details.truncated')}
                   </span>
-                  <CopyButton text={source} title="Copy original" />
+                  <CopyButton text={source} title={t('details.copyOriginal')} />
                 </div>
                 <pre
                   tabIndex={0}
-                  aria-label="Original email"
-                  className="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded bg-slate-100 p-3 text-xs"
+                  aria-label={t('details.originalLabel')}
+                  className="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-3 text-xs"
                 >
                   {source.slice(0, SHOWN)}
                 </pre>
               </Section>
             ) : (
               <Button variant="outline" size="sm" onClick={() => setShowOriginal(true)}>
-                Show original
+                {t('details.show')}
               </Button>
             )}
           </>

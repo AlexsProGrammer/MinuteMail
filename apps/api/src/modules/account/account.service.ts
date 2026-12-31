@@ -27,10 +27,10 @@ export class AccountService {
 
   async removeOwn(userId: string, password: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundException({ code: 'user_not_found' });
     // Not 401, which the client takes for an ended session.
     if (!(await bcrypt.compare(password, user.password))) {
-      throw new ForbiddenException('Current password is incorrect');
+      throw new ForbiddenException({ code: 'wrong_password' });
     }
     await this.remove(userId, userId);
   }
@@ -44,16 +44,16 @@ export class AccountService {
         if (actorId !== userId) {
           const actor = await tx.user.findUnique({ where: { id: actorId } });
           if (!actor?.isMasterAdmin || !actor.isActive) {
-            throw new ForbiddenException('Master admin privileges required');
+            throw new ForbiddenException({ code: 'admin_required' });
           }
         }
         const user = await tx.user.findUnique({ where: { id: userId } });
-        if (!user) throw new NotFoundException('User not found');
+        if (!user) throw new NotFoundException({ code: 'user_not_found' });
         if (
           user.isMasterAdmin &&
           (await tx.user.count({ where: { isMasterAdmin: true, isActive: true, id: { not: userId } } })) === 0
         ) {
-          throw new BadRequestException('The last admin cannot be deleted');
+          throw new BadRequestException({ code: 'last_admin' });
         }
 
         const sessions = await tx.session.findMany({ where: { userId }, select: { id: true } });
@@ -87,13 +87,14 @@ export class AccountService {
         email: true,
         isMasterAdmin: true,
         emailVerified: true,
+        language: true,
         createdAt: true,
         updatedAt: true,
         sessions: { select: { createdAt: true, lastSeenAt: true, expiresAt: true, userAgent: true } },
         accountTokens: { select: { type: true, email: true, createdAt: true, expiresAt: true, usedAt: true } },
       },
     });
-    if (!account) throw new NotFoundException('User not found');
+    if (!account) throw new NotFoundException({ code: 'user_not_found' });
 
     const now = new Date();
     const grace = graceMs(this.config);

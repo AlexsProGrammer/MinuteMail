@@ -36,7 +36,7 @@ export class AdminService {
   ) {}
 
   async deleteUser(actorId: string, id: string) {
-    if (id === actorId) throw new BadRequestException('Delete your own account in the settings');
+    if (id === actorId) throw new BadRequestException({ code: 'delete_self_in_settings' });
     await this.account.remove(id, actorId);
   }
 
@@ -60,7 +60,7 @@ export class AdminService {
   async updateUser(actorId: string, id: string, { isActive, isMasterAdmin }: UpdateUserDto) {
     const removesAccess = isActive === false || isMasterAdmin === false;
     if (id === actorId && removesAccess) {
-      throw new BadRequestException('You cannot lock or demote yourself');
+      throw new BadRequestException({ code: 'cannot_change_self' });
     }
 
     const user = await this.prisma.$transaction(async (tx) => {
@@ -69,10 +69,10 @@ export class AdminService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('admin-users'))`;
       const actor = await tx.user.findUnique({ where: { id: actorId } });
       if (!actor?.isMasterAdmin || !actor.isActive) {
-        throw new ForbiddenException('Master admin privileges required');
+        throw new ForbiddenException({ code: 'admin_required' });
       }
       if (!(await tx.user.findUnique({ where: { id } }))) {
-        throw new NotFoundException('User not found');
+        throw new NotFoundException({ code: 'user_not_found' });
       }
       return tx.user.update({ where: { id }, data: { isActive, isMasterAdmin }, select: USER_FIELDS });
     });
@@ -89,13 +89,13 @@ export class AdminService {
     await this.sessions.revokeAll(id);
   }
 
-  async sendResetLink(id: string) {
+  async sendResetLink(id: string, acceptLanguage?: string) {
     this.emailSender.assertEnabled();
     const user = await this.find(id);
-    if (!user.isActive) throw new BadRequestException('The account is locked');
-    await this.passwordReset.send(user.email).catch((error) => {
+    if (!user.isActive) throw new BadRequestException({ code: 'account_locked' });
+    await this.passwordReset.send(user.email, acceptLanguage).catch((error) => {
       if (error.status) throw error;
-      throw new BadRequestException('The email could not be sent. Please try again later.');
+      throw new BadRequestException({ code: 'email_not_sent' });
     });
   }
 
@@ -124,7 +124,7 @@ export class AdminService {
 
   private async find(id: string) {
     const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundException({ code: 'user_not_found' });
     return user;
   }
 

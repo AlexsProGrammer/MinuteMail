@@ -4,6 +4,6 @@ import { Matches } from 'class-validator';
 const TOKEN = /^[a-f0-9]{64}$/;
 
 export class TokenDto {
-  @Matches(TOKEN, { message: 'Invalid token' })
+  @Matches(TOKEN)
   token: string;
 }

@@ -3,8 +3,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AccountTokensService, RESEND_WAIT_SECONDS } from '../account-tokens/account-tokens.service';
 import { EmailSenderService } from '../email-sender/email-sender.service';
 import { logFailure } from '../../common/log-failure';
+import { Language, mailLanguage } from '../../common/language';
 
-const INVALID = 'This link is invalid or has expired';
+const INVALID = { code: 'link_invalid' };
 
 @Injectable()
 export class EmailVerificationService {
@@ -17,23 +18,23 @@ export class EmailVerificationService {
   ) {}
 
   /** Sends a verification link to the address of the account. */
-  async send(userId: string) {
+  async send(userId: string, language: Language) {
     this.emailSender.assertEnabled();
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
-    if (user.emailVerified) throw new BadRequestException('Email is already verified');
+    if (!user) throw new NotFoundException({ code: 'user_not_found' });
+    if (user.emailVerified) throw new BadRequestException({ code: 'already_verified' });
 
     const token = await this.tokens.issue('verify_email', userId, user.email);
     try {
-      await this.emailSender.sendVerificationEmail(user.email, token);
+      await this.emailSender.sendVerificationEmail(user.email, token, language);
     } catch {
-      throw new BadRequestException('The email could not be sent. Please try again later.');
+      throw new BadRequestException({ code: 'email_not_sent' });
     }
     return { retryAfter: RESEND_WAIT_SECONDS };
   }
 
   /** Opens a link that confirms the address of the account, or a new one. */
-  async verify(token: string) {
+  async verify(token: string, acceptLanguage?: string) {
     const oldEmail = await this.prisma
       .$transaction(async (tx) => {
         const used = await this.tokens.consume(['verify_email', 'change_email'], token, tx);
@@ -53,7 +54,7 @@ export class EmailVerificationService {
         if (!user?.isActive) throw new BadRequestException(INVALID);
         // Taken since the change was asked for?
         if (await tx.user.findUnique({ where: { email: used.email } })) {
-          throw new BadRequestException('Email is already in use');
+          throw new BadRequestException({ code: 'email_in_use' });
         }
         await tx.user.update({
           where: { id: user.id },
@@ -61,19 +62,19 @@ export class EmailVerificationService {
         });
         // Links sent to the old address must not work any more.
         await this.tokens.invalidate(user.id, ['verify_email', 'reset_password'], tx);
-        return { from: user.email, to: used.email };
+        return { from: user.email, to: used.email, language: user.language };
       })
       .catch((error) => {
         // Taken by a registration at the same moment.
         if ((error as { code?: string }).code === 'P2002') {
-          throw new BadRequestException('Email is already in use');
+          throw new BadRequestException({ code: 'email_in_use' });
         }
         throw error;
       });
 
     if (oldEmail && this.emailSender.enabled) {
       this.emailSender
-        .sendEmailChangedNotice(oldEmail.from, oldEmail.to)
+        .sendEmailChangedNotice(oldEmail.from, oldEmail.to, mailLanguage(oldEmail.language, acceptLanguage))
         .catch((error) => logFailure(this.logger, 'Could not send a notice', error));
     }
   }

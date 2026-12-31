@@ -1,7 +1,11 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import './i18n';
 import App from './App';
+import { initTheme } from './utils/theme';
 import './index.css';
+
+initTheme();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

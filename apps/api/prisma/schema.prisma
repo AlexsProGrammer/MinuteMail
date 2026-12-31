@@ -21,6 +21,7 @@ model User {
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
   isActive      Boolean    @default(true)  // false: locked, cannot log in
+  language      String?    @db.VarChar(2)  // Chosen in the settings. Empty: that of the browser
 
   // Relations
   sessions             Session[]

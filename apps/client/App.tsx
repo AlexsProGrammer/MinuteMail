@@ -24,7 +24,7 @@ import { ConfigProvider } from './context/ConfigContext';
 const App: React.FC = () => {
   return (
     <ErrorBoundary>
-      <Toaster />
+      <Toaster toastOptions={{ style: { background: 'var(--surface)', color: 'var(--fg)' } }} />
       <ConfigProvider>
         <AuthProvider>
           <SocketProvider>
@@ -59,8 +59,8 @@ const App: React.FC = () => {
                     </ProtectedRoute>
                   } />
 
-                  <Route path="privacy" element={<Legal key="privacy" page="privacy" title="Privacy" />} />
-                  <Route path="imprint" element={<Legal key="imprint" page="imprint" title="Imprint" />} />
+                  <Route path="privacy" element={<Legal key="privacy" page="privacy" />} />
+                  <Route path="imprint" element={<Legal key="imprint" page="imprint" />} />
                   <Route path="verify-email" element={<VerifyEmail />} />
                   <Route path="forgot-password" element={<ForgotPassword />} />
                   <Route path="reset-password" element={<ResetPassword />} />

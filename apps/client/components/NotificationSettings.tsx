@@ -5,8 +5,10 @@ import Button from './Button';
 import { canNotify } from '../utils/desktop-notification';
 import { NotifySettings, loadNotifySettings, saveNotifySettings } from '../utils/notify-settings';
 import { playSound, unlockSound } from '../utils/sound';
+import { useTranslation } from 'react-i18next';
 
 const NotificationSettings: React.FC = () => {
+  const { t } = useTranslation();
   const [settings, setSettings] = useState(loadNotifySettings);
   const [permission, setPermission] = useState(() => (canNotify() ? Notification.permission : null));
 
@@ -30,29 +32,28 @@ const NotificationSettings: React.FC = () => {
       <CardHeader>
         <CardTitle className="flex items-center">
           <Bell className="mr-2 h-5 w-5 shrink-0" aria-hidden />
-          Notifications
+          {t('notify.title')}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3 text-sm text-slate-600">
+      <CardContent className="space-y-3 text-sm text-fg-muted">
         <p>
-          A desktop notification for a new email while MinuteMail is in a background tab. It names the sender and
-          the subject, but never a code.
+          {t('notify.text')}
         </p>
         {permission === null ? (
-          <p>This browser cannot show notifications here.</p>
+          <p>{t('notify.unsupported')}</p>
         ) : isOn ? (
           <div className="flex flex-wrap items-center gap-3">
-            <span role="status" className="font-medium text-green-700">Notifications are on</span>
+            <span role="status" className="font-medium text-ok-fg">{t('notify.on')}</span>
             <Button variant="outline" size="sm" className="max-sm:min-h-11" onClick={() => change({ enabled: false })}>
-              Turn off
+              {t('notify.off')}
             </Button>
           </div>
         ) : (
           <>
-            <Button onClick={notifyMe}>Notify me</Button>
+            <Button onClick={notifyMe}>{t('notify.enable')}</Button>
             {permission === 'denied' && (
-              <p role="alert" className="text-red-700">
-                Notifications are blocked. Allow them for this site in the settings of your browser.
+              <p role="alert" className="text-danger-fg">
+                {t('notify.blocked')}
               </p>
             )}
           </>
@@ -70,11 +71,10 @@ const NotificationSettings: React.FC = () => {
               setTimeout(playSound, 100);
             }}
           />
-          Play a sound for new emails
+          {t('notify.sound')}
         </label>
         <p>
-          On iPhone and iPad, notifications only work if MinuteMail is added to the home screen, and only while the
-          app is still running: a closed or suspended app gets none. These settings apply to this device only.
+          {t('notify.ios')}
         </p>
       </CardContent>
     </Card>

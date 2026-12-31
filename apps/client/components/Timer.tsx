@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import dayjs from 'dayjs';
+import { useTranslation } from 'react-i18next';
 import { cn } from '../utils/cn';
 import { formatTimeRemaining } from '../utils/format';
 import { expiryLevel, now } from '../utils/time';
 
-const levelColor = { red: 'text-red-700', amber: 'text-amber-700', neutral: 'text-slate-600' };
+const levelColor = { red: 'text-danger-fg', amber: 'text-warn-fg', neutral: 'text-fg-muted' };
 
 interface TimerProps {
   expiresAt: string;
@@ -25,6 +26,7 @@ const Timer: React.FC<TimerProps> = ({
   variant = 'default',
   byLevel = false
 }) => {
+  const { t } = useTranslation();
   const calculateTimeLeft = () => {
     const difference = new Date(expiresAt).getTime() - now();
     return difference > 0 ? difference : 0;
@@ -66,7 +68,7 @@ const Timer: React.FC<TimerProps> = ({
     return (
       <span
         role="timer"
-        aria-label={`Expires at ${dayjs(expiresAt).format('MMM D, h:mm A')}`}
+        aria-label={t('timer.expiresAt', { date: dayjs(expiresAt).format(t('timer.dateTime')) })}
         className={cn(className, byLevel && levelColor[expiryLevel(timeLeft)])}
       >
         {formatTimeRemaining(timeLeft, showFull)}
@@ -76,12 +78,12 @@ const Timer: React.FC<TimerProps> = ({
 
   return (
     <div className={cn(
-      "flex items-center space-x-2 text-sm font-mono font-medium px-3 py-1.5 rounded-full bg-slate-100 text-slate-700",
-      isUrgent && "bg-red-50 text-red-700 animate-pulse",
+      "flex items-center space-x-2 text-sm font-mono font-medium px-3 py-1.5 rounded-full bg-muted text-fg-soft",
+      isUrgent && "bg-red-50 text-danger-fg animate-pulse",
       className
     )}>
       <Clock className="h-4 w-4" aria-hidden />
-      <span role="timer" aria-label={`Expires at ${dayjs(expiresAt).format('MMM D, h:mm A')}`}>{formatTimeRemaining(timeLeft, showFull)}</span>
+      <span role="timer" aria-label={t('timer.expiresAt', { date: dayjs(expiresAt).format(t('timer.dateTime')) })}>{formatTimeRemaining(timeLeft, showFull)}</span>
     </div>
   );
 };

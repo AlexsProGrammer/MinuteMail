@@ -54,7 +54,7 @@ export class AliasesService {
       ? await this.prisma.alias.findFirst({ where: { id: aliasId, userId } })
       : null;
     if (!alias || aliasState(alias, new Date(), graceMs(this.configService)) === 'deleted') {
-      throw new NotFoundException('Alias not found');
+      throw new NotFoundException({ code: 'alias_not_found' });
     }
     return alias;
   }
@@ -67,7 +67,7 @@ export class AliasesService {
   async create(user: RequestUser, { slug, duration = '1hour', note }: CreateAliasDto): Promise<AliasDto> {
     const domain = this.configService.get<string>('DOMAIN');
     if (slug && isReservedName(slug)) {
-      throw new BadRequestException('This name is reserved');
+      throw new BadRequestException({ code: 'name_reserved' });
     }
     const expiresAt = new Date(Date.now() + Math.min(DURATIONS[duration], this.maxLifetime(user)));
 
@@ -77,7 +77,7 @@ export class AliasesService {
       const address = normalizeAddress(`${slug || randomName()}@${domain}`);
       alias = await this.reserve(user.id, { address, expiresAt, note: note || null });
     }
-    if (!alias) throw new ConflictException('This name is already taken');
+    if (!alias) throw new ConflictException({ code: 'name_taken' });
 
     await this.live.aliasChanged(alias.id);
     return toAliasDto(alias, { unreadCount: 0, emailCount: 0, isFull: false }, this.configService);
@@ -98,7 +98,7 @@ export class AliasesService {
             where: { userId, expiresAt: { gt: readableSince(new Date(), graceMs(this.configService)) } },
           });
           if (count >= max) {
-            throw new ForbiddenException(`You have reached the limit of ${max} addresses. Delete one first.`);
+            throw new ForbiddenException({ code: 'alias_limit', max });
           }
           await tx.usedAddress.create({ data: { address: data.address } });
           return tx.alias.create({ data: { ...data, userId } });
@@ -208,7 +208,7 @@ export class AliasesService {
     } catch (error) {
       // Removed by the cleanup or another request in the meantime.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-        throw new NotFoundException('Alias not found');
+        throw new NotFoundException({ code: 'alias_not_found' });
       }
       throw error;
     }

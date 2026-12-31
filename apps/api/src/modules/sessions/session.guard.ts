@@ -34,6 +34,6 @@ export class SessionGuard implements CanActivate {
       context.getClass(),
     ]);
     if (isPublic) return true;
-    throw new UnauthorizedException('Please log in');
+    throw new UnauthorizedException({ code: 'login_required' });
   }
 }
