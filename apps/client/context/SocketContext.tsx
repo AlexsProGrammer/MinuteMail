@@ -11,6 +11,11 @@ interface SocketState {
 const SocketContext = createContext<SocketState>({ socket: null, connected: false });
 
 const RETRY_MS = 5000;
+/**
+ * An attempt that is closed before it is open, without an error, is only given up
+ * after this time. The library's own 20 seconds are too long to stay offline.
+ */
+const CONNECT_TIMEOUT_MS = 8000;
 
 /** One connection for the whole app, as long as somebody is logged in. */
 export const SocketProvider = ({ children }: { children: ReactNode }) => {
@@ -24,6 +29,7 @@ export const SocketProvider = ({ children }: { children: ReactNode }) => {
       // Polling is only the way out where WebSockets are blocked.
       transports: ['websocket', 'polling'],
       tryAllTransports: true,
+      timeout: CONNECT_TIMEOUT_MS,
     });
     let retry: ReturnType<typeof setTimeout> | undefined;
     // After a refusal or a disconnect by the server the library does not try again.
