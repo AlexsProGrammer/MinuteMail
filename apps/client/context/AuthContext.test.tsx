@@ -2,27 +2,12 @@ import React from 'react';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AuthProvider, useAuth } from './AuthContext';
-import api from '../api/axios';
+import api, { onUnauthorized } from '../api/axios';
 
-// Mock axios
-vi.mock('../api/axios', () => {
-  return {
-    default: {
-      get: vi.fn(),
-      post: vi.fn(),
-      create: vi.fn(() => ({
-        interceptors: {
-          request: { use: vi.fn() },
-          response: { use: vi.fn() }
-        }
-      })),
-      interceptors: {
-          request: { use: vi.fn() },
-          response: { use: vi.fn() }
-      }
-    }
-  };
-});
+vi.mock('../api/axios', () => ({
+  default: { get: vi.fn(), post: vi.fn() },
+  onUnauthorized: vi.fn(),
+}));
 
 const TestComponent = () => {
   const { user, login, logout } = useAuth();
@@ -35,80 +20,63 @@ const TestComponent = () => {
   );
 };
 
+const renderProvider = () =>
+  render(
+    <AuthProvider>
+      <TestComponent />
+    </AuthProvider>
+  );
+
+const email = () => screen.getByTestId('user-email');
+
 describe('AuthContext', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    (api.get as any).mockResolvedValue({ data: { user: null } });
   });
 
-  it('initializes with no user', () => {
-    render(
-      <AuthProvider>
-        <TestComponent />
-      </AuthProvider>
-    );
-    expect(screen.getByTestId('user-email')).toHaveTextContent('No User');
+  it('starts without a user and removes what earlier versions stored', async () => {
+    localStorage.setItem('token', 'old-token');
+    localStorage.setItem('guest_alias', '{}');
+    renderProvider();
+
+    await waitFor(() => expect(email()).toHaveTextContent('No User'));
+    expect(api.get).toHaveBeenCalledWith('/auth/me');
+    expect(localStorage.length).toBe(0);
   });
 
-  it('logs in successfully', async () => {
-    const mockUser = { id: '1', email: 'test@example.com' };
-    (api.post as any).mockResolvedValue({
-      data: { accessToken: 'fake-token', user: mockUser }
-    });
+  it('logs in without storing anything', async () => {
+    (api.post as any).mockResolvedValue({ data: { user: { id: '1', email: 'test@example.com' } } });
+    renderProvider();
 
-    render(
-      <AuthProvider>
-        <TestComponent />
-      </AuthProvider>
-    );
-
-    const loginButton = screen.getByText('Login');
-    await act(async () => {
-      loginButton.click();
-    });
+    await act(async () => (await screen.findByText('Login')).click());
 
     expect(api.post).toHaveBeenCalledWith('/auth/login', { email: 'test@example.com', password: 'password' });
-    expect(localStorage.getItem('token')).toBe('fake-token');
-    expect(screen.getByTestId('user-email')).toHaveTextContent('test@example.com');
+    expect(email()).toHaveTextContent('test@example.com');
+    expect(localStorage.length).toBe(0);
   });
 
-  it('checks auth on mount if token exists', async () => {
-    localStorage.setItem('token', 'existing-token');
-    const mockUser = { id: '2', email: 'stored@example.com' };
-    (api.get as any).mockResolvedValue({ data: mockUser });
+  it('forgets the user when the session ends', async () => {
+    (api.get as any).mockResolvedValue({ data: { user: { id: '2', email: 'stored@example.com' } } });
+    renderProvider();
+    await waitFor(() => expect(email()).toHaveTextContent('stored@example.com'));
 
-    render(
-      <AuthProvider>
-        <TestComponent />
-      </AuthProvider>
-    );
+    const handler = (onUnauthorized as any).mock.calls.at(-1)[0];
+    act(() => handler());
 
-    await waitFor(() => {
-      expect(api.get).toHaveBeenCalledWith('/settings/profile');
-      expect(screen.getByTestId('user-email')).toHaveTextContent('stored@example.com');
-    });
+    expect(email()).toHaveTextContent('No User');
   });
 
-  it('logs out successfully', async () => {
-     // Setup initial logged in state
-     localStorage.setItem('token', 'token');
-     const mockUser = { id: '1', email: 'user@example.com' };
-     (api.get as any).mockResolvedValue({ data: mockUser });
+  it('logs out on the server', async () => {
+    (api.get as any).mockResolvedValue({ data: { user: { id: '1', email: 'user@example.com' } } });
+    (api.post as any).mockResolvedValue({});
+    renderProvider();
+    await waitFor(() => expect(email()).toHaveTextContent('user@example.com'));
 
-    render(
-      <AuthProvider>
-        <TestComponent />
-      </AuthProvider>
-    );
+    await act(async () => screen.getByText('Logout').click());
 
-    await waitFor(() => expect(screen.getByTestId('user-email')).toHaveTextContent('user@example.com'));
-
-    const logoutButton = screen.getByText('Logout');
-    act(() => {
-      logoutButton.click();
-    });
-
-    expect(localStorage.getItem('token')).toBeNull();
-    expect(screen.getByTestId('user-email')).toHaveTextContent('No User');
+    expect(api.post).toHaveBeenCalledWith('/auth/logout');
+    expect(email()).toHaveTextContent('No User');
   });
 });

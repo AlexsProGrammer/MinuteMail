@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Input from '../components/Input';
 import Button from '../components/Button';
@@ -7,11 +7,13 @@ import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import { useConfig } from '../context/ConfigContext';
 import { errorMessage } from '../utils/errors';
+import { afterLogin } from '../utils/redirect';
 
 const Register: React.FC = () => {
   const { registrationOpen: isRegistrationAllowed } = useConfig();
-  const { register } = useAuth();
+  const { user, register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,13 +72,18 @@ const Register: React.FC = () => {
 
     try {
       await register(email, password, inviteToken || undefined);
-      navigate('/dashboard');
     } catch (err) {
       setError(errorMessage(err, "Registration failed. Please try again."));
     } finally {
       setIsLoading(false);
     }
   };
+
+  // Also right after a successful registration.
+  if (user) {
+    const target = afterLogin(location.state);
+    return <Navigate to={target} state={target.state} replace />;
+  }
 
   // Show closed message only if registration is disabled AND no valid invite
   if (!isRegistrationAllowed && !inviteToken) {

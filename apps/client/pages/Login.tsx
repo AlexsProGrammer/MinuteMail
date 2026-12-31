@@ -1,16 +1,18 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Input from '../components/Input';
 import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import { useConfig } from '../context/ConfigContext';
 import { errorMessage } from '../utils/errors';
+import { afterLogin } from '../utils/redirect';
 
 const Login: React.FC = () => {
   const { registrationOpen } = useConfig();
-  const { login } = useAuth();
+  const { user, login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,13 +33,18 @@ const Login: React.FC = () => {
 
     try {
       await login(email, password);
-      navigate('/dashboard');
     } catch (err) {
       setError(errorMessage(err, "Invalid email or password"));
     } finally {
       setIsLoading(false);
     }
   };
+
+  // Also right after a successful login.
+  if (user) {
+    const target = afterLogin(location.state);
+    return <Navigate to={target} state={target.state} replace />;
+  }
 
   return (
     <div className="flex items-center justify-center min-h-[60vh]">
@@ -55,7 +62,7 @@ const Login: React.FC = () => {
           {registrationOpen && (
             <div className="mt-4 text-center text-sm">
               <span className="text-slate-500">Don't have an account? </span>
-              <button onClick={() => navigate('/register')} className="text-blue-600 font-medium hover:underline">
+              <button onClick={() => navigate('/register', { state: location.state })} className="text-blue-600 font-medium hover:underline">
                 Sign Up
               </button>
             </div>

@@ -5,12 +5,6 @@ export interface User {
   emailVerified?: boolean;
 }
 
-export interface AuthResponse {
-  accessToken: string;
-  refreshToken?: string;
-  user: User;
-}
-
 export interface Alias {
   id: string;
   address: string;

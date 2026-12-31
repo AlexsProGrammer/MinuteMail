@@ -10,9 +10,14 @@ const Layout: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      return; // Reported by logout; still logged in.
+    }
+    // Replaces the redirect of a protected page, so that the next login does not return there.
+    navigate('/login', { replace: true });
   };
 
   return (

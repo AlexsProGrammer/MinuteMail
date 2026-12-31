@@ -21,34 +21,41 @@ vi.mock('react-router-dom', async () => {
   };
 });
 
+const mockUseAuth = vi.fn();
+vi.mock('../context/AuthContext', () => ({ useAuth: () => mockUseAuth() }));
+
+const renderHome = () =>
+  render(
+    <BrowserRouter>
+      <Home />
+    </BrowserRouter>
+  );
+
 describe('Home Page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    localStorage.clear();
   });
 
-  it('generates guest alias on button click', async () => {
-    const mockAlias = {
-      id: '123',
-      address: 'guest@test.com',
-      expiresAt: new Date().toISOString(),
-      isActive: true
-    };
-    (api.post as any).mockResolvedValue({ data: mockAlias });
+  it('creates an alias and opens it', async () => {
+    mockUseAuth.mockReturnValue({ user: { id: '1' } });
+    (api.post as any).mockResolvedValue({ data: { id: '123' } });
+    renderHome();
 
-    render(
-      <BrowserRouter>
-        <Home />
-      </BrowserRouter>
-    );
+    fireEvent.click(screen.getByText(/Create Temporary Email/i));
 
-    const createButton = screen.getByText(/Create Temporary Email/i);
-    fireEvent.click(createButton);
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/inbox/123'));
+    expect(api.post).toHaveBeenCalledWith('/aliases');
+  });
 
-    await waitFor(() => {
-      expect(api.post).toHaveBeenCalledWith('/aliases');
-      expect(localStorage.getItem('guest_alias')).toContain('guest@test.com');
-      expect(mockNavigate).toHaveBeenCalledWith('/inbox/123');
+  it('asks for a login first and creates nothing', () => {
+    mockUseAuth.mockReturnValue({ user: null });
+    renderHome();
+
+    fireEvent.click(screen.getByText(/Create Temporary Email/i));
+
+    expect(mockNavigate).toHaveBeenCalledWith('/login', {
+      state: { from: { pathname: '/', state: { createAlias: true } } },
     });
+    expect(api.post).not.toHaveBeenCalled();
   });
 });

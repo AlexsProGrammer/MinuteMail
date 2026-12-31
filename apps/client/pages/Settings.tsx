@@ -9,13 +9,13 @@ import toast from 'react-hot-toast';
 import { errorMessage } from '../utils/errors';
 import { UserProfile, Invite } from '../types';
 import { inviteUrl } from '../utils/invite';
-import { Settings as SettingsIcon, Key, Mail, Users, Trash2, Plus, Shield, Send } from 'lucide-react';
+import { Settings as SettingsIcon, Key, Mail, Users, Trash2, Plus, Shield, Send, LogOut } from 'lucide-react';
 
 const VERIFICATION_COOLDOWN_SECONDS = 60;
 const VERIFICATION_COOLDOWN_KEY = 'lastVerificationRequest';
 
 const Settings: React.FC = () => {
-  const { user, refreshUser } = useAuth();
+  const { user, refreshUser, logoutAll } = useAuth();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -38,6 +38,8 @@ const Settings: React.FC = () => {
   const [isSendingVerification, setIsSendingVerification] = useState(false);
   const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
   const [verificationCooldown, setVerificationCooldown] = useState(0);
+
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // Invites state (for master admin)
   const [invites, setInvites] = useState<Invite[]>([]);
@@ -161,6 +163,15 @@ const Settings: React.FC = () => {
       setEmailError(errorMessage(error, 'Failed to change email'));
     } finally {
       setIsChangingEmail(false);
+    }
+  };
+
+  const handleLogoutAll = async () => {
+    setIsLoggingOut(true);
+    try {
+      await logoutAll();
+    } catch {
+      setIsLoggingOut(false); // Reported by logoutAll.
     }
   };
 
@@ -377,6 +388,24 @@ const Settings: React.FC = () => {
               Update Email
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      {/* Sessions Card */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center">
+            <LogOut className="mr-2 h-5 w-5" />
+            Sessions
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-slate-600 text-sm mb-4">
+            Ends every login of this account, including this one.
+          </p>
+          <Button variant="outline" onClick={handleLogoutAll} isLoading={isLoggingOut}>
+            Log out on all devices
+          </Button>
         </CardContent>
       </Card>
 

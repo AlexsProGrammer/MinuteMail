@@ -28,6 +28,8 @@ const Inbox: React.FC = () => {
       setAlias(response.data);
     } catch (error) {
       console.error('Failed to fetch alias', error);
+      // The session ended: the login page brings the user back here.
+      if ((error as { response?: { status?: number } }).response?.status === 401) return;
       toast.error(errorMessage(error, 'Could not load this alias.'), { id: 'alias-load' });
       navigate('/dashboard');
     } finally {
