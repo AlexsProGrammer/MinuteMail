@@ -7,6 +7,7 @@ import { EmailSenderService } from '../email-sender/email-sender.service';
 import { RedisService } from '../redis/redis.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { check } from '../status/check';
+import { AccountService } from '../account/account.service';
 import { ListUsersDto, UpdateUserDto } from './admin.dto';
 import { LIVE_EMAIL, LIVE_EMAIL_SQL } from '../../common/emails';
 
@@ -31,7 +32,13 @@ export class AdminService {
     private tokens: AccountTokensService,
     private passwordReset: PasswordResetService,
     private emailSender: EmailSenderService,
+    private account: AccountService,
   ) {}
+
+  async deleteUser(actorId: string, id: string) {
+    if (id === actorId) throw new BadRequestException('Delete your own account in the settings');
+    await this.account.remove(id, actorId);
+  }
 
   async listUsers({ search, page, pageSize }: ListUsersDto) {
     const where: Prisma.UserWhereInput = search

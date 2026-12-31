@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { AuthenticatedRequest } from '../../common/request-user';
 import { MasterAdminGuard } from '../../guards/master-admin.guard';
 import { ListUsersDto, UpdateUserDto } from './admin.dto';
@@ -26,6 +26,12 @@ export class AdminController {
     @Body() dto: UpdateUserDto,
   ) {
     return this.admin.updateUser(req.user.id, id, dto);
+  }
+
+  @HttpCode(204)
+  @Delete('users/:id')
+  async deleteUser(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    await this.admin.deleteUser(req.user.id, id);
   }
 
   @HttpCode(204)

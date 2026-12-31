@@ -26,6 +26,7 @@ import { EmailSenderModule } from './modules/email-sender/email-sender.module';
 import { AccountTokensModule } from './modules/account-tokens/account-tokens.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AppConfigModule } from './modules/app-config/app-config.module';
+import { AccountModule } from './modules/account/account.module';
 
 @Module({
   imports: [
@@ -63,6 +64,7 @@ import { AppConfigModule } from './modules/app-config/app-config.module';
     AppConfigModule,
     AccountTokensModule,
     AdminModule,
+    AccountModule,
   ],
   controllers: [],
   providers: [
