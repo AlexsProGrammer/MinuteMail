@@ -5,7 +5,7 @@ import LoadError from '../../components/LoadError';
 import { AdminOverview } from '../../types';
 import { errorMessage } from '../../utils/errors';
 import { formatBytes } from '../../utils/format';
-import Spinner from './Spinner';
+import Spinner from '../../components/Spinner';
 
 const Overview: React.FC = () => {
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -45,7 +45,7 @@ const Overview: React.FC = () => {
       <CardContent className="pt-6">
         <dl className="divide-y">
           {rows.map(([label, value]) => (
-            <div key={label} className="flex justify-between py-2">
+            <div key={label} className="flex justify-between gap-4 py-2">
               <dt className="text-slate-600">{label}</dt>
               <dd className="font-medium">{value}</dd>
             </div>

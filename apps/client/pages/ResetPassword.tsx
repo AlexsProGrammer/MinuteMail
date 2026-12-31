@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Input from '../components/Input';
 import { useAuth } from '../context/AuthContext';
 import { errorMessage } from '../utils/errors';
-import { MIN_PASSWORD_LENGTH } from '../utils/password';
+import { MIN_PASSWORD_LENGTH, PASSWORD_RULE } from '../utils/password';
 import { useTitle } from '../hooks/useTitle';
 
 const ResetPassword: React.FC = () => {
@@ -48,7 +48,7 @@ const ResetPassword: React.FC = () => {
     <div className="flex items-center justify-center min-h-[60vh]">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-center">Set a New Password</CardTitle>
+          <CardTitle as="h1" className="text-center">Set a New Password</CardTitle>
         </CardHeader>
         <CardContent>
           {done ? (
@@ -56,7 +56,7 @@ const ResetPassword: React.FC = () => {
               <p role="status" className="text-sm text-slate-600">
                 Your password is changed. You are logged out on all devices.
               </p>
-              <Link to="/login" className="text-blue-600 font-medium hover:underline">Log in</Link>
+              <Link to="/login" className="text-blue-600 font-medium underline">Log in</Link>
             </div>
           ) : !token ? (
             <p className="text-sm text-slate-600">This link is incomplete.</p>
@@ -66,6 +66,7 @@ const ResetPassword: React.FC = () => {
                 id="password"
                 type="password"
                 label="New Password"
+                hint={PASSWORD_RULE}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -80,7 +81,7 @@ const ResetPassword: React.FC = () => {
                 onChange={(e) => setConfirmation(e.target.value)}
                 required
               />
-              {error && <div className="text-sm text-red-500 font-medium">{error}</div>}
+              {error && <div role="alert" className="text-sm text-red-700 font-medium">{error}</div>}
               <Button type="submit" className="w-full" isLoading={isLoading}>Set Password</Button>
             </form>
           )}

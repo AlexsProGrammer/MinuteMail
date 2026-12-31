@@ -11,7 +11,7 @@ import { useConfig } from '../../context/ConfigContext';
 import { AdminUser, AdminUserPage } from '../../types';
 import { errorMessage } from '../../utils/errors';
 import { formatBytes } from '../../utils/format';
-import Spinner from './Spinner';
+import Spinner from '../../components/Spinner';
 
 const PAGE_SIZE = 25;
 
@@ -121,7 +121,7 @@ const Users: React.FC = () => {
         {!mailEnabled && (
           <p className="text-sm text-slate-600">
             This server sends no email. To reset a password, run{' '}
-            <code>pnpm --filter api admin:reset-link &lt;email&gt;</code> on the server.
+            <code className="break-all">pnpm --filter api admin:reset-link &lt;email&gt;</code> on the server.
           </p>
         )}
         {error ? (
@@ -131,7 +131,7 @@ const Users: React.FC = () => {
         ) : (
           <>
             <div className="border rounded-lg overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="stacked w-full text-sm">
                 <thead className="bg-slate-50 border-b text-left text-slate-600">
                   <tr>
                     <th className="px-4 py-2 font-medium">Account</th>
@@ -156,16 +156,16 @@ const Users: React.FC = () => {
                             .join(' · ')}
                         </div>
                       </td>
-                      <td className="px-4 py-2">{user.aliasCount}</td>
-                      <td className="px-4 py-2">{user.emailCount}</td>
-                      <td className="px-4 py-2 whitespace-nowrap">{formatBytes(user.storageBytes)}</td>
+                      <td data-label="Aliases" className="px-4 py-2">{user.aliasCount}</td>
+                      <td data-label="Emails" className="px-4 py-2">{user.emailCount}</td>
+                      <td data-label="Storage" className="px-4 py-2 whitespace-nowrap">{formatBytes(user.storageBytes)}</td>
                       <td className="px-4 py-2">{actions(user)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div className="flex items-center justify-between text-sm text-slate-600">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
               <span>{data.total} accounts</span>
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="ghost" disabled={page <= 1} onClick={() => setPage(page - 1)}>

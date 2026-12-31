@@ -3,12 +3,13 @@ import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-route
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Input from '../components/Input';
 import Button from '../components/Button';
+import Spinner from '../components/Spinner';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import { useConfig } from '../context/ConfigContext';
 import { errorMessage } from '../utils/errors';
 import { afterLogin } from '../utils/redirect';
-import { MIN_PASSWORD_LENGTH } from '../utils/password';
+import { MIN_PASSWORD_LENGTH, PASSWORD_RULE } from '../utils/password';
 import { useTitle } from '../hooks/useTitle';
 
 const Register: React.FC = () => {
@@ -105,7 +106,7 @@ const Register: React.FC = () => {
       <div className="flex items-center justify-center min-h-[60vh]">
         <Card className="w-full max-w-md">
            <CardContent className="pt-6 text-center">
-             <h2 className="text-xl font-bold text-slate-800">Registration Closed</h2>
+             <h1 className="text-xl font-bold text-slate-800">Registration Closed</h1>
              <p className="text-slate-500 mt-2">New user registration is currently disabled by the administrator.</p>
              <Button variant="outline" className="mt-4" onClick={() => navigate('/')}>Return Home</Button>
            </CardContent>
@@ -120,7 +121,7 @@ const Register: React.FC = () => {
       <div className="flex items-center justify-center min-h-[60vh]">
         <Card className="w-full max-w-md">
            <CardContent className="pt-6 text-center">
-             <h2 className="text-xl font-bold text-slate-800">Invalid Invite</h2>
+             <h1 className="text-xl font-bold text-slate-800">Invalid Invite</h1>
              <p className="text-slate-500 mt-2">{error || 'This invite link is invalid or has expired.'}</p>
              <Button variant="outline" className="mt-4" onClick={() => navigate('/')}>Return Home</Button>
            </CardContent>
@@ -132,9 +133,7 @@ const Register: React.FC = () => {
   // Show loading while validating invite
   if (inviteToken && inviteValid === null) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
-      </div>
+      <Spinner label="Checking the invite" className="items-center min-h-[60vh]" />
     );
   }
 
@@ -142,9 +141,9 @@ const Register: React.FC = () => {
     <div className="flex items-center justify-center min-h-[60vh]">
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle className="text-center">Create an Account</CardTitle>
+          <CardTitle as="h1" className="text-center">Create an Account</CardTitle>
           {inviteToken && inviteValid && (
-            <p className="text-center text-sm text-green-600 mt-2">
+            <p className="text-center text-sm text-green-700 mt-2">
               ✓ You're registering with a valid invite link
             </p>
           )}
@@ -156,14 +155,15 @@ const Register: React.FC = () => {
               name="email" 
               type="email" 
               label="Email Address" 
+              autoComplete="username"
               placeholder="you@example.com"
               defaultValue={inviteEmail || ''}
               readOnly={!!inviteEmail}
               className={inviteEmail ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : undefined}
             />
-            <Input id="password" name="password" type="password" label="Password" placeholder="••••••••" />
-            <Input id="confirm-password" name="confirm-password" type="password" label="Confirm Password" placeholder="••••••••" />
-            {error && <div className="text-sm text-red-500 font-medium">{error}</div>}
+            <Input id="password" name="password" type="password" label="Password" placeholder="••••••••" autoComplete="new-password" hint={PASSWORD_RULE} />
+            <Input id="confirm-password" name="confirm-password" type="password" label="Confirm Password" placeholder="••••••••" autoComplete="new-password" />
+            {error && <div role="alert" className="text-sm text-red-700 font-medium">{error}</div>}
             <Button type="submit" className="w-full" isLoading={isLoading}>Sign Up</Button>
           </form>
         </CardContent>

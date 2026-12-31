@@ -7,7 +7,7 @@ import { useTitle } from '../hooks/useTitle';
 
 const styles =
   '[&_h1]:text-3xl [&_h1]:font-bold [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:mt-6 ' +
-  '[&_p]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_a]:underline [&_a]:text-blue-600';
+  'break-words [&_pre]:whitespace-pre-wrap [&_p]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_a]:underline [&_a]:text-blue-700';
 
 /** A legal text of the operator. Readable without a login. */
 const Legal: React.FC<{ page: 'privacy' | 'imprint'; title: string }> = ({ page, title }) => {
