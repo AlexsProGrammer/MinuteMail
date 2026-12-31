@@ -41,6 +41,9 @@ function readLimited(stream: Readable, maxBytes: number, onFlood: () => void) {
 @Injectable()
 export class SmtpService implements OnModuleInit, OnModuleDestroy {
   private server: SMTPServer;
+  /** Open connections per address, and which sessions are counted in it. */
+  private readonly openByAddress = new Map<string, number>();
+  private readonly counted = new Set<string>();
   private readonly logger = new Logger(SmtpService.name);
 
   constructor(
@@ -67,22 +70,44 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     const maxBytes = this.limit('MAIL_MAX_BYTES');
+    const maxPerAddress = this.limit('MAIL_MAX_CLIENTS_PER_IP');
+    const maxRecipients = this.limit('MAIL_MAX_RECIPIENTS');
 
     this.server = new SMTPServer({
       authOptional: true,
       banner: '10-Min Mail Service',
       // Senders that announce a larger size are refused before they send it.
       size: maxBytes,
+      maxClients: this.limit('MAIL_MAX_CLIENTS'), // the surplus gets 421
+      socketTimeout: 60_000, // ms a silent connection is kept
       closeTimeout: 5000, // ms open connections get to finish on shutdown
       disabledCommands: ['AUTH'],
 
       onConnect: (session, cb) => {
-        this.logger.log(`New SMTP connection from ${session.remoteAddress}`);
+        const open = this.openByAddress.get(session.remoteAddress) ?? 0;
+        if (open >= maxPerAddress) {
+          return cb(smtpError(421, 'Too many connections from your address'));
+        }
+        this.openByAddress.set(session.remoteAddress, open + 1);
+        this.counted.add(session.id);
+        this.logger.log('New SMTP connection');
         cb();
+      },
+
+      // Also called for connections that were refused and never counted.
+      onClose: (session) => {
+        if (!this.counted.delete(session.id)) return;
+        const open = this.openByAddress.get(session.remoteAddress) - 1;
+        if (open > 0) this.openByAddress.set(session.remoteAddress, open);
+        else this.openByAddress.delete(session.remoteAddress);
       },
 
       onRcptTo: async (address, session, cb) => {
         const recipientEmail = address.address;
+
+        if (session.envelope.rcptTo.length >= maxRecipients) {
+          return cb(smtpError(452, 'Too many recipients'));
+        }
 
         try {
           const alias = await this.prisma.alias.findUnique({

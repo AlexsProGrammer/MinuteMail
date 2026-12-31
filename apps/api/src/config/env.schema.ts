@@ -7,6 +7,9 @@ const port = (fallback: number) => Joi.number().port().empty('').default(fallbac
 // Limits of the mail server, and the values they have if not set.
 export const MAIL_DEFAULTS = {
   MAIL_MAX_BYTES: 10 * 1024 * 1024,
+  MAIL_MAX_CLIENTS: 50,
+  MAIL_MAX_CLIENTS_PER_IP: 10,
+  MAIL_MAX_RECIPIENTS: 20,
 };
 
 const limit = (key: keyof typeof MAIL_DEFAULTS) =>
@@ -25,6 +28,9 @@ export const envSchema = Joi.object({
   PORT: port(3010),
   SMTP_PORT: port(2525),
   MAIL_MAX_BYTES: limit('MAIL_MAX_BYTES'),
+  MAIL_MAX_CLIENTS: limit('MAIL_MAX_CLIENTS'),
+  MAIL_MAX_CLIENTS_PER_IP: limit('MAIL_MAX_CLIENTS_PER_IP'),
+  MAIL_MAX_RECIPIENTS: limit('MAIL_MAX_RECIPIENTS'),
   SMTP_HOST: optional(),
   SMTP_MAIL_PORT: Joi.number().port().empty(''),
   SMTP_USER: optional(),
