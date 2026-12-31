@@ -123,8 +123,17 @@ model Email {
   aliasId   String
   alias     Alias     @relation(fields: [aliasId], references: [id], onDelete: Cascade)
 
+  source    EmailSource?
+
   @@index([aliasId])
   @@index([receivedAt])
+}
+
+// The email as it arrived. A table of its own, so that lists never load it by accident.
+model EmailSource {
+  emailId String @id
+  email   Email  @relation(fields: [emailId], references: [id], onDelete: Cascade)
+  raw     Bytes
 }
 
 // Track used alias addresses for custom naming uniqueness

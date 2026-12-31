@@ -3,6 +3,23 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { Alias, Email } from '@prisma/client';
 import { AliasesService } from '../aliases/aliases.service';
 
+/** For emails received before the original was stored. */
+function rebuildEml(email: Email & { alias: Alias }): Buffer {
+  // A line break in a value would start a header of the sender's choosing.
+  const value = (text: string) => text.replace(/[\r\n]+/g, ' ');
+  const headers = [
+    `From: ${value(email.sender)}`,
+    `To: ${value(email.alias.address)}`,
+    `Subject: ${value(email.subject || '(no subject)')}`,
+    `Date: ${email.receivedAt.toUTCString()}`,
+    'MIME-Version: 1.0',
+    `Content-Type: ${email.bodyHtml ? 'text/html' : 'text/plain'}; charset=utf-8`,
+    'Content-Transfer-Encoding: 8bit',
+  ].join('\r\n');
+
+  return Buffer.from(`${headers}\r\n\r\n${email.bodyHtml || email.bodyText || ''}`);
+}
+
 @Injectable()
 export class EmailsService {
   constructor(
@@ -62,29 +79,18 @@ export class EmailsService {
     });
   }
 
-  async generateEmlContent(id: string, userId: string): Promise<{ filename: string; content: string }> {
-    const email = await this.findOne(id, userId);
-    
-    // Generate RFC 822 compliant .eml format
-    const headers = [
-      `From: ${email.sender}`,
-      `To: ${email.alias.address}`,
-      `Subject: ${email.subject || '(no subject)'}`,
-      `Date: ${new Date(email.receivedAt).toUTCString()}`,
-      `Content-Type: text/html; charset=utf-8`,
-      `MIME-Version: 1.0`,
-    ].join('\r\n');
+  /** The email as it arrived, or one rebuilt from its parts if that was not kept. */
+  async getEml(id: string, userId: string): Promise<{ filename: string; content: Buffer }> {
+    // Not findOne(): downloading an email does not mark it as read.
+    const email = await this.getOwned(id, userId);
+    const source = await this.prisma.emailSource.findUnique({ where: { emailId: id } });
 
-    const body = email.bodyHtml || email.bodyText || '';
-    const emlContent = `${headers}\r\n\r\n${body}`;
-    
-    // Generate filename from subject
     const safeSubject = (email.subject || 'email')
       .replace(/[^a-zA-Z0-9]/g, '_')
       .substring(0, 50);
     const filename = `${safeSubject}_${Date.now()}.eml`;
 
-    return { filename, content: emlContent };
+    return { filename, content: source ? source.raw : rebuildEml(email) };
   }
 
   async delete(id: string, userId: string) {

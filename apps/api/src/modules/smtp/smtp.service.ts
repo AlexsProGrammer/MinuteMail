@@ -40,6 +40,9 @@ function readLimited(stream: Readable, maxBytes: number, onFlood: () => void) {
   });
 }
 
+// Postgres rejects NUL characters in text, and the sender would retry for days.
+const withoutNul = (text: string) => text.replace(/\0/g, '');
+
 @Injectable()
 export class SmtpService implements OnModuleInit, OnModuleDestroy {
   private server: SMTPServer;
@@ -80,11 +83,12 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
       return tx.email.create({
         data: {
           aliasId: alias.id,
-          sender: parsed.from?.text || 'unknown',
-          subject: parsed.subject || '(No Subject)',
-          bodyText: parsed.text || '',
-          bodyHtml: parsed.html || '',
+          sender: withoutNul(parsed.from?.text || 'unknown'),
+          subject: withoutNul(parsed.subject || '(No Subject)'),
+          bodyText: withoutNul(parsed.text || ''),
+          bodyHtml: withoutNul(parsed.html || ''),
           sizeBytes: raw.length,
+          source: { create: { raw } },
         },
       });
     });
