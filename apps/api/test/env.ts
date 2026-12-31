@@ -35,4 +35,8 @@ Object.assign(process.env, {
   MAIL_TLS_CERT: '',
   MAIL_TLS_KEY: '',
   LOG_LEVEL: '',
+  CLEANUP_ENABLED: 'true',
+  ALIAS_GRACE_HOURS: '',
+  // A privacy page, but no imprint.
+  LEGAL_DIR: `${__dirname}/legal`,
 });

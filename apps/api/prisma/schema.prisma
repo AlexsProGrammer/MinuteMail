@@ -53,7 +53,7 @@ model InviteToken {
   usedByUserId String?
   // Sent to "email" by the server, so that using it proves access to the mailbox.
   emailSent Boolean   @default(false)
-  createdBy String    // Master admin user ID
+  createdBy String?   // Master admin user ID, empty once that account is deleted
   createdAt DateTime  @default(now())
 
   @@index([token])
@@ -91,7 +91,6 @@ model Alias {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   expiresAt DateTime
-  isActive  Boolean    @default(true)
   isPaused  Boolean    @default(false)  // Drop incoming emails when true
 
   // Owner

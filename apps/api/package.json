@@ -24,6 +24,7 @@
     "dev:seed": "tsx prisma/seed.ts",
     "admin:promote": "tsx prisma/admin-promote.ts",
     "admin:reset-link": "tsx prisma/admin-reset-link.ts",
+    "cleanup:preview": "tsx prisma/cleanup-preview.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

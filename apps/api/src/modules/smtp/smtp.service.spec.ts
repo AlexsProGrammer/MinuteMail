@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { AddressInfo, createServer } from 'net';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { isOpen, owner } from '../../common/alias-state';
 import { SmtpService } from './smtp.service';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -21,7 +22,7 @@ const freePort = () =>
 describe('SmtpService', () => {
   let service: SmtpService;
   let port: number;
-  let aliases: { id: string; address: string; isActive: boolean; expiresAt: Date }[];
+  let aliases: { id: string; address: string; expiresAt: Date }[];
   let saved: string[];
   let expireAfterRcpt: string | null;
   let lockAfterRcpt: string | null;
@@ -32,7 +33,7 @@ describe('SmtpService', () => {
       findUnique: async ({ where }: any) => {
         const found = aliases.find((a) => a.address === where.address);
         if (!found) return null;
-        const snapshot = { ...found, user: { isActive: !locked.has(found.address) } };
+        const snapshot = { ...found, user: owner(!locked.has(found.address)) };
         if (found.address === lockAfterRcpt) locked.add(found.address);
         if (found.address === expireAfterRcpt) found.expiresAt = new Date(Date.now() - 1000);
         return snapshot;
@@ -41,8 +42,7 @@ describe('SmtpService', () => {
         aliases.filter(
           (a) =>
             where.address.in.includes(a.address) &&
-            a.isActive === where.isActive &&
-            locked.has(a.address) !== where.user.isActive &&
+            locked.has(a.address) !== isOpen(where.user) &&
             a.expiresAt > where.expiresAt.gt,
         ),
     },
@@ -87,8 +87,8 @@ describe('SmtpService', () => {
   beforeEach(() => {
     const expiresAt = new Date(Date.now() + 60_000);
     aliases = [
-      { id: 'a', address: 'a@mail.test', isActive: true, expiresAt },
-      { id: 'b', address: 'b@mail.test', isActive: true, expiresAt },
+      { id: 'a', address: 'a@mail.test', expiresAt },
+      { id: 'b', address: 'b@mail.test', expiresAt },
     ];
     saved = [];
     expireAfterRcpt = null;
