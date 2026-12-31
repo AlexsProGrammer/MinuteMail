@@ -241,6 +241,8 @@ const Inbox: React.FC = () => {
         {/* Email viewer */}
         <Card className="lg:col-span-2 overflow-hidden">
           <EmailViewer
+            // Permissions for links and images end with the email.
+            key={selectedEmail?.id}
             email={selectedEmail}
             onMarkRead={handleMarkRead}
             onDelete={handleDeleteSingle}
