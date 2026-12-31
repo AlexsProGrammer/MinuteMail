@@ -19,17 +19,37 @@ test('create an address, receive a mail, read and delete it', async ({ page, req
   const headers = { Origin: baseURL!, 'X-Forwarded-For': `203.0.${Date.now() % 250}.${Math.ceil(Math.random() * 250)}` };
   expect((await request.post('/api/auth/register', { data: user, headers })).ok()).toBe(true);
 
-  // The home page asks for a login, and creates the address after it
+  // The home page leads on; who is logged in goes to the dashboard
   await page.goto('/');
-  await page.getByRole('button', { name: 'Create Temporary Email' }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await expect(page.getByRole('heading', { name: 'Create an Account' })).toBeVisible();
+  await page.goto('/#/login');
   await page.getByLabel('Email Address').fill(user.email);
   await page.getByLabel('Password').fill(user.password);
   await page.getByRole('button', { name: 'Sign In' }).click();
-  await expect(page.getByRole('heading', { name: /@test\.local/ })).toBeVisible();
-  const inboxUrl = page.url();
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+  await page.goto('/');
+  await expect(page).toHaveURL(/dashboard/);
+  await expect(page).toHaveTitle('Dashboard · MinuteMail');
 
   // No token is readable by scripts
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage, cookie: document.cookie }))).toBe('{"cookie":""}');
+
+  // Two clicks from the dashboard: the address is in the clipboard, and its inbox is open
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const createAddress = async () => {
+    await page.getByRole('button', { name: 'New Alias' }).click();
+    await page.getByRole('button', { name: 'Generate Random Alias' }).click();
+    const heading = page.getByRole('heading', { name: /@test\.local/ });
+    await expect(heading).toBeVisible();
+    await expect(page.getByText('Copied', { exact: true }).first()).toBeVisible();
+    const address = (await heading.innerText()).trim();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+    await expect(page).toHaveTitle(`${address.split('@')[0]} · MinuteMail`);
+    return address;
+  };
+  await createAddress();
+  const inboxUrl = page.url();
 
   // An inbox link opened while logged out leads there after the login
   await page.getByRole('button', { name: 'Logout' }).click();
@@ -46,12 +66,7 @@ test('create an address, receive a mail, read and delete it', async ({ page, req
   await expect(page.getByRole('button', { name: /@test\.local/ })).toHaveCount(0);
 
   // Create an alias
-  await page.getByRole('button', { name: 'New Alias' }).click();
-  await page.getByRole('button', { name: 'Generate Random Alias' }).click();
-  const aliasButton = page.getByRole('button', { name: /@test\.local/ });
-  const address = (await aliasButton.innerText()).trim();
-  await aliasButton.click();
-  await expect(page.getByRole('heading', { name: address })).toBeVisible();
+  const address = await createAddress();
 
   // Receive an email over SMTP
   const mailer = nodemailer.createTransport({ host: '127.0.0.1', port: Number(process.env.SMTP_PORT), ignoreTLS: true });
@@ -78,10 +93,17 @@ test('create an address, receive a mail, read and delete it', async ({ page, req
   );
   expect(download.ok()).toBe(true);
 
+  // A note written in the inbox shows on the dashboard
+  await page.getByTitle('Add note').click();
+  await page.getByLabel('Note').fill('For the shop');
+  await page.getByLabel('Note').press('Enter');
+  await expect(page.getByTitle('Edit note')).toHaveText('For the shop');
+
   // Delete the email, then the alias
   await page.getByTitle('Delete email').click();
   await expect(page.getByText('Browser test mail')).toHaveCount(0);
   await page.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page.getByRole('row').filter({ hasText: address })).toContainText('For the shop');
   await page.getByTitle('Delete', { exact: true }).click();
   await page.getByRole('button', { name: 'Delete Forever' }).click();
   await expect(page.getByText(address)).toHaveCount(0);
