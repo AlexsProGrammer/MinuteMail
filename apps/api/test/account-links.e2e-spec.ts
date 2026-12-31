@@ -2,7 +2,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { catchMail } from './mail';
-import { call, createApp, createUser, TestUser } from './setup';
+import { call, createApp, createUser, login, PASSWORD, TestUser } from './setup';
 
 describe('Links sent by email (E2E)', () => {
   let app: NestExpressApplication;
@@ -101,5 +101,72 @@ describe('Links sent by email (E2E)', () => {
     const user = await createUser(app);
     const results = await Promise.all(Array.from({ length: 5 }, () => sendVerification(user)));
     expect(results.map((r) => r.status).sort()).toEqual([202, 429, 429, 429, 429]);
+  });
+
+  const changeEmail = (user: TestUser, newEmail: string, password = PASSWORD) =>
+    call(app, 'post', '/api/settings/email', user).send({ newEmail, password });
+  const profile = async (user: TestUser) =>
+    (await call(app, 'get', '/api/settings/profile', user).expect(200)).body;
+  const newAddress = () => `new_${Date.now()}_${Math.random().toString(16).slice(2)}@example.com`;
+
+  it('changes the address only once the link is opened, and tells the old one', async () => {
+    const user = await createUser(app);
+    const address = newAddress();
+    await changeEmail(user, address, 'wrong-password').expect(403);
+    await changeEmail(user, address.toUpperCase()).expect(202);
+    expect(await profile(user)).toMatchObject({ email: user.email, pendingEmail: address });
+
+    await verify(await mail.token(address)).expect(204);
+
+    expect(await profile(user)).toMatchObject({ email: address, emailVerified: true, pendingEmail: null });
+    await login(app, address);
+    for (let i = 0; i < 100 && mail.to(user.email).length === 0; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    expect(mail.to(user.email)).toMatchObject([{ subject: 'Your email address was changed' }]);
+  });
+
+  it('cancels a pending change', async () => {
+    const user = await createUser(app);
+    const address = newAddress();
+    await changeEmail(user, address).expect(202);
+    const token = await mail.token(address);
+
+    await call(app, 'delete', '/api/settings/email', user).expect(204);
+
+    expect(await profile(user)).toMatchObject({ pendingEmail: null });
+    await verify(token).expect(400);
+  });
+
+  it('refuses an address that was taken in the meantime', async () => {
+    const user = await createUser(app);
+    const address = newAddress();
+    await changeEmail(user, address).expect(202);
+    const token = await mail.token(address);
+    await prisma.user.create({ data: { email: address, password: 'x' } });
+
+    await verify(token).expect(400);
+    expect(await profile(user)).toMatchObject({ email: user.email });
+  });
+
+  it('does not send more emails than allowed when the address is changed repeatedly', async () => {
+    const user = await createUser(app);
+    const addresses = Array.from({ length: 7 }, newAddress);
+    const statuses: number[] = [];
+    for (const address of addresses) {
+      statuses.push((await changeEmail(user, address)).status);
+      // Cancelling does not reset the limit.
+      await call(app, 'delete', '/api/settings/email', user).expect(204);
+      await later(user);
+    }
+    expect(statuses).toEqual([202, 202, 202, 202, 202, 429, 429]);
+    expect(addresses.flatMap((address) => mail.to(address))).toHaveLength(5);
+  });
+
+  it('limits the emails to one address across accounts', async () => {
+    const target = newAddress();
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) statuses.push((await changeEmail(await createUser(app), target)).status);
+    expect(statuses).toEqual([202, 202, 202, 202, 202, 429]);
   });
 });

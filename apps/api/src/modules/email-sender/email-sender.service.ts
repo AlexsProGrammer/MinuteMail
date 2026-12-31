@@ -2,6 +2,9 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
 @Injectable()
 export class EmailSenderService {
   private readonly logger = new Logger(EmailSenderService.name);
@@ -25,6 +28,32 @@ export class EmailSenderService {
   /** Whether outgoing mail is configured. */
   get enabled(): boolean {
     return !!this.configService.get<string>('SMTP_HOST');
+  }
+
+  async sendEmailChangeEmail(to: string, token: string): Promise<void> {
+    const url = `${this.configService.get<string>('CLIENT_URL')}/#/verify-email?token=${token}`;
+    await this.transporter.sendMail({
+      from: this.configService.get<string>('SMTP_FROM') || 'noreply@example.com',
+      to,
+      subject: 'Confirm your new email address',
+      html: `
+        <p>Click the link below to use this address for your MinuteMail account:</p>
+        <a href="${url}">${url}</a>
+        <p>This link will expire in 24 hours. If you did not ask for this, ignore this email.</p>
+      `,
+    });
+  }
+
+  async sendEmailChangedNotice(to: string, newEmail: string): Promise<void> {
+    await this.transporter.sendMail({
+      from: this.configService.get<string>('SMTP_FROM') || 'noreply@example.com',
+      to,
+      subject: 'Your email address was changed',
+      html: `
+        <p>The address of your MinuteMail account was changed to ${escapeHtml(newEmail)}.</p>
+        <p>If that was not you, contact the administrator of the service.</p>
+      `,
+    });
   }
 
   assertEnabled() {

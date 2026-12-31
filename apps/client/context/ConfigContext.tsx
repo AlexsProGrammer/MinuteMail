@@ -6,9 +6,11 @@ import Button from '../components/Button';
 export interface AppConfig {
   mailDomain: string;
   registrationOpen: boolean;
+  /** Whether the server can send email. */
+  mailEnabled: boolean;
 }
 
-const ConfigContext = createContext<AppConfig>({ mailDomain: '', registrationOpen: false });
+const ConfigContext = createContext<AppConfig>({ mailDomain: '', registrationOpen: false, mailEnabled: false });
 
 export const ConfigProvider = ({ children }: { children: ReactNode }) => {
   const [config, setConfig] = useState<AppConfig | null>(null);

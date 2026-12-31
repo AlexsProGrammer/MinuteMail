@@ -43,6 +43,7 @@ export interface UserProfile {
   isMasterAdmin: boolean;
   emailVerified: boolean;
   createdAt: string;
+  pendingEmail: string | null;
 }
 
 export type ExtendDuration = '10min' | '1hour' | '1day' | '1week' | '1month';

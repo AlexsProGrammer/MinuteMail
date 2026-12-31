@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useConfig } from '../context/ConfigContext';
+import Input from '../components/Input';
 import api from '../api/axios';
 import { Card, CardHeader, CardTitle, CardContent } from '../components/Card';
 import Button from '../components/Button';
@@ -13,7 +15,8 @@ import { MIN_PASSWORD_LENGTH } from '../utils/password';
 import { Settings as SettingsIcon, Key, Mail, Users, Trash2, Plus, Shield, Send, LogOut } from 'lucide-react';
 
 const Settings: React.FC = () => {
-  const { user, refreshUser, logoutAll } = useAuth();
+  const { user, logoutAll } = useAuth();
+  const { mailEnabled } = useConfig();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -31,6 +34,8 @@ const Settings: React.FC = () => {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [emailSuccess, setEmailSuccess] = useState(false);
   const [isChangingEmail, setIsChangingEmail] = useState(false);
+  const [emailPassword, setEmailPassword] = useState('');
+  const [emailCooldown, setEmailCooldown] = useState(0);
 
   // Email verification state
   const [isSendingVerification, setIsSendingVerification] = useState(false);
@@ -60,6 +65,12 @@ const Settings: React.FC = () => {
     const timeout = setTimeout(() => setVerificationCooldown((seconds) => seconds - 1), 1000);
     return () => clearTimeout(timeout);
   }, [verificationCooldown]);
+
+  useEffect(() => {
+    if (emailCooldown <= 0) return;
+    const timeout = setTimeout(() => setEmailCooldown((seconds) => seconds - 1), 1000);
+    return () => clearTimeout(timeout);
+  }, [emailCooldown]);
 
   const fetchProfile = async () => {
     try {
@@ -133,26 +144,47 @@ const Settings: React.FC = () => {
     }
   };
 
-  const handleEmailChange = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const sendEmailChange = async (address: string) => {
     setEmailError(null);
     setEmailSuccess(false);
-
-    if (!newEmail) {
-      setEmailError('Please enter a new email');
-      return;
-    }
-
     setIsChangingEmail(true);
     try {
-      await api.patch('/settings/email', { newEmail });
+      const response = await api.post<{ retryAfter: number }>('/settings/email', {
+        newEmail: address,
+        password: emailPassword,
+      });
+      setEmailCooldown(response.data.retryAfter);
       setEmailSuccess(true);
       setNewEmail('');
-      await refreshUser();
+      setEmailPassword('');
+      await fetchProfile();
     } catch (error) {
+      setEmailCooldown(retryAfter(error));
       setEmailError(errorMessage(error, 'Failed to change email'));
     } finally {
       setIsChangingEmail(false);
+    }
+  };
+
+  const handleEmailChange = (e: React.FormEvent) => {
+    e.preventDefault();
+    // Without a new address, the pending one is sent again.
+    const address = newEmail || profile?.pendingEmail;
+    if (!address) {
+      setEmailError('Please enter a new email');
+      return;
+    }
+    sendEmailChange(address);
+  };
+
+  const handleCancelEmailChange = async () => {
+    setEmailError(null);
+    setEmailSuccess(false);
+    try {
+      await api.delete('/settings/email');
+      await fetchProfile();
+    } catch (error) {
+      setEmailError(errorMessage(error, 'Could not cancel the change'));
     }
   };
 
@@ -252,7 +284,7 @@ const Settings: React.FC = () => {
                 <span className={`font-medium ${profile?.emailVerified ? 'text-green-600' : 'text-amber-600'}`}>
                   {profile?.emailVerified ? 'Verified' : 'Not Verified'}
                 </span>
-                {!profile?.emailVerified && (
+                {!profile?.emailVerified && mailEnabled && (
                   <Button
                     size="sm"
                     variant="outline"
@@ -354,30 +386,58 @@ const Settings: React.FC = () => {
           </CardTitle>
         </CardHeader>
         <CardContent>
+          {!mailEnabled ? (
+            <p className="text-slate-600 text-sm">
+              The address cannot be changed, because this server sends no email to confirm a new one.
+            </p>
+          ) : (
           <form onSubmit={handleEmailChange} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                New Email Address
-              </label>
-              <input
-                type="email"
-                value={newEmail}
-                onChange={(e) => setNewEmail(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="newemail@example.com"
-                required
-              />
-            </div>
+            {profile?.pendingEmail && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg space-y-2">
+                <p className="text-sm text-amber-800">
+                  Waiting for confirmation of <strong>{profile.pendingEmail}</strong>. To send the link
+                  again, enter your password and choose "Send again".
+                </p>
+                <Button type="button" size="sm" variant="outline" onClick={handleCancelEmailChange}>
+                  Cancel
+                </Button>
+              </div>
+            )}
+            <Input
+              id="new-email"
+              type="email"
+              label="New Email Address"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              placeholder="newemail@example.com"
+              required={!profile?.pendingEmail}
+            />
+            <Input
+              id="email-password"
+              type="password"
+              label="Password to confirm"
+              autoComplete="current-password"
+              value={emailPassword}
+              onChange={(e) => setEmailPassword(e.target.value)}
+              required
+            />
             {emailError && (
               <p className="text-red-600 text-sm">{emailError}</p>
             )}
             {emailSuccess && (
-              <p className="text-green-600 text-sm">Email updated successfully!</p>
+              <p className="text-green-600 text-sm">
+                We sent a link to the new address. Your current address stays until you open it.
+              </p>
             )}
-            <Button type="submit" isLoading={isChangingEmail}>
-              Update Email
+            <Button type="submit" isLoading={isChangingEmail} disabled={emailCooldown > 0}>
+              {emailCooldown > 0
+                ? `Wait ${emailCooldown}s`
+                : profile?.pendingEmail && !newEmail
+                  ? 'Send again'
+                  : 'Change Email'}
             </Button>
           </form>
+          )}
         </CardContent>
       </Card>
 
