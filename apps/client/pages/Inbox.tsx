@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import Button from '../components/Button';
 import { Card } from '../components/Card';
 import InboxToolbar from '../components/InboxToolbar';
 import EmailList from '../components/EmailList';
+import InboxSearch from '../components/InboxSearch';
+import { EmailFilters, filterParams, isFiltering, readFilters } from '../utils/search';
 import EmailViewer from '../components/EmailViewer';
 import Modal from '../components/Modal';
 import Spinner from '../components/Spinner';
@@ -32,12 +34,16 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
   const navigate = useNavigate();
   const location = useLocation();
   const listUrl = `/inbox/${aliasId}`;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filters = readFilters(searchParams);
+  // A new entry of the history, so that "back" returns to what was shown before.
+  const changeFilters = (next: EmailFilters) => setSearchParams(filterParams(next));
   const fromList = !!(location.state as { fromList?: boolean } | null)?.fromList;
   /** Back in the history if the list is there, so that "back" never returns to the email. */
   const showList = () => {
     if (!emailId) return;
     if (fromList) navigate(-1);
-    else navigate(listUrl, { replace: true });
+    else navigate({ pathname: listUrl, search: location.search }, { replace: true });
   };
   // A new email with a code can be copied from the notification.
   const announceCode = (email: Email) => {
@@ -59,7 +65,7 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
       { id: `code-${email.id}`, duration: CODE_TOAST_MS },
     );
   };
-  const inbox = useInbox(aliasId, emailId, showList, announceCode);
+  const inbox = useInbox(aliasId, emailId, showList, announceCode, filters);
   const { connected } = useSocket();
   const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -69,7 +75,10 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
   const { alias, open } = inbox;
   const showEmail = (id: string) =>
     // From one email to the next, the history does not grow.
-    navigate(`${listUrl}/${id}`, { replace: !!emailId, state: { fromList: emailId ? fromList : true } });
+    navigate(
+      { pathname: `${listUrl}/${id}`, search: location.search },
+      { replace: !!emailId, state: { fromList: emailId ? fromList : true } },
+    );
 
   // Where only one of both is shown, the focus moves along with the view.
   const shown = useRef(emailId);
@@ -221,7 +230,10 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
             emailId && 'max-lg:invisible',
           )}
         >
+          <InboxSearch filters={filters} onChange={changeFilters} />
+          <div className="flex-1 min-h-0">
           <EmailList
+            isFiltered={isFiltering(filters)}
             emails={inbox.emails}
             selectedIds={inbox.selectedIds}
             freshIds={inbox.freshIds}
@@ -238,6 +250,7 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
             isLoadingMore={inbox.isLoadingMore}
             onLoadMore={inbox.loadMore}
           />
+          </div>
         </Card>
 
         {/* Email viewer */}

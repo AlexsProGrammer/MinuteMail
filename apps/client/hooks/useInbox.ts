@@ -5,6 +5,7 @@ import { Alias, Email, EmailPage, ExtendDuration } from '../types';
 import { errorMessage } from '../utils/errors';
 import { senderName } from '../utils/sender';
 import { applyFirstPage, EmailListState, mergeById } from '../utils/inbox';
+import { EmailFilters, filterParams, isFiltering } from '../utils/search';
 import { useAliasRoom } from './useAliasRoom';
 import { useLiveFallback } from './useLiveFallback';
 
@@ -32,6 +33,7 @@ export function useInbox(
   emailId?: string,
   onGone: () => void = () => {},
   onNewEmail: (email: Email) => void = () => {},
+  filters: EmailFilters = { q: '', unread: false, hasAttachments: false },
 ) {
   const [alias, setAlias] = useState<Alias | null>(null);
   const [isMissing, setIsMissing] = useState(false);
@@ -62,6 +64,15 @@ export function useInbox(
   /** Deleted here or elsewhere: kept for undoing, and to ignore older answers. */
   const removed = useRef(new Map<string, Email | undefined>());
   const lastLoad = useRef(0);
+  const filtered = isFiltering(filters);
+  const filterKey = new URLSearchParams(filterParams(filters)).toString();
+  /** The search of the latest render. Late callers, such as "Undo", must not bring back an older one. */
+  const wanted = useRef(filterKey);
+  /** The search that the list belongs to. */
+  const listed = useRef(filterKey);
+  useEffect(() => {
+    wanted.current = filterKey;
+  }, [filterKey]);
 
   const closeEmail = useCallback(() => {
     request.current?.abort();
@@ -112,18 +123,33 @@ export function useInbox(
   /** Loads the newest page and brings the list up to date with it. */
   const loadEmails = useCallback(async () => {
     const load = ++lastLoad.current;
+    const search = wanted.current;
+    // Another search: nothing of the old list belongs to it.
+    if (listed.current !== search) {
+      listed.current = search;
+      updateList(() => ({ items: [], nextCursor: null }));
+      setSelectedIds(new Set());
+      setHasLoaded(false);
+    }
     const known = new Set(listRef.current.items.map((email) => email.id));
     setIsLoading(true);
     try {
-      const { data } = await api.get<EmailPage>(`/aliases/${aliasId}/emails`);
+      const { data } = await api.get<EmailPage>(`/aliases/${aliasId}/emails`, {
+        params: Object.fromEntries(new URLSearchParams(search)),
+      });
       if (load !== lastLoad.current) return; // A later request is on its way.
       const page = { ...data, items: data.items.filter((email) => !removed.current.has(email.id)) };
       updateList((current) => applyFirstPage(current, page, known));
       const left = new Set(listRef.current.items.map((email) => email.id));
       const dropped = [...known].filter((id) => !left.has(id));
-      if (dropped.length) removeEmails(dropped);
-      // Deleted elsewhere while there was no connection, not by undoable events.
-      dropped.forEach((id) => removed.current.delete(id));
+      if (search) {
+        // They may only have stopped matching, as an email does that was read. The open one stays.
+        setSelectedIds((current) => new Set([...current].filter((id) => left.has(id))));
+      } else {
+        if (dropped.length) removeEmails(dropped);
+        // Deleted elsewhere while there was no connection, not by undoable events.
+        dropped.forEach((id) => removed.current.delete(id));
+      }
       setUnreadCount(data.unreadCount);
       setHasLoaded(true);
       setError(null);
@@ -139,7 +165,8 @@ export function useInbox(
     loadEmails();
   }, [loadAlias, loadEmails]);
 
-  useEffect(reload, [reload]);
+  // Also for another search.
+  useEffect(reload, [reload, filterKey]);
   useEffect(
     () => () => {
       request.current?.abort();
@@ -154,7 +181,11 @@ export function useInbox(
     if (!cursor || isLoadingMore) return;
     setIsLoadingMore(true);
     try {
-      const { data } = await api.get<EmailPage>(`/aliases/${aliasId}/emails`, { params: { cursor } });
+      const search = listed.current;
+      const { data } = await api.get<EmailPage>(`/aliases/${aliasId}/emails`, {
+        params: { ...Object.fromEntries(new URLSearchParams(search)), cursor },
+      });
+      if (search !== listed.current) return;
       const older = data.items.filter((email) => !removed.current.has(email.id));
       // Not if the list has started over in the meantime.
       updateList((current) =>
@@ -190,7 +221,9 @@ export function useInbox(
         setAnnouncement(`New email from ${senderName(email.sender)}: ${email.subject || '(no subject)'}`);
         onNewEmail(email);
       }
-      updateList((current) => ({ ...current, items: mergeById(current.items, [email]) }));
+      // Only the server knows whether it matches the search.
+      if (filtered) void loadEmails();
+      else updateList((current) => ({ ...current, items: mergeById(current.items, [email]) }));
     },
     onEmailsChanged: ({ ids, change }) => {
       if (change === 'deleted') removeEmails(ids);

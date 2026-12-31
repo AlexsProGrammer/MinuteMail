@@ -25,7 +25,7 @@ The database frees the space of deleted data later, not at once.
 
 ## Server logs
 
-[Which logs you keep, for example those of your web server with IP addresses, and for how long. The application logs contain no complete email addresses unless debug logging is switched on.]
+[Which logs you keep, for example those of your web server with IP addresses, and for how long. The application logs contain no complete email addresses unless debug logging is switched on. Web server logs usually contain the address of each request, which for a search includes the words searched for.]
 
 ## Backups
 

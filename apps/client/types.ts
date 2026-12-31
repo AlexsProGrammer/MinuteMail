@@ -22,6 +22,14 @@ export interface Alias {
   emailCount?: number;
 }
 
+/** A result of the search across all addresses. */
+export type SearchHit = Email & { aliasAddress: string };
+
+export interface SearchPage {
+  items: SearchHit[];
+  nextCursor: string | null;
+}
+
 /** One page of an inbox, newest first. */
 export interface EmailPage {
   items: Email[];

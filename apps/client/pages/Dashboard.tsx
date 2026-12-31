@@ -1,10 +1,12 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Button from '../components/Button';
 import Modal from '../components/Modal';
 import CreateAliasDialog from '../components/CreateAliasDialog';
 import LoadError from '../components/LoadError';
+import EmailSearch from '../components/EmailSearch';
+import Input from '../components/Input';
 import toast from 'react-hot-toast';
 import { errorMessage } from '../utils/errors';
 import { 
@@ -61,6 +63,21 @@ const Dashboard: React.FC = () => {
   const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   
+  // In the address of the page, so that "back" returns to the same view.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filter = searchParams.get('filter') ?? '';
+  const query = (searchParams.get('q') ?? '').trim().slice(0, 200);
+  const changeParam = (name: 'filter' | 'q', value: string, replace = false) =>
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set(name, value);
+        else next.delete(name);
+        return next;
+      },
+      { replace },
+    );
+
   const [sort, setSort] = useState(storedSort);
   const changeSort = (next: Sort) => {
     localStorage.setItem(SORT_KEY, next);
@@ -136,8 +153,12 @@ const Dashboard: React.FC = () => {
   const readable = aliases
     .filter((alias) => new Date(alias.expiresAt).getTime() + aliasGraceHours * 3_600_000 > now())
     .sort(SORTS[sort].compare);
-  const active = readable.filter((alias) => !isExpired(alias.expiresAt));
-  const expired = readable.filter((alias) => isExpired(alias.expiresAt));
+  const needle = filter.trim().toLowerCase();
+  const matching = readable.filter((alias) =>
+    [alias.address, alias.note ?? ''].some((text) => text.toLowerCase().includes(needle)),
+  );
+  const active = matching.filter((alias) => !isExpired(alias.expiresAt));
+  const expired = matching.filter((alias) => isExpired(alias.expiresAt));
   const deleting = aliases.find((alias) => alias.id === isDeletingId);
   const emailCount = deleting?.emailCount;
 
@@ -197,6 +218,8 @@ const Dashboard: React.FC = () => {
         </div>
       </div>
 
+      <EmailSearch q={query} onSearch={(q) => changeParam('q', q)} />
+
       <Card>
         <CardHeader className="pb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -216,6 +239,16 @@ const Dashboard: React.FC = () => {
               </select>
             </label>
           </div>
+          {readable.length > 0 && (
+            <Input
+              type="search"
+              aria-label="Filter by address or note"
+              placeholder="Filter by address or note"
+              value={filter}
+              // Every key would be an entry of the history.
+              onChange={(e) => changeParam('filter', e.target.value, true)}
+            />
+          )}
           {!isLoading && !loadError && (
             <p className="text-sm text-slate-500">
               {readable.length} of {maxAliases} addresses
@@ -227,6 +260,10 @@ const Dashboard: React.FC = () => {
             <Spinner label="Loading aliases" className="p-8" />
           ) : loadError && aliases.length === 0 ? (
             <LoadError message={loadError} onRetry={handleReload} />
+          ) : needle && active.length === 0 ? (
+            <p className="px-6 pb-6 text-sm text-slate-600">
+              {expired.length > 0 ? 'No active address matches.' : 'No address matches.'}
+            </p>
           ) : active.length === 0 ? (
             <EmptyState icon={Clock} title="You don't have any active aliases yet." className="sm:p-12">
               <p className="mt-1 mb-6 max-w-md">

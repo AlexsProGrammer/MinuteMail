@@ -199,6 +199,27 @@ describe('Dashboard Page', () => {
     expect(screen.getByText('3 emails will be deleted. The address cannot be used again.')).toBeInTheDocument();
   });
 
+  it('filters by address and note', async () => {
+    (api.get as any).mockResolvedValue({ data: [{ ...mockAliases[0], note: 'Online shop' }, mockAliases[1]] });
+
+    render(
+      <BrowserRouter>
+        <Dashboard />
+      </BrowserRouter>
+    );
+
+    const filter = await screen.findByLabelText('Filter by address or note');
+    fireEvent.change(filter, { target: { value: 'SHOP' } });
+    expect(screen.getByText('test1@example.com')).toBeInTheDocument();
+    expect(screen.queryByText('test2@example.com')).not.toBeInTheDocument();
+    fireEvent.change(filter, { target: { value: 'test2' } });
+    expect(screen.queryByText('test1@example.com')).not.toBeInTheDocument();
+    fireEvent.change(filter, { target: { value: 'nothing' } });
+    expect(screen.getByText('No address matches.')).toBeInTheDocument();
+    expect(api.get).toHaveBeenCalledTimes(1);
+    fireEvent.change(filter, { target: { value: '' } });
+  });
+
   it('calls extend alias api', async () => {
     (api.get as any).mockResolvedValue({ data: [mockAliases[0]] });
     (api.patch as any).mockResolvedValue({});
