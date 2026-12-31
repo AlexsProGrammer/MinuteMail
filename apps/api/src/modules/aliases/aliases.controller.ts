@@ -34,7 +34,7 @@ export class AliasesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() extendDto: ExtendAliasDto,
   ) {
-    return this.aliasesService.extend(id, req.user.id, extendDto.duration);
+    return this.aliasesService.extend(id, req.user, extendDto.duration);
   }
 
   @Patch(':id/pause')

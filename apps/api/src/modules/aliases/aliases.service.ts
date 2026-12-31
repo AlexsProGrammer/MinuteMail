@@ -4,6 +4,13 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { Alias } from '@prisma/client';
 import * as crypto from 'crypto';
 import { isReservedName } from './reserved-names';
+import { RequestUser } from '../../common/request-user';
+import { EmailSenderService } from '../email-sender/email-sender.service';
+
+const DAY = 24 * 60 * 60 * 1000;
+export const MAX_LIFETIME_MS = 90 * DAY;
+// Until the account's address is verified.
+export const UNVERIFIED_LIFETIME_MS = DAY;
 
 // Duration options in milliseconds
 const DURATIONS: Record<string, number> = {
@@ -19,6 +26,7 @@ export class AliasesService {
   constructor(
     private prisma: PrismaService,
     private configService: ConfigService,
+    private emailSender: EmailSenderService,
   ) { }
 
   private generateRandomString(length: number): string {
@@ -152,8 +160,8 @@ export class AliasesService {
     return { unreadCount: count };
   }
 
-  async extend(id: string, userId: string, duration: string = '1hour') {
-    const alias = await this.getOwned(id, userId);
+  async extend(id: string, user: RequestUser, duration: string = '1hour') {
+    const alias = await this.getOwned(id, user.id);
 
     const now = new Date();
     const currentExpiry = alias.expiresAt > now ? alias.expiresAt : now;
@@ -161,14 +169,18 @@ export class AliasesService {
     // Get duration in ms, default to 1 hour
     const durationMs = DURATIONS[duration] || DURATIONS['1hour'];
 
-    // Cap at 3 months max from now
-    const maxExpiry = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
-    const extended = new Date(currentExpiry.getTime() + durationMs);
+    // Without outgoing mail nobody could be verified, so the limit does not apply.
+    const limited = this.emailSender.enabled && !user.emailVerified;
+    const lifetime = limited ? UNVERIFIED_LIFETIME_MS : MAX_LIFETIME_MS;
+    const maxExpiry = new Date(now.getTime() + lifetime);
+    let extended = new Date(currentExpiry.getTime() + durationMs);
+    // The limit never shortens an alias.
+    if (extended > maxExpiry) extended = maxExpiry > currentExpiry ? maxExpiry : currentExpiry;
 
     return this.prisma.alias.update({
       where: { id },
       data: {
-        expiresAt: extended > maxExpiry ? maxExpiry : extended,
+        expiresAt: extended,
         isActive: true,
       },
     });
