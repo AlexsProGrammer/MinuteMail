@@ -5,8 +5,10 @@ import Input from '../components/Input';
 import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
+import { useConfig } from '../context/ConfigContext';
 
 const Register: React.FC = () => {
+  const { registrationOpen: isRegistrationAllowed } = useConfig();
   const { register } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -17,9 +19,6 @@ const Register: React.FC = () => {
   const inviteToken = searchParams.get('invite');
   const [inviteValid, setInviteValid] = useState<boolean | null>(null);
   const [inviteEmail, setInviteEmail] = useState<string | null>(null);
-
-  // Check if registration is allowed via environment variable
-  const isRegistrationAllowed = import.meta.env.VITE_REGISTER === 'true';
 
   // Validate invite token on component mount
   useEffect(() => {

@@ -18,9 +18,11 @@ import {
 } from 'lucide-react';
 import api from '../api/axios';
 import { Alias } from '../types';
+import { useConfig } from '../context/ConfigContext';
 import { formatTimeRemaining } from '../utils/format';
 
 const Dashboard: React.FC = () => {
+  const { mailDomain } = useConfig();
   const navigate = useNavigate();
   const [aliases, setAliases] = useState<Alias[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -366,7 +368,7 @@ const Dashboard: React.FC = () => {
                   maxLength={20}
                 />
                 <span className="px-3 py-2 bg-slate-100 border border-l-0 border-slate-300 rounded-r-md text-sm text-slate-500">
-                  @{import.meta.env.VITE_DOMAIN || 'example.com'}
+                  @{mailDomain}
                 </span>
               </div>
               {isCheckingSlug && (

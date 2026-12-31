@@ -16,12 +16,15 @@ import { StatusModule } from './modules/status/status.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { InvitesModule } from './modules/invites/invites.module';
 import { EmailSenderModule } from './modules/email-sender/email-sender.module';
+import { AppConfigModule } from './modules/app-config/app-config.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
       validationSchema: envSchema,
+      // The second file is the shared .env in the repository root (local development).
+      envFilePath: ['.env', '../../.env'],
     }),
     PrismaModule,
     // Rate Limiting: 5 requests per 60 seconds
@@ -42,6 +45,7 @@ import { EmailSenderModule } from './modules/email-sender/email-sender.module';
     SettingsModule,
     InvitesModule,
     EmailSenderModule,
+    AppConfigModule,
   ],
   controllers: [],
   providers: [],

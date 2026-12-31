@@ -107,7 +107,7 @@ const Inbox: React.FC = () => {
   const handleDownloadSelected = () => {
     // Download each selected email
     selectedIds.forEach((id) => {
-      window.open(`${import.meta.env.VITE_API_URL}/emails/${id}/download`, '_blank');
+      window.open(`/api/emails/${id}/download`, '_blank');
     });
   };
 
@@ -174,7 +174,7 @@ const Inbox: React.FC = () => {
   };
 
   const handleDownloadSingle = (id: string) => {
-    window.open(`${import.meta.env.VITE_API_URL}/emails/${id}/download`, '_blank');
+    window.open(`/api/emails/${id}/download`, '_blank');
   };
 
   if (loading && !alias) {

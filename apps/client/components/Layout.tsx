@@ -2,9 +2,11 @@ import React from 'react';
 import { Outlet, Link, useNavigate } from 'react-router-dom';
 import { Mail, User as UserIcon, LogOut, Settings } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useConfig } from '../context/ConfigContext';
 import Button from './Button';
 
 const Layout: React.FC = () => {
+  const { registrationOpen } = useConfig();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -43,7 +45,7 @@ const Layout: React.FC = () => {
                 <Link to="/login" className="text-sm font-medium text-slate-600 hover:text-slate-900">
                   Login
                 </Link>
-                {import.meta.env.VITE_REGISTER === 'true' && (
+                {registrationOpen && (
                   <Link to="/register" className="text-sm font-medium px-4 py-2 bg-slate-900 text-white rounded-md hover:bg-slate-800 transition-colors">
                     Sign Up
                   </Link>

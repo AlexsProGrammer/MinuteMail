@@ -4,8 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/Card';
 import Input from '../components/Input';
 import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
+import { useConfig } from '../context/ConfigContext';
 
 const Login: React.FC = () => {
+  const { registrationOpen } = useConfig();
   const { login } = useAuth();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
@@ -49,7 +51,7 @@ const Login: React.FC = () => {
             {error && <div className="text-sm text-red-500 font-medium">{error}</div>}
             <Button type="submit" className="w-full" isLoading={isLoading}>Sign In</Button>
           </form>
-          {import.meta.env.VITE_REGISTER === 'true' && (
+          {registrationOpen && (
             <div className="mt-4 text-center text-sm">
               <span className="text-slate-500">Don't have an account? </span>
               <button onClick={() => navigate('/register')} className="text-blue-600 font-medium hover:underline">

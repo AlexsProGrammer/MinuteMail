@@ -4,8 +4,10 @@ import Button from '../components/Button';
 import { ArrowRight, ShieldCheck, Zap, Clock } from 'lucide-react';
 import api from '../api/axios';
 import { Alias } from '../types';
+import { useConfig } from '../context/ConfigContext';
 
 const Home: React.FC = () => {
+  const { registrationOpen } = useConfig();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
 
@@ -42,7 +44,7 @@ const Home: React.FC = () => {
           <Button size="lg" onClick={handleCreateGuestAlias} isLoading={isLoading} className="w-full sm:w-auto">
             Create Temporary Email <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
-          {import.meta.env.VITE_REGISTER === 'true' && (
+          {registrationOpen && (
             <Button variant="outline" size="lg" onClick={() => navigate('/register')} className="w-full sm:w-auto">
               Create Account
             </Button>
