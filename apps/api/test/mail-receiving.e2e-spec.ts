@@ -132,7 +132,7 @@ describe('Receiving mail (E2E)', () => {
 
     expect(await send(['Alice@TEST.LOCAL'])).toMatch(/^250 /);
     expect(await stored(alias.id)).toHaveLength(1);
-    await call(app, 'post', '/api/aliases', user).send({ slug: 'ALICE' }).expect(400);
+    await call(app, 'post', '/api/aliases', user).send({ slug: 'ALICE' }).expect(409);
     const check = await call(app, 'get', '/api/aliases/check/AlIcE', user).expect(200);
     expect(check.body.available).toBe(false);
   });
@@ -140,18 +140,19 @@ describe('Receiving mail (E2E)', () => {
   it('refuses names that are short or have misplaced dots', async () => {
     for (const slug of ['ab', '.abc', 'abc.', 'a..c']) {
       await call(app, 'post', '/api/aliases', user).send({ slug }).expect(400);
-      await call(app, 'get', `/api/aliases/check/${slug}`, user).expect(400);
+      const check = await call(app, 'get', `/api/aliases/check/${slug}`, user).expect(200);
+      expect(check.body).toEqual({ available: false, reason: 'invalid' });
     }
   });
 
   it('accepts and discards emails of a paused address', async () => {
     const alias = await createAlias();
-    await call(app, 'patch', `/api/aliases/${alias.id}/pause`, user).expect(200);
+    await call(app, 'patch', `/api/aliases/${alias.id}/pause`, user).send({ paused: true }).expect(200);
 
     expect(await send([alias.address])).toMatch(/^250 /);
     expect(await stored(alias.id)).toEqual([]);
 
-    await call(app, 'patch', `/api/aliases/${alias.id}/pause`, user).expect(200);
+    await call(app, 'patch', `/api/aliases/${alias.id}/pause`, user).send({ paused: false }).expect(200);
     expect(await send([alias.address])).toMatch(/^250 /);
     expect(await stored(alias.id)).toHaveLength(1);
   });
@@ -170,7 +171,7 @@ describe('Receiving mail (E2E)', () => {
 
   it('delivers to the others when one mailbox is paused and one is full', async () => {
     const [paused, full, normal] = [await createAlias(), await createAlias(), await createAlias()];
-    await call(app, 'patch', `/api/aliases/${paused.id}/pause`, user).expect(200);
+    await call(app, 'patch', `/api/aliases/${paused.id}/pause`, user).send({ paused: true }).expect(200);
     for (let i = 0; i < 3; i++) expect(await send([full.address])).toMatch(/^250 /);
 
     expect(await send([paused.address, full.address, normal.address])).toMatch(/^250 /);

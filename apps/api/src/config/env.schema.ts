@@ -15,6 +15,8 @@ export const MAIL_DEFAULTS = {
 };
 
 export const ALIAS_GRACE_HOURS_DEFAULT = 24;
+// Active and expired addresses of one account.
+export const MAX_ALIASES_PER_USER_DEFAULT = 50;
 
 const limit = (key: keyof typeof MAIL_DEFAULTS) =>
   Joi.number().integer().min(1).empty('').default(MAIL_DEFAULTS[key]);
@@ -37,6 +39,7 @@ export const envSchema = Joi.object({
   MAIL_MAX_RECIPIENTS: limit('MAIL_MAX_RECIPIENTS'),
   ALIAS_MAX_EMAILS: limit('ALIAS_MAX_EMAILS'),
   ALIAS_MAX_BYTES: limit('ALIAS_MAX_BYTES'),
+  MAX_ALIASES_PER_USER: Joi.number().integer().min(1).empty('').default(MAX_ALIASES_PER_USER_DEFAULT),
   // How long an expired address and its emails can still be read and restored.
   ALIAS_GRACE_HOURS: Joi.number().integer().min(0).empty('').default(ALIAS_GRACE_HOURS_DEFAULT),
   // Removes expired addresses and old invites for good. Off until the operator says so.

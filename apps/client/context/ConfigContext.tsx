@@ -12,6 +12,8 @@ export interface AppConfig {
   serverTime?: string;
   /** How long an expired address can still be read and restored. */
   aliasGraceHours: number;
+  /** How many addresses an account can have at once. */
+  maxAliases: number;
   /** Which legal pages the operator provides. */
   legal: { privacy: boolean; imprint: boolean };
 }
@@ -21,6 +23,7 @@ const ConfigContext = createContext<AppConfig>({
   registrationOpen: false,
   mailEnabled: false,
   aliasGraceHours: 24,
+  maxAliases: 50,
   legal: { privacy: false, imprint: false },
 });
 

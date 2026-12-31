@@ -37,6 +37,7 @@ Object.assign(process.env, {
   LOG_LEVEL: '',
   CLEANUP_ENABLED: 'true',
   ALIAS_GRACE_HOURS: '',
+  MAX_ALIASES_PER_USER: '',
   // A privacy page, but no imprint.
   LEGAL_DIR: `${__dirname}/legal`,
 });

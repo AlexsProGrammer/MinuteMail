@@ -1,14 +1,19 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Alias, Prisma } from '@prisma/client';
-import * as crypto from 'crypto';
+import { AliasDto, describeAlias, toAliasDto } from '../../common/alias-dto';
+import { maxAliases } from '../../common/alias-limit';
+import { CheckSlugDto } from './dto/check-slug.dto';
+import { CreateAliasDto } from './dto/create-alias.dto';
+import { randomName } from './random-name';
 import { isReservedName } from './reserved-names';
 import { aliasState, graceMs, readableSince } from '../../common/alias-state';
 import { removeAliases } from '../../common/remove-aliases';
 import { normalizeAddress } from '../../common/address';
 import { LIVE_EMAIL } from '../../common/emails';
-import { isMailboxFull } from '../../common/mailbox';
 import { RequestUser } from '../../common/request-user';
 import { LiveService } from '../live/live.service';
 import { EmailSenderService } from '../email-sender/email-sender.service';
@@ -17,6 +22,9 @@ const DAY = 24 * 60 * 60 * 1000;
 export const MAX_LIFETIME_MS = 90 * DAY;
 // Until the account's address is verified.
 export const UNVERIFIED_LIFETIME_MS = DAY;
+
+const RANDOM_ATTEMPTS = 5;
+export type SlugReason = 'taken' | 'used' | 'reserved' | 'invalid';
 
 // Duration options in milliseconds
 const DURATIONS: Record<string, number> = {
@@ -36,10 +44,6 @@ export class AliasesService {
     private live: LiveService,
   ) { }
 
-  private generateRandomString(length: number): string {
-    return crypto.randomBytes(Math.ceil(length / 2)).toString('hex').slice(0, length);
-  }
-
   /**
    * The alias, if it belongs to the user and is not deleted. Anything else is "not
    * found", so that nobody learns which aliases exist.
@@ -56,83 +60,75 @@ export class AliasesService {
   }
 
   /** The alias for its inbox, with whether it takes no further email. */
-  async getWithState(aliasId: string, userId: string): Promise<Alias & { isFull: boolean; emailCount: number }> {
-    const alias = await this.getOwned(aliasId, userId);
-    return {
-      ...alias,
-      emailCount: await this.prisma.email.count({ where: { aliasId, ...LIVE_EMAIL } }),
-      isFull: await isMailboxFull(this.prisma, alias.id, this.configService),
-    };
+  async getWithState(aliasId: string, userId: string): Promise<AliasDto> {
+    return describeAlias(this.prisma, await this.getOwned(aliasId, userId), this.configService);
   }
 
-  async create(userId: string, customSlug?: string): Promise<Alias> {
+  async create(user: RequestUser, { slug }: CreateAliasDto): Promise<AliasDto> {
     const domain = this.configService.get<string>('DOMAIN');
-    const taken = 'Alias is already taken or was used before.';
-    let alias: Alias | null = null;
-
-    if (customSlug) {
-      if (isReservedName(customSlug)) {
-        throw new BadRequestException('This name is reserved');
-      }
-      alias = await this.reserve(normalizeAddress(`${customSlug}@${domain}`), userId);
-      if (!alias) throw new BadRequestException(taken);
-    } else {
-      // Until a random address is free.
-      while (!alias) {
-        alias = await this.reserve(normalizeAddress(`${this.generateRandomString(8)}@${domain}`), userId);
-      }
+    if (slug && isReservedName(slug)) {
+      throw new BadRequestException('This name is reserved');
     }
+    const expiresAt = new Date(Date.now() + DURATIONS['1hour']);
+
+    let alias: Alias | null = null;
+    // A random name that is taken is replaced by another one.
+    for (let attempt = 0; !alias && attempt < (slug ? 1 : RANDOM_ATTEMPTS); attempt++) {
+      const address = normalizeAddress(`${slug || randomName()}@${domain}`);
+      alias = await this.reserve(user.id, { address, expiresAt });
+    }
+    if (!alias) throw new ConflictException('This name is already taken');
 
     await this.live.aliasChanged(alias.id);
-    return alias;
+    return toAliasDto(alias, { unreadCount: 0, emailCount: 0, isFull: false }, this.configService);
   }
 
-  /** The new alias, or null if the address is or was in use. */
-  private async reserve(address: string, userId: string): Promise<Alias | null> {
-    const [alias, used] = await Promise.all([
-      this.prisma.alias.findUnique({ where: { address } }),
-      this.prisma.usedAddress.findUnique({ where: { address } }),
-    ]);
-    if (alias || used) return null;
-
-    const expiresAt = new Date(Date.now() + DURATIONS['1hour']);
+  /**
+   * The new alias, or null if the address is or was in use. Both entries are made
+   * together, so that no address is ever in use without being reserved.
+   */
+  private async reserve(userId: string, data: { address: string; expiresAt: Date }): Promise<Alias | null> {
+    const max = maxAliases(this.configService);
     try {
-      // Together, so that no address is ever in use without being reserved.
-      const [, created] = await this.prisma.$transaction([
-        this.prisma.usedAddress.create({ data: { address } }),
-        this.prisma.alias.create({ data: { address, expiresAt, userId } }),
-      ]);
-      return created;
+      return await this.prisma.$transaction(
+        async (tx) => {
+          // Parallel requests of one account wait here, so that none passes the limit.
+          await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+          const count = await tx.alias.count({
+            where: { userId, expiresAt: { gt: readableSince(new Date(), graceMs(this.configService)) } },
+          });
+          if (count >= max) {
+            throw new ForbiddenException(`You have reached the limit of ${max} addresses. Delete one first.`);
+          }
+          await tx.usedAddress.create({ data: { address: data.address } });
+          return tx.alias.create({ data: { ...data, userId } });
+        },
+        // Many requests at once queue for the lock.
+        { maxWait: 15_000, timeout: 15_000 },
+      );
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return null;
       throw error;
     }
   }
 
-  async checkSlugAvailability(slug: string): Promise<{ available: boolean; reason?: string }> {
-    if (isReservedName(slug)) {
-      return { available: false, reason: 'This name is reserved' };
-    }
+  async checkSlugAvailability(input: string): Promise<{ available: boolean; reason?: SlugReason }> {
+    const name = plainToInstance(CheckSlugDto, { slug: input });
+    if ((await validate(name)).length > 0) return { available: false, reason: 'invalid' };
+    if (isReservedName(name.slug)) return { available: false, reason: 'reserved' };
 
-    const domain = this.configService.get<string>('DOMAIN');
-    const address = normalizeAddress(`${slug}@${domain}`);
-
-    const [existingAlias, usedAddress] = await Promise.all([
+    const address = normalizeAddress(`${name.slug}@${this.configService.get<string>('DOMAIN')}`);
+    const [alias, used] = await Promise.all([
       this.prisma.alias.findUnique({ where: { address } }),
       this.prisma.usedAddress.findUnique({ where: { address } }),
     ]);
-
-    if (existingAlias) {
-      return { available: false, reason: 'Alias is currently in use' };
-    }
-    if (usedAddress) {
-      return { available: false, reason: 'Alias was previously used' };
-    }
+    if (alias) return { available: false, reason: 'taken' };
+    if (used) return { available: false, reason: 'used' };
     return { available: true };
   }
 
   /** The aliases that are active or expired but still readable. */
-  async findAllWithUnreadCount(userId: string): Promise<(Alias & { unreadCount: number; emailCount: number })[]> {
+  async findAllWithUnreadCount(userId: string): Promise<AliasDto[]> {
     const aliases = await this.prisma.alias.findMany({
       where: { userId, expiresAt: { gt: readableSince(new Date(), graceMs(this.configService)) } },
       include: {
@@ -147,11 +143,9 @@ export class AliasesService {
     });
     const total = new Map(totals.map((row) => [row.aliasId, row._count._all]));
 
-    return aliases.map(({ _count, ...alias }) => ({
-      ...alias,
-      unreadCount: _count.emails,
-      emailCount: total.get(alias.id) ?? 0,
-    }));
+    return aliases.map(({ _count, ...alias }) =>
+      toAliasDto(alias, { unreadCount: _count.emails, emailCount: total.get(alias.id) ?? 0 }, this.configService),
+    );
   }
 
   async getUnreadCount(id: string, userId: string): Promise<{ unreadCount: number }> {
@@ -184,9 +178,9 @@ export class AliasesService {
     return this.update(id, { expiresAt: extended });
   }
 
-  async togglePause(id: string, userId: string): Promise<Alias> {
-    const alias = await this.getOwned(id, userId);
-    return this.update(id, { isPaused: !alias.isPaused });
+  async setPaused(id: string, userId: string, paused: boolean): Promise<AliasDto> {
+    await this.getOwned(id, userId);
+    return this.update(id, { isPaused: paused });
   }
 
   /** Deletes the alias with its emails for good. Only the address stays reserved. */
@@ -198,7 +192,7 @@ export class AliasesService {
   }
 
   /** Changes the alias and announces its new state. */
-  private async update(id: string, data: Prisma.AliasUpdateInput): Promise<Alias> {
+  private async update(id: string, data: Prisma.AliasUpdateInput): Promise<AliasDto> {
     let alias: Alias;
     try {
       alias = await this.prisma.alias.update({ where: { id }, data });
@@ -210,6 +204,6 @@ export class AliasesService {
       throw error;
     }
     await this.live.aliasChanged(id);
-    return alias;
+    return describeAlias(this.prisma, alias, this.configService);
   }
 }

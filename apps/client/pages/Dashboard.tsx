@@ -25,7 +25,7 @@ const createdAt = (alias: Alias) => (alias.createdAt ? new Date(alias.createdAt)
 const newestFirst = (a: Alias, b: Alias) => createdAt(b) - createdAt(a);
 
 const Dashboard: React.FC = () => {
-  const { mailDomain, aliasGraceHours } = useConfig();
+  const { mailDomain, aliasGraceHours, maxAliases } = useConfig();
   // Renders again when a timer runs out.
   const [, setExpired] = useState(0);
   const navigate = useNavigate();
@@ -184,9 +184,9 @@ const Dashboard: React.FC = () => {
     }
   };
 
-  const handleTogglePause = async (id: string) => {
+  const handleTogglePause = async (id: string, paused: boolean) => {
     try {
-      const response = await api.patch<Alias>(`/aliases/${id}/pause`);
+      const response = await api.patch<Alias>(`/aliases/${id}/pause`, { paused });
       setAliases((prev) =>
         prev.map((a) => (a.id === id ? { ...a, ...response.data } : a))
       );
@@ -228,7 +228,7 @@ const Dashboard: React.FC = () => {
               alias={alias}
               graceHours={aliasGraceHours}
               onOpen={() => navigate(`/inbox/${alias.id}`)}
-              onTogglePause={() => handleTogglePause(alias.id)}
+              onTogglePause={() => handleTogglePause(alias.id, !alias.isPaused)}
               onExtend={() => handleExtendAlias(alias.id)}
               onDelete={() => setIsDeletingId(alias.id)}
               onExpire={() => setExpired((count) => count + 1)}
@@ -260,6 +260,11 @@ const Dashboard: React.FC = () => {
       <Card>
         <CardHeader className="pb-4">
           <CardTitle>Your Aliases</CardTitle>
+          {!isLoading && !loadError && (
+            <p className="text-sm text-slate-500">
+              {readable.length} of {maxAliases} addresses
+            </p>
+          )}
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (

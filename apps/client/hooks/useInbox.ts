@@ -248,7 +248,7 @@ export function useInbox(aliasId: string) {
 
   const togglePause = async () => {
     try {
-      const { data } = await api.patch<Alias>(`/aliases/${aliasId}/pause`);
+      const { data } = await api.patch<Alias>(`/aliases/${aliasId}/pause`, { paused: !alias?.isPaused });
       setAlias((current) => ({ ...current, ...data }));
     } catch (failure) {
       toast.error(errorMessage(failure, 'Failed to toggle pause'));

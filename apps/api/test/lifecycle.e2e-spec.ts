@@ -33,7 +33,9 @@ describe('Data lifecycle (E2E)', () => {
 
   it('deletes an alias with its emails and originals, and reserves the address', async () => {
     const user = await createUser(app);
-    const alias = await createAlias(user);
+    // A chosen name: only such a name can be asked for again.
+    const slug = `once${Math.floor(Math.random() * 1e9)}`;
+    const alias = (await call(app, 'post', '/api/aliases', user).send({ slug }).expect(201)).body;
     await send(alias.address);
     const email = await prisma.email.findFirst({ where: { aliasId: alias.id } });
     expect(await prisma.emailSource.count({ where: { emailId: email.id } })).toBe(1);
@@ -44,8 +46,7 @@ describe('Data lifecycle (E2E)', () => {
     expect(await prisma.email.count({ where: { id: email.id } })).toBe(0);
     expect(await prisma.emailSource.count({ where: { emailId: email.id } })).toBe(0);
     expect(await prisma.usedAddress.count({ where: { address: alias.address } })).toBe(1);
-    const slug = alias.address.split('@')[0];
-    await call(app, 'post', '/api/aliases', user).send({ slug }).expect(400);
+    await call(app, 'post', '/api/aliases', user).send({ slug }).expect(409);
     await expect(send(alias.address)).rejects.toMatchObject({ responseCode: 550 });
   });
 

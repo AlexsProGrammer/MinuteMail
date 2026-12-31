@@ -83,7 +83,12 @@ describe('Access control (E2E)', () => {
 
     const open: string[] = [];
     for (const route of owned) {
-      const body = route.path.endsWith('/read') ? { isRead: false } : {};
+      // Valid input, so that only the ownership can stand in the way.
+      const body = route.path.endsWith('/read')
+        ? { isRead: false }
+        : route.path.endsWith('/pause')
+          ? { paused: true }
+          : {};
       const res = await call(app, route.method, fill(route.path), stranger).send(body);
       if (res.status !== 404) open.push(`${name(route)} → ${res.status}`);
     }
