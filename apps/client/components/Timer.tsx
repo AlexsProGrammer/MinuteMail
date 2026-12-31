@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { formatTimeRemaining } from '../utils/format';
+import { now } from '../utils/time';
 
 interface TimerProps {
   expiresAt: string;
@@ -19,11 +20,16 @@ const Timer: React.FC<TimerProps> = ({
   variant = 'default'
 }) => {
   const calculateTimeLeft = () => {
-    const difference = new Date(expiresAt).getTime() - Date.now();
+    const difference = new Date(expiresAt).getTime() - now();
     return difference > 0 ? difference : 0;
   };
 
   const [timeLeft, setTimeLeft] = useState(calculateTimeLeft());
+  // A new function on every render must not start the countdown again.
+  const expired = useRef(onExpire);
+  useEffect(() => {
+    expired.current = onExpire;
+  });
 
   useEffect(() => {
     // Immediate check
@@ -31,7 +37,7 @@ const Timer: React.FC<TimerProps> = ({
     setTimeLeft(initialTime);
     
     if (initialTime <= 0) {
-      if (onExpire) onExpire();
+      expired.current?.();
       return;
     }
 
@@ -41,12 +47,12 @@ const Timer: React.FC<TimerProps> = ({
 
       if (remaining <= 0) {
         clearInterval(timer);
-        if (onExpire) onExpire();
+        expired.current?.();
       }
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [expiresAt, onExpire]);
+  }, [expiresAt]);
 
   const isUrgent = timeLeft < 60000; // Less than 1 minute
 

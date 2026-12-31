@@ -39,14 +39,12 @@ describe('Dashboard Page', () => {
       id: '1',
       address: 'test1@example.com',
       expiresAt: new Date(Date.now() + 10000).toISOString(),
-      isActive: true,
       createdAt: new Date().toISOString()
     },
     {
       id: '2',
       address: 'test2@example.com',
       expiresAt: new Date(Date.now() + 20000).toISOString(),
-      isActive: true,
       createdAt: new Date().toISOString()
     }
   ];
@@ -137,6 +135,33 @@ describe('Dashboard Page', () => {
     });
   });
   
+  it('lists expired aliases apart, with a way to restore them', async () => {
+    const expired = { id: '3', address: 'old@example.com', expiresAt: new Date(Date.now() - 1000).toISOString() };
+    (api.get as any).mockResolvedValue({ data: [mockAliases[0], expired] });
+
+    render(
+      <BrowserRouter>
+        <Dashboard />
+      </BrowserRouter>
+    );
+
+    expect(await screen.findByRole('heading', { name: 'Expired' })).toBeInTheDocument();
+    expect(screen.getByTitle('Restore for 1 hour')).toBeInTheDocument();
+  });
+
+  it('says what deleting removes', async () => {
+    (api.get as any).mockResolvedValue({ data: [{ ...mockAliases[0], emailCount: 3 }] });
+
+    render(
+      <BrowserRouter>
+        <Dashboard />
+      </BrowserRouter>
+    );
+
+    fireEvent.click(await screen.findByTitle('Delete'));
+    expect(screen.getByText('3 emails will be deleted. The address cannot be used again.')).toBeInTheDocument();
+  });
+
   it('calls extend alias api', async () => {
     (api.get as any).mockResolvedValue({ data: [mockAliases[0]] });
     (api.patch as any).mockResolvedValue({});

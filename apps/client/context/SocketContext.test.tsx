@@ -50,6 +50,7 @@ describe('SocketProvider and useAliasRoom', () => {
     onEmailsChanged: vi.fn(),
     onAliasChanged: vi.fn(),
     onJoined: vi.fn(),
+    onAliasRemoved: vi.fn(),
   });
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <StrictMode>

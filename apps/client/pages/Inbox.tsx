@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import Button from '../components/Button';
@@ -8,29 +8,27 @@ import InboxToolbar from '../components/InboxToolbar';
 import EmailList from '../components/EmailList';
 import EmailViewer from '../components/EmailViewer';
 import Modal from '../components/Modal';
+import ExpiryBanner from '../components/ExpiryBanner';
+import { Alias } from '../types';
+import { isExpired } from '../utils/time';
 import { useSocket } from '../context/SocketContext';
 import { MAX_BULK, useInbox } from '../hooks/useInbox';
 import { errorMessage } from '../utils/errors';
+import { saveFile } from '../utils/saveFile';
 
 /** From this many emails on, deleting asks first. */
 const CONFIRM_FROM = 10;
 const UNDO_TOAST_MS = 8000;
-
-function saveFile(content: Blob, name: string) {
-  const url = URL.createObjectURL(content);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  // Not at once: the browser may not have started reading.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 const InboxView: React.FC<{ aliasId: string }> = ({ aliasId }) => {
   const inbox = useInbox(aliasId);
   const { connected } = useSocket();
   const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  // The timer reports the end; this renders it.
+  const [, setExpiredAt] = useState<string | null>(null);
+  const navigate = useNavigate();
   const { alias, open } = inbox;
 
   if (inbox.isMissing) {
@@ -73,6 +71,17 @@ const InboxView: React.FC<{ aliasId: string }> = ({ aliasId }) => {
     else if (ids.length) remove(ids);
   };
 
+  const createNew = async () => {
+    setIsCreating(true);
+    try {
+      const { data } = await api.post<Alias>('/aliases', {});
+      navigate(`/inbox/${data.id}`);
+    } catch (error) {
+      toast.error(errorMessage(error, 'Failed to create alias'));
+      setIsCreating(false);
+    }
+  };
+
   const downloadSelected = async () => {
     const ids = [...inbox.selectedIds];
     if (ids.length > MAX_BULK) {
@@ -100,6 +109,16 @@ const InboxView: React.FC<{ aliasId: string }> = ({ aliasId }) => {
 
   return (
     <div className="space-y-4 flex-1 h-full flex flex-col">
+      {alias && isExpired(alias.expiresAt) && (
+        <ExpiryBanner
+          expiresAt={alias.expiresAt}
+          onRestore={() => inbox.extend('1hour')}
+          onCreate={createNew}
+          isCreating={isCreating}
+          onGone={inbox.reload}
+        />
+      )}
+
       {/* Toolbar */}
       {alias && (
         <InboxToolbar
@@ -116,6 +135,7 @@ const InboxView: React.FC<{ aliasId: string }> = ({ aliasId }) => {
           onDownload={downloadSelected}
           onExtend={inbox.extend}
           onTogglePause={inbox.togglePause}
+          onExpire={() => setExpiredAt(alias.expiresAt)}
           isLoading={inbox.isLoading}
           isDownloading={isDownloading}
         />
