@@ -92,6 +92,12 @@ export interface UserProfile {
   emailVerified: boolean;
   createdAt: string;
   pendingEmail: string | null;
+  twoFactorEnabled: boolean;
+  /** False if the server has no key for it. */
+  twoFactorAvailable: boolean;
+  /** This admin cannot use the admin area without it. */
+  twoFactorRequired: boolean;
+  recoveryCodesLeft: number;
 }
 
 export type CreateDuration = '10min' | '1hour' | '1day' | '1week';

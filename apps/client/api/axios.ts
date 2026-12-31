@@ -20,7 +20,7 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     // A failed login is not an ended session.
-    if (error.response?.status === 401 && error.config?.url !== '/auth/login') {
+    if (error.response?.status === 401 && !error.config?.url?.startsWith('/auth/login')) {
       unauthorizedHandler?.();
     }
     return Promise.reject(error);
