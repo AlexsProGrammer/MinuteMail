@@ -1,5 +1,5 @@
 # Build from the repository root: docker compose build web
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 RUN npm install -g pnpm@12.14.0
 WORKDIR /app
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
