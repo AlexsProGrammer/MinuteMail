@@ -59,7 +59,7 @@ const AccountData: React.FC = () => {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center">
-            <Download className="mr-2 h-5 w-5" />
+            <Download className="mr-2 h-5 w-5 shrink-0" aria-hidden />
             Export Data
           </CardTitle>
         </CardHeader>
@@ -76,7 +76,7 @@ const AccountData: React.FC = () => {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center text-red-700">
-            <Trash2 className="mr-2 h-5 w-5" />
+            <Trash2 className="mr-2 h-5 w-5 shrink-0" aria-hidden />
             Delete Account
           </CardTitle>
         </CardHeader>
@@ -93,7 +93,7 @@ const AccountData: React.FC = () => {
         </CardContent>
       </Card>
 
-      <Modal isOpen={isAsking} onClose={close} title="Delete Account">
+      <Modal isOpen={isAsking} onClose={close} keepOpen={isDeleting || !!password} title="Delete Account">
         <form onSubmit={confirm} className="space-y-4">
           <p className="text-slate-600">Enter your password to delete your account for good.</p>
           <Input
@@ -105,7 +105,7 @@ const AccountData: React.FC = () => {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-          {error && <p className="text-red-600 text-sm">{error}</p>}
+          {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}
           <div className="flex justify-end gap-3">
             <Button type="button" variant="ghost" onClick={close}>
               Cancel

@@ -47,6 +47,7 @@ const CreateAliasDialog: React.FC<CreateAliasDialogProps> = ({ onClose, onCreate
   const duration = limited && chosen === '1week' ? '1day' : chosen;
   const [note, setNote] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   /** Created, but the browser did not let us copy it without another click. */
   const [uncopied, setUncopied] = useState<Alias | null>(null);
 
@@ -64,12 +65,14 @@ const CreateAliasDialog: React.FC<CreateAliasDialogProps> = ({ onClose, onCreate
     event.preventDefault();
     if (blocked || isCreating) return;
     setIsCreating(true);
+    setFailure(null);
     let alias: Alias;
     try {
       alias = (await api.post<Alias>('/aliases', { slug: slug || undefined, duration, note: note.trim() || undefined })).data;
     } catch (error) {
       console.error('Failed to create alias', error);
-      toast.error(errorMessage(error, 'Failed to create alias'));
+      // Inside the dialog: a toast would lie behind it.
+      setFailure(errorMessage(error, 'Failed to create alias'));
       setIsCreating(false);
       return;
     }
@@ -90,10 +93,10 @@ const CreateAliasDialog: React.FC<CreateAliasDialogProps> = ({ onClose, onCreate
           <Button
             size="lg"
             className="w-full"
-            autoFocus
+            data-autofocus
             onClick={() => copy(uncopied).catch(() => toast.error('Failed to copy. Select the address instead.'))}
           >
-            <Copy className="mr-2 h-5 w-5" /> Copy address
+            <Copy className="mr-2 h-5 w-5" aria-hidden /> Copy address
           </Button>
           <Button variant="ghost" onClick={() => onDone(uncopied)}>
             Open inbox
@@ -107,6 +110,7 @@ const CreateAliasDialog: React.FC<CreateAliasDialogProps> = ({ onClose, onCreate
     <Modal
       isOpen
       onClose={onClose}
+      keepOpen={isCreating || !!slug || !!note}
       title="Create New Alias"
       footer={
         <>
@@ -120,14 +124,17 @@ const CreateAliasDialog: React.FC<CreateAliasDialogProps> = ({ onClose, onCreate
       }
     >
       <form id="create-alias" className="space-y-4" onSubmit={create}>
+        {failure && (
+          <p role="alert" className="text-sm text-red-700">{failure}</p>
+        )}
         <div className="space-y-2">
           <label htmlFor="alias-name" className="block text-sm font-medium text-slate-700">
             Name (leave empty for a random one)
           </label>
-          <div className="flex items-center">
+          <div className="flex items-center min-w-0">
             <Input
               id="alias-name"
-              autoFocus
+              data-autofocus
               autoComplete="off"
               placeholder="myalias"
               value={name}
@@ -135,21 +142,21 @@ const CreateAliasDialog: React.FC<CreateAliasDialogProps> = ({ onClose, onCreate
               className={`rounded-r-none ${check.status === 'unavailable' ? 'border-red-500' : ''}`}
               maxLength={SLUG_MAX}
             />
-            <span className="h-10 flex items-center px-3 bg-slate-100 border border-l-0 border-slate-300 rounded-r-md text-sm text-slate-500">
+            <span className="h-10 max-sm:h-11 flex min-w-0 max-w-[50%] items-center px-3 bg-slate-100 border border-l-0 border-slate-400 rounded-r-md text-sm text-slate-600 truncate">
               @{mailDomain}
             </span>
           </div>
           <div role="status" className="text-sm min-h-5">
             {check.status === 'checking' && (
               <p className="text-slate-500 flex items-center">
-                <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
+                <RefreshCw className="h-3 w-3 mr-1 animate-spin" aria-hidden />
                 Checking availability...
               </p>
             )}
-            {check.status === 'available' && <p className="text-green-600">✓ Available</p>}
+            {check.status === 'available' && <p className="text-green-700">✓ Available</p>}
             {check.status === 'unavailable' && (
-              <p className="text-red-600 flex items-center">
-                <AlertCircle className="h-3 w-3 mr-1" />
+              <p className="text-red-700 flex items-center">
+                <AlertCircle className="h-3 w-3 mr-1 shrink-0" aria-hidden />
                 {check.message}
               </p>
             )}
@@ -173,7 +180,7 @@ const CreateAliasDialog: React.FC<CreateAliasDialogProps> = ({ onClose, onCreate
           <legend className="text-sm font-medium text-slate-700 mb-2">Lifetime</legend>
           <div className="grid grid-cols-2 gap-2">
             {DURATIONS.map((option) => (
-              <label key={option.value} className="flex items-center gap-2 text-sm text-slate-700">
+              <label key={option.value} className="flex items-center gap-2 max-sm:min-h-11 text-sm text-slate-700">
                 <input
                   type="radio"
                   name="duration"
@@ -194,7 +201,7 @@ const CreateAliasDialog: React.FC<CreateAliasDialogProps> = ({ onClose, onCreate
           )}
         </fieldset>
 
-        <div className="bg-slate-50 p-3 rounded border border-slate-200 text-xs text-slate-500">
+        <div className="bg-slate-50 p-3 rounded border border-slate-200 text-xs text-slate-600">
           Emails are kept until {aliasGraceHours} hours after the address expired. A name of your own is reserved for
           good and cannot be used again once deleted.
         </div>
