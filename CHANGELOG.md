@@ -2,6 +2,24 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.17.0] - 2026-12-31
+
+German and dark mode. **The API's error answers changed.**
+
+### Added
+- The app is available in English and German. It follows the language of the browser, and a choice in the settings is stored in the account.
+- Emails from the app are written in the recipient's language. Invites use the language of the admin who sends them.
+- A light and a dark colour mode, or that of the system, chosen per device in the settings. Emails stay on white.
+- API: `PATCH /api/settings/preferences` with `language` (`en`, `de` or `null`). `language` is part of the profile, the session's user and the data export.
+- Tests fail if a text is missing in one language or a component holds fixed text, and check contrast in both colour modes.
+
+### Changed
+- **Breaking for API users:** errors are answered with `code` (and values such as `max` or `retryAfter`) instead of `message`. Invalid input is answered with `code: "validation"` and a list `errors` of `{ field, rule }`. The answers that only held a success message are now empty objects.
+
+### Upgrading
+- A migration adds the language of an account. It runs on start like the others.
+- If you use your own privacy page, add the stored language to it (see `legal/privacy.example.md`).
+
 ## [0.16.0] - 2026-12-31
 
 Search and filters.
