@@ -2,6 +2,50 @@
 
 All notable changes to the MinuteMail monorepo will be documented in this file.
 
+## [0.6.0] - 2026-12-31
+
+Login and access control. **Deletes data and logs everyone out, read "Upgrading".**
+
+### Security
+- Every route needs a login, except for logging in, registering, verifying an address, checking an invite, `/api/config` and `/api/status`. Guest addresses are gone.
+- Other users' aliases and emails answer "not found".
+- Logins are server-side sessions in an HttpOnly cookie instead of a token in the browser's storage. They end after 14 days, or 3 days without use.
+- Logout, a password change and locking an account take effect at once, including open live connections.
+- Requests that change something, and live connections, are accepted only from `CLIENT_URL`.
+- Live connections need a login and can follow only the user's own aliases. The announcement of a new email no longer contains its content.
+- Rate limits are counted in Redis: 120 requests per minute and route, and stricter ones for logging in, registering and creating aliases.
+- All failed logins give the same answer in the same time.
+- Input is checked more strictly, unknown fields are refused, and errors reveal no internal details.
+- Security headers for the API, and a Content-Security-Policy for the client.
+
+### Added
+- "Log out on all devices" in the settings.
+- After logging in, the app returns to the page that was asked for.
+- API tests that check every registered route for access without a login and by another user.
+
+### Changed
+- "Create Temporary Email" on the home page asks for a login first.
+- `POST /api/auth/login` answers 200 with `{ user }` and a cookie. New: `logout`, `logout-all` and `me` under `/api/auth`.
+- Passwords are limited to 72 bytes, because the rest was ignored.
+
+### Removed
+- `JWT_SECRET`, Passport and JSON Web Tokens.
+- `GET /api/settings/verify/:token`, a second copy of `/api/auth/verify-email`.
+
+### Fixed
+- Downloading an email did not work for logged-in users.
+
+### Upgrading
+1. Back up the database. The update **deletes all aliases without an owner** (guest addresses) and their emails. To see how many there are:
+   ```bash
+   docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT count(*) FROM \"Alias\" WHERE \"userId\" IS NULL;"'
+   ```
+2. Check that `CLIENT_URL` in `.env` is exactly the address shown in the browser, including `https` and without `www.` if you do not use it. Otherwise nobody can log in.
+3. `git pull` and `docker compose up -d --build`.
+4. Remove `JWT_SECRET` from `.env`. If `ADMIN_PASSWORD` is longer than 72 bytes, shorten or remove it.
+
+Everyone has to log in again. Accounts with a password longer than 72 bytes can no longer log in.
+
 ## [0.5.0] - 2026-12-31
 
 Tests and client cleanup. No new settings and no database changes.

@@ -4,7 +4,8 @@ A self-hosted service for temporary email addresses. It receives mail itself, sh
 
 - Built-in SMTP server for incoming mail, no third-party mail provider needed
 - Random or custom addresses that can be paused, extended and deleted
-- Accounts, invite links and an admin role
+- Accounts, invite links and an admin role. Nothing works without a login
+- Logins in an HttpOnly cookie that can be ended at once, and rate limits against guessing passwords
 - NestJS, React, PostgreSQL and Redis, run with Docker Compose
 
 ```
@@ -15,7 +16,7 @@ Internet ── 25 ────────────────────�
 
 Only the web container (on `127.0.0.1`) and port 25 are published.
 
-> **Not ready for strangers yet.** Keep a public installation to yourself until login and access control and the safe email viewer are finished.
+> **Not ready for strangers yet.** Keep a public installation to yourself until the safe email viewer is finished.
 
 ## Requirements
 
@@ -58,7 +59,7 @@ MinuteMail reserves names such as `admin@` and `postmaster@`, so users cannot cl
 
 4. Set up nginx on the server: copy [deploy/nginx/minutemail.config](deploy/nginx/minutemail.config) to `/etc/nginx/conf.d/minutemail.conf`, replace `your-domain` and the certificate paths, then run `sudo nginx -t && sudo systemctl reload nginx`.
 
-5. Open `CLIENT_URL` and log in.
+5. Open `CLIENT_URL` and log in. The address in the browser must be exactly `CLIENT_URL`; from any other one, logging in is refused.
 
 6. Test incoming mail from **another** network: create an address in the app, then run
 
@@ -112,7 +113,7 @@ pnpm install
 cp .env.example .env
 ```
 
-In `.env`, set `CLIENT_URL=http://localhost:3000`, fill in the other values marked `CHANGE`, and keep the password in `DATABASE_URL` equal to `POSTGRES_PASSWORD`. Then:
+In `.env`, set `CLIENT_URL=http://localhost:3000` (and open exactly that, not `127.0.0.1`), fill in the other values marked `CHANGE`, and keep the password in `DATABASE_URL` equal to `POSTGRES_PASSWORD`. Then:
 
 ```bash
 # Postgres and Redis, published on 127.0.0.1 only
