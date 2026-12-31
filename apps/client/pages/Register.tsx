@@ -6,6 +6,7 @@ import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import { useConfig } from '../context/ConfigContext';
+import { errorMessage } from '../utils/errors';
 
 const Register: React.FC = () => {
   const { registrationOpen: isRegistrationAllowed } = useConfig();
@@ -70,8 +71,8 @@ const Register: React.FC = () => {
     try {
       await register(email, password, inviteToken || undefined);
       navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Registration failed. Please try again.");
+    } catch (err) {
+      setError(errorMessage(err, "Registration failed. Please try again."));
     } finally {
       setIsLoading(false);
     }

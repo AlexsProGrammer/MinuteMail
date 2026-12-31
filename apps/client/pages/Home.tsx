@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import Button from '../components/Button';
 import { ArrowRight, ShieldCheck, Zap, Clock } from 'lucide-react';
 import api from '../api/axios';
+import toast from 'react-hot-toast';
+import { errorMessage } from '../utils/errors';
 import { Alias } from '../types';
 import { useConfig } from '../context/ConfigContext';
 
@@ -24,7 +26,7 @@ const Home: React.FC = () => {
       navigate(`/inbox/${alias.id}`);
     } catch (error) {
       console.error("Failed to create alias", error);
-      alert("Failed to create temporary email. Please try again.");
+      toast.error(errorMessage(error, "Failed to create temporary email. Please try again."));
     } finally {
       setIsLoading(false);
     }

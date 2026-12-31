@@ -4,6 +4,7 @@ import { Card, CardContent } from '../components/Card';
 import Button from '../components/Button';
 import api from '../api/axios';
 import { CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { errorMessage } from '../utils/errors';
 
 const VerifyEmail: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -30,9 +31,9 @@ const VerifyEmail: React.FC = () => {
       setMessage(response.data.message || 'Email verified successfully!');
       // Update global auth context if user is already logged in? 
       // For now, redirection to dashboard allows refresh if needed.
-    } catch (error: any) {
+    } catch (error) {
       setStatus('error');
-      setMessage(error.response?.data?.message || 'Failed to verify email');
+      setMessage(errorMessage(error, 'Failed to verify email'));
     }
   };
 

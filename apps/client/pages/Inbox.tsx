@@ -6,6 +6,8 @@ import EmailList from '../components/EmailList';
 import EmailViewer from '../components/EmailViewer';
 import { Alias, Email, ExtendDuration } from '../types';
 import api from '../api/axios';
+import toast from 'react-hot-toast';
+import { errorMessage } from '../utils/errors';
 
 const Inbox: React.FC = () => {
   const { aliasId } = useParams<{ aliasId: string }>();
@@ -15,8 +17,8 @@ const Inbox: React.FC = () => {
   const [selectedEmail, setSelectedEmail] = useState<Email | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
-  const [emailsLoading, setEmailsLoading] = useState(false);
-  const [copiedToast, setCopiedToast] = useState(false);
+  const [emailsLoading, setEmailsLoading] = useState(true);
+  const [emailsError, setEmailsError] = useState<string | null>(null);
 
   // Fetch alias details
   const fetchAlias = useCallback(async () => {
@@ -26,6 +28,7 @@ const Inbox: React.FC = () => {
       setAlias(response.data);
     } catch (error) {
       console.error('Failed to fetch alias', error);
+      toast.error(errorMessage(error, 'Could not load this alias.'), { id: 'alias-load' });
       navigate('/dashboard');
     } finally {
       setLoading(false);
@@ -39,8 +42,10 @@ const Inbox: React.FC = () => {
     try {
       const response = await api.get<Email[]>(`/aliases/${aliasId}/emails`);
       setEmails(response.data);
+      setEmailsError(null);
     } catch (error) {
       console.error('Failed to fetch emails', error);
+      setEmailsError(errorMessage(error, 'Could not load the messages.'));
     } finally {
       setEmailsLoading(false);
     }
@@ -62,11 +67,6 @@ const Inbox: React.FC = () => {
     fetchEmails();
   };
 
-  const handleCopy = () => {
-    setCopiedToast(true);
-    setTimeout(() => setCopiedToast(false), 2000);
-  };
-
   const handleExtend = async (duration: ExtendDuration) => {
     if (!aliasId) return;
     try {
@@ -74,7 +74,7 @@ const Inbox: React.FC = () => {
       setAlias(response.data);
     } catch (error) {
       console.error('Failed to extend alias', error);
-      alert('Failed to extend time');
+      toast.error(errorMessage(error, 'Failed to extend time'));
     }
   };
 
@@ -85,7 +85,7 @@ const Inbox: React.FC = () => {
       setAlias(response.data);
     } catch (error) {
       console.error('Failed to toggle pause', error);
-      alert('Failed to toggle pause');
+      toast.error(errorMessage(error, 'Failed to toggle pause'));
     }
   };
 
@@ -100,7 +100,7 @@ const Inbox: React.FC = () => {
       }
     } catch (error) {
       console.error('Failed to delete emails', error);
-      alert('Failed to delete emails');
+      toast.error(errorMessage(error, 'Failed to delete emails'));
     }
   };
 
@@ -143,6 +143,7 @@ const Inbox: React.FC = () => {
       );
     } catch (error) {
       console.error('Failed to fetch email', error);
+      toast.error(errorMessage(error, 'Could not open the message.'));
     }
   };
 
@@ -157,6 +158,7 @@ const Inbox: React.FC = () => {
       }
     } catch (error) {
       console.error('Failed to mark email', error);
+      toast.error(errorMessage(error, 'Could not change the message.'));
     }
   };
 
@@ -169,7 +171,7 @@ const Inbox: React.FC = () => {
       }
     } catch (error) {
       console.error('Failed to delete email', error);
-      alert('Failed to delete email');
+      toast.error(errorMessage(error, 'Failed to delete email'));
     }
   };
 
@@ -187,13 +189,6 @@ const Inbox: React.FC = () => {
 
   return (
     <div className="space-y-4 flex-1 h-full flex flex-col">
-      {/* Toast notification */}
-      {copiedToast && (
-        <div className="fixed top-4 right-4 bg-slate-900 text-white px-4 py-2 rounded-lg shadow-lg z-50 animate-fade-in">
-          Copied to clipboard!
-        </div>
-      )}
-
       {/* Toolbar */}
       {alias && (
         <InboxToolbar
@@ -203,7 +198,6 @@ const Inbox: React.FC = () => {
           isPaused={alias.isPaused}
           selectedCount={selectedIds.size}
           onRefresh={handleRefresh}
-          onCopy={handleCopy}
           onDelete={handleDeleteSelected}
           onDownload={handleDownloadSelected}
           onExtend={handleExtend}
@@ -226,6 +220,8 @@ const Inbox: React.FC = () => {
             onDownload={handleDownloadSingle}
             activeEmailId={selectedEmail?.id}
             isLoading={emailsLoading && emails.length === 0}
+            error={emailsError}
+            onRetry={fetchEmails}
           />
         </Card>
 

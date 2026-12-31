@@ -2,7 +2,6 @@ import React from 'react';
 import { 
   Trash2, 
   Download, 
-  Copy, 
   RefreshCw, 
   Clock, 
   PauseCircle, 
@@ -10,6 +9,7 @@ import {
   ChevronDown 
 } from 'lucide-react';
 import Button from './Button';
+import CopyButton from './CopyButton';
 import CircularProgressTimer from './CircularProgressTimer';
 import { ExtendDuration } from '../types';
 
@@ -20,7 +20,6 @@ interface InboxToolbarProps {
   isPaused?: boolean;
   selectedCount?: number;
   onRefresh: () => void;
-  onCopy: () => void;
   onDelete: () => void;
   onDownload: () => void;
   onExtend: (duration: ExtendDuration) => void;
@@ -43,7 +42,6 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
   isPaused = false,
   selectedCount = 0,
   onRefresh,
-  onCopy,
   onDelete,
   onDownload,
   onExtend,
@@ -51,11 +49,6 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
   isLoading = false,
 }) => {
   const [showExtendMenu, setShowExtendMenu] = React.useState(false);
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(aliasAddress);
-    onCopy();
-  };
 
   return (
     <div className="bg-white border border-slate-200 rounded-lg shadow-xs">
@@ -69,9 +62,7 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
             <h2 className="text-lg md:text-xl font-bold text-slate-900 tracking-tight font-mono">
               {aliasAddress}
             </h2>
-            <Button variant="ghost" size="sm" onClick={handleCopy} title="Copy to clipboard">
-              <Copy className="h-4 w-4" />
-            </Button>
+            <CopyButton text={aliasAddress} />
             {isPaused && (
               <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800">
                 Paused

@@ -5,6 +5,7 @@ import Input from '../components/Input';
 import Button from '../components/Button';
 import { useAuth } from '../context/AuthContext';
 import { useConfig } from '../context/ConfigContext';
+import { errorMessage } from '../utils/errors';
 
 const Login: React.FC = () => {
   const { registrationOpen } = useConfig();
@@ -31,8 +32,8 @@ const Login: React.FC = () => {
     try {
       await login(email, password);
       navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Invalid email or password");
+    } catch (err) {
+      setError(errorMessage(err, "Invalid email or password"));
     } finally {
       setIsLoading(false);
     }

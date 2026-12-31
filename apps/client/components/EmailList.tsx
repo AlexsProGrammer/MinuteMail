@@ -3,6 +3,7 @@ import { formatBytes } from '../utils/format';
 import { Mail, MailOpen, Trash2, Download, Check } from 'lucide-react';
 import { Email } from '../types';
 import { cn } from '../utils/cn';
+import LoadError from './LoadError';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 
@@ -18,6 +19,8 @@ interface EmailListProps {
   onDownload: (id: string) => void;
   activeEmailId?: string;
   isLoading?: boolean;
+  error?: string | null;
+  onRetry: () => void;
 }
 
 const EmailList: React.FC<EmailListProps> = ({
@@ -30,6 +33,8 @@ const EmailList: React.FC<EmailListProps> = ({
   onDownload,
   activeEmailId,
   isLoading = false,
+  error,
+  onRetry,
 }) => {
   const allSelected = emails.length > 0 && selectedIds.size === emails.length;
   const someSelected = selectedIds.size > 0 && selectedIds.size < emails.length;
@@ -44,6 +49,21 @@ const EmailList: React.FC<EmailListProps> = ({
         </div>
         <div className="flex-1 flex items-center justify-center p-8 text-slate-400">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+        </div>
+      </div>
+    );
+  }
+
+  if (error && emails.length === 0) {
+    return (
+      <div className="flex flex-col h-full">
+        <div className="p-4 border-b bg-slate-50/50">
+          <h3 className="font-semibold text-sm uppercase tracking-wider text-slate-500">
+            Messages
+          </h3>
+        </div>
+        <div className="flex-1 flex items-center justify-center">
+          <LoadError message={error} onRetry={onRetry} />
         </div>
       </div>
     );
@@ -89,6 +109,14 @@ const EmailList: React.FC<EmailListProps> = ({
           </span>
         </div>
       </div>
+
+      {/* The list is from before the failed refresh */}
+      {error && (
+        <div role="alert" className="flex items-center justify-between px-3 py-2 text-xs bg-red-50 text-red-700">
+          <span>{error}</span>
+          <button onClick={onRetry} className="font-medium underline ml-2">Try again</button>
+        </div>
+      )}
 
       {/* Email list */}
       <div className="flex-1 overflow-y-auto divide-y divide-slate-100">

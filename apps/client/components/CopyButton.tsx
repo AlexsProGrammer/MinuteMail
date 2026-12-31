@@ -16,10 +16,10 @@ const CopyButton: React.FC<CopyButtonProps> = ({ text, className, title = "Copy 
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation(); // Prevent triggering parent click events (e.g. in a table row)
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
+      // The clipboard API only exists on HTTPS and localhost.
+      if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(text);
       } else {
-        // Fallback for insecure contexts / older browsers
         const ta = document.createElement('textarea');
         ta.value = text;
         ta.style.position = 'fixed';
@@ -29,8 +29,9 @@ const CopyButton: React.FC<CopyButtonProps> = ({ text, className, title = "Copy 
         document.body.appendChild(ta);
         ta.focus();
         ta.select();
-        document.execCommand('copy');
+        const worked = document.execCommand('copy');
         document.body.removeChild(ta);
+        if (!worked) throw new Error('The browser refused to copy');
       }
       setCopied(true);
       toast.success("Copied to clipboard!");
