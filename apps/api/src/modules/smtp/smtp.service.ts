@@ -1,13 +1,13 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { SMTPServer, SMTPServerSession } from 'smtp-server';
+import { SMTPServer } from 'smtp-server';
 import { simpleParser } from 'mailparser';
 import { PrismaService } from '../../prisma/prisma.service';
 import { Alias } from '@prisma/client';
 import { EmailsGateway } from '../gateway/emails.gateway';
 
-interface CustomSession extends SMTPServerSession {
-  acceptedAliases?: Alias[];
+function smtpError(responseCode: number, message: string) {
+  return Object.assign(new Error(message), { responseCode });
 }
 
 @Injectable()
@@ -49,12 +49,6 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
             return cb(new Error('550 Alias expired'));
           }
 
-          const customSession = session as CustomSession;
-          if (!customSession.acceptedAliases) {
-            customSession.acceptedAliases = [];
-          }
-          customSession.acceptedAliases.push(alias);
-
           cb();
         } catch (error) {
           this.logger.error(`Error validating recipient ${recipientEmail}`, error);
@@ -62,13 +56,25 @@ export class SmtpService implements OnModuleInit, OnModuleDestroy {
         }
       },
 
-      onData: (stream, session, cb) => {
-        const customSession = session as CustomSession;
-        const aliases = customSession.acceptedAliases || [];
+      onData: async (stream, session, cb) => {
+        // The envelope is reset for every message, so recipients of an earlier
+        // message on the same connection can never receive this one.
+        const addresses = [...new Set(session.envelope.rcptTo.map((r) => r.address))];
+        let aliases: Alias[];
+
+        try {
+          aliases = await this.prisma.alias.findMany({
+            where: { address: { in: addresses }, isActive: true, expiresAt: { gt: new Date() } },
+          });
+        } catch (error) {
+          this.logger.error('Error loading recipients', error);
+          stream.resume();
+          return cb(smtpError(451, 'Temporary server error'));
+        }
 
         if (aliases.length === 0) {
           stream.resume();
-          return cb(new Error('550 No valid recipients'));
+          return cb(smtpError(550, 'No valid recipients'));
         }
 
         simpleParser(stream, async (err, parsed) => {
