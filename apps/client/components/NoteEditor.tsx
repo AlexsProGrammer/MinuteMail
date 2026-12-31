@@ -35,7 +35,7 @@ const NoteEditor: React.FC<NoteEditorProps> = ({ note, onSave }) => {
           if (e.key === 'Enter') finish(true);
           if (e.key === 'Escape') finish(false);
         }}
-        className="block w-full max-w-xs rounded border border-slate-300 px-2 py-0.5 text-xs font-normal"
+        className="block w-full max-w-xs rounded border border-slate-400 px-2 py-0.5 text-xs font-normal"
       />
     );
   }
@@ -50,8 +50,8 @@ const NoteEditor: React.FC<NoteEditorProps> = ({ note, onSave }) => {
       }}
       className="flex items-center gap-1 text-xs font-normal text-slate-500 hover:text-blue-600 text-left break-all"
     >
-      {note || <span className="text-slate-400">Add note</span>}
-      <Pencil className="h-3 w-3 shrink-0 opacity-50" />
+      {note || <span className="text-slate-500">Add note</span>}
+      <Pencil className="h-3 w-3 shrink-0" aria-hidden />
     </button>
   );
 };

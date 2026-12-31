@@ -13,6 +13,36 @@
   button:not(:disabled) { cursor: pointer; }
 }
 
+/* Unlayered, so that no utility takes the focus ring away. */
+:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+main:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Touch targets of 44 x 44 px. Buttons inside running text are exempt. */
+@media (max-width: 639px), (pointer: coarse) {
+  button:not(pre button),
+  select,
+  input:not([type='checkbox']):not([type='radio']):not([hidden]) {
+    min-height: 2.75rem;
+  }
+  button:not(pre button) {
+    min-width: 2.75rem;
+  }
+}
+
+/* iOS zooms into fields with a font smaller than 16 px. */
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {
     animation-duration: 0.01ms !important;

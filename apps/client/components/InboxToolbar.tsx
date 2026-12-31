@@ -6,6 +6,7 @@ import {
   PauseCircle, 
   PlayCircle,
   MoreVertical,
+  Keyboard,
   AlertCircle,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
@@ -34,6 +35,7 @@ interface InboxToolbarProps {
   onExtend: (duration: ExtendDuration) => void;
   onTogglePause: () => void;
   onExpire?: () => void;
+  onShortcuts?: () => void;
   isLoading?: boolean;
 }
 
@@ -55,6 +57,7 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
   onExtend,
   onTogglePause,
   onExpire,
+  onShortcuts,
   isLoading = false,
 }) => {
   // Below 640 px only the address, the copy button and the time are shown at first.
@@ -142,7 +145,7 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
               title={`Delete ${selectedCount} selected`}
               aria-label={`Delete (${selectedCount})`}
             >
-              <Trash2 className="h-4 w-4 mr-1.5" />
+              <Trash2 className="h-4 w-4 mr-1.5" aria-hidden />
               Delete ({selectedCount})
             </Button>
             <Button
@@ -153,7 +156,7 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
               title={`Download ${selectedCount} selected`}
               aria-label={`Download ${selectedCount} selected`}
             >
-              <Download className="h-4 w-4 mr-1.5" />
+              <Download className="h-4 w-4 mr-1.5" aria-hidden />
               Download
             </Button>
             <div aria-hidden className="w-px h-5 bg-slate-300 mx-1" />
@@ -168,7 +171,7 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
           disabled={isLoading}
           title="Refresh inbox"
         >
-          <RefreshCw className={`h-4 w-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
+          <RefreshCw aria-hidden className={`h-4 w-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
           Refresh
         </Button>
         <span role="status" className="flex items-center gap-1.5 text-xs text-slate-600">
@@ -190,18 +193,24 @@ const InboxToolbar: React.FC<InboxToolbarProps> = ({
         >
           {isPaused ? (
             <>
-              <PlayCircle className="h-4 w-4 mr-1.5" />
+              <PlayCircle className="h-4 w-4 mr-1.5" aria-hidden />
               Resume
             </>
           ) : (
             <>
-              <PauseCircle className="h-4 w-4 mr-1.5" />
+              <PauseCircle className="h-4 w-4 mr-1.5" aria-hidden />
               Pause
             </>
           )}
         </Button>
 
         <ExtendMenu expiresAt={expiresAt} onExtend={onExtend} label="Extend" />
+
+        {onShortcuts && (
+          <Button variant="ghost" size="sm" className="ml-auto pointer-coarse:hidden max-sm:hidden" onClick={onShortcuts} title="Keyboard shortcuts" aria-label="Keyboard shortcuts">
+            <Keyboard className="h-4 w-4" aria-hidden />
+          </Button>
+        )}
       </div>
     </div>
   );

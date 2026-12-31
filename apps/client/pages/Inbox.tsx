@@ -16,6 +16,8 @@ import { useSocket } from '../context/SocketContext';
 import { MAX_BULK, useInbox } from '../hooks/useInbox';
 import { errorMessage } from '../utils/errors';
 import { saveFile } from '../utils/saveFile';
+import { useShortcuts } from '../hooks/useShortcuts';
+import ShortcutsDialog from '../components/ShortcutsDialog';
 import { useTitle } from '../hooks/useTitle';
 import { cn } from '../utils/cn';
 
@@ -58,6 +60,16 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
     document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
   }, [emailId, open?.email]);
   useTitle(inbox.isMissing ? 'Address not found' : alias?.address.split('@')[0]);
+
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  // "requestDelete" is declared below; the keys act only after the render.
+  const shortcuts = useShortcuts({
+    openId: emailId,
+    onOpen: (id) => showEmail(id),
+    onUnread: (id) => inbox.markRead(id, false),
+    onDelete: (id) => requestDelete([id]),
+    onHelp: () => setIsHelpOpen(true),
+  });
 
   if (inbox.isMissing) {
     return (
@@ -165,6 +177,7 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
           onTogglePause={inbox.togglePause}
           onExpire={() => setExpiredAt(alias.expiresAt)}
           isLoading={inbox.isLoading}
+          onShortcuts={() => setIsHelpOpen(true)}
           isDownloading={isDownloading}
         />
       )}
@@ -216,6 +229,13 @@ const InboxView: React.FC<{ aliasId: string; emailId?: string }> = ({ aliasId, e
       </div>
 
       <p role="status" aria-live="polite" className="sr-only">{inbox.announcement}</p>
+
+      <ShortcutsDialog
+        isOpen={isHelpOpen}
+        onClose={() => setIsHelpOpen(false)}
+        enabled={shortcuts.enabled}
+        onChange={shortcuts.setEnabled}
+      />
 
       <Modal
         isOpen={!!confirmIds}

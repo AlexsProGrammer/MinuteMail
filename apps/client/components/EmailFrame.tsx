@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef } from 'react';
+import { SHORTCUT_KEYS } from '../hooks/useShortcuts';
 
 // Never add "allow-scripts": together with "allow-same-origin", an email could
 // remove its own sandbox and act as the logged-in user.
@@ -46,7 +47,11 @@ const EmailFrame: React.FC<EmailFrameProps> = ({ srcDoc, onLink }) => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter') openDialog(e);
       // Key presses inside the frame do not reach the app.
-      if (e.key === 'Escape') window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      // Escape and the shortcuts of the inbox are passed on.
+      const forwarded = e.key === 'Escape' || SHORTCUT_KEYS.includes(e.key);
+      if (forwarded && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: e.key }));
+      }
     };
 
     doc.addEventListener('click', openDialog);
