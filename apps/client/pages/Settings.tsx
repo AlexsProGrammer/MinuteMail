@@ -205,6 +205,9 @@ const Settings: React.FC = () => {
         expiresInDays: 7 
       });
       setInviteLink(inviteUrl(response.data.token));
+      if (response.data.emailSent === false) {
+        toast.error('The invite email could not be sent. Copy the link and send it yourself.');
+      }
       setInviteEmail('');
       fetchInvites();
     } catch (error) {

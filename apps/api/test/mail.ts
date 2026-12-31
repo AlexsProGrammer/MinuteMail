@@ -40,7 +40,7 @@ export async function catchMail() {
       }
       const mail = to(address)[count - 1];
       if (!mail) throw new Error(`No email ${count} for ${address}`);
-      return mail.html.match(/token=([a-f0-9]{64})/)[1];
+      return mail.html.match(/(?:token|invite)=([a-f0-9]{64})/)[1];
     },
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };

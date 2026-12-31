@@ -49,13 +49,25 @@ export class AuthService {
     assertNotOwnAddress(email, this.config.get<string>('DOMAIN'));
 
     try {
-      await this.usersService.create(email, password);
+      await this.usersService.create(
+        email,
+        password,
+        validInvite
+          ? {
+              redeem: async (tx) => {
+                const invite = await this.invitesService.redeem(tx, inviteToken);
+                // The link reached the mailbox of this address.
+                return { verified: invite.emailSent && invite.email === email };
+              },
+              used: (tx, userId) =>
+                tx.inviteToken.update({ where: { token: inviteToken }, data: { usedByUserId: userId } }),
+            }
+          : undefined,
+      );
     } catch (error) {
       if (validInvite || !(error instanceof ConflictException)) throw error;
       this.notifyTakenAddress(email);
-      return;
     }
-    if (validInvite) await this.invitesService.markTokenUsed(inviteToken);
   }
 
   // Not awaited: the response time must not depend on the outgoing mail server.

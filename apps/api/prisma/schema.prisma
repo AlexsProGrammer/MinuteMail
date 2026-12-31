@@ -50,6 +50,9 @@ model InviteToken {
   email     String?   // Optional: restrict to specific email
   expiresAt DateTime
   usedAt    DateTime?
+  usedByUserId String?
+  // Sent to "email" by the server, so that using it proves access to the mailbox.
+  emailSent Boolean   @default(false)
   createdBy String    // Master admin user ID
   createdAt DateTime  @default(now())
 

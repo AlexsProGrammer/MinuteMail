@@ -35,6 +35,8 @@ export interface Invite {
   expiresAt: string;
   usedAt?: string;
   createdAt: string;
+  /** Only in the answer that creates the invite; null without an address. */
+  emailSent?: boolean | null;
 }
 
 export interface UserProfile {

@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { EmailSenderService } from '../email-sender/email-sender.service';
 import { ConfigService } from '@nestjs/config';
@@ -38,13 +39,18 @@ export class InvitesService {
       },
     });
 
-    // Send invite email if email provided
+    // The invite is created even if the email fails; the answer says so.
+    let emailSent: boolean | null = null;
     if (email) {
-      try {
-        await this.emailSender.sendInviteEmail(email, token);
-      } catch (error) {
-        // Log but don't fail - invite still created
-        console.error('Failed to send invite email:', error);
+      emailSent = false;
+      if (this.emailSender.enabled) {
+        try {
+          await this.emailSender.sendInviteEmail(email, token);
+          emailSent = true;
+          await this.prisma.inviteToken.update({ where: { id: invite.id }, data: { emailSent } });
+        } catch {
+          // Logged by the sender.
+        }
       }
     }
 
@@ -54,6 +60,7 @@ export class InvitesService {
       email: invite.email,
       expiresAt: invite.expiresAt,
       createdAt: invite.createdAt,
+      emailSent,
     };
   }
 
@@ -131,10 +138,16 @@ export class InvitesService {
     };
   }
 
-  async markTokenUsed(token: string) {
-    await this.prisma.inviteToken.update({
-      where: { token },
+  /**
+   * Uses the invite up. It works exactly once, also when requested several times at
+   * once. In a transaction with the new account, so a failure leaves it valid.
+   */
+  async redeem(tx: Prisma.TransactionClient, token: string) {
+    const { count } = await tx.inviteToken.updateMany({
+      where: { token, usedAt: null, expiresAt: { gt: new Date() } },
       data: { usedAt: new Date() },
     });
+    if (count !== 1) throw new BadRequestException('Invite is no longer valid');
+    return tx.inviteToken.findUnique({ where: { token } });
   }
 }
