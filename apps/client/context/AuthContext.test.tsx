@@ -84,7 +84,7 @@ describe('AuthContext', () => {
     );
 
     await waitFor(() => {
-      expect(api.get).toHaveBeenCalledWith('/auth/profile');
+      expect(api.get).toHaveBeenCalledWith('/settings/profile');
       expect(screen.getByTestId('user-email')).toHaveTextContent('stored@example.com');
     });
   });
